@@ -7,6 +7,7 @@ import { splitLines } from "./lines.js";
 import { at, count, type List } from "./native/list.js";
 import { type Builder, builder, clean, codeAt, finish, lastCode, length, put, slice } from "./native/text.js";
 import { type References } from "./references.js";
+import { digit, putNumber } from "./numbers.js";
 import { alignment, cells } from "./tables.js";
 
 function entity(code: uint32): string | null {
@@ -27,13 +28,6 @@ export function putEscaped(output: mut<Builder>, text: string): void {
         start = i + 1;
     }
     put(output, slice(text, start, length(text)));
-}
-
-function digit(value: uint32): string { return slice("0123456789", value, value + 1); }
-
-function putNumber(output: mut<Builder>, value: uint32): void {
-    if (value >= 10) putNumber(output, value / 10);
-    put(output, digit(value % 10));
 }
 
 function putAttribute(output: mut<Builder>, name: string, value: string): void {

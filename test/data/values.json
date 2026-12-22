@@ -1,0 +1,650 @@
+[
+ {
+  "format": "toml",
+  "text": "a = 1\nb = \"x\"\n[t]\nc = [1, 2,\n 3, ] # hi\n[t.u]\nd = true\n",
+  "value": {
+   "a": 1,
+   "b": "x",
+   "t": {
+    "c": [
+     1,
+     2,
+     3
+    ],
+    "u": {
+     "d": true
+    }
+   }
+  }
+ },
+ {
+  "format": "toml",
+  "text": "x.y.z = 1\nx.y.w = 2\n\"a b\".c = 3\n",
+  "value": {
+   "x": {
+    "y": {
+     "z": 1,
+     "w": 2
+    }
+   },
+   "a b": {
+    "c": 3
+   }
+  }
+ },
+ {
+  "format": "toml",
+  "text": "[[p]]\nn = 1\n[p.q]\nm = 2\n[[p]]\nn = 3\n[[p.r]]\nk=1\n[[p.r]]\nk=2\n",
+  "value": {
+   "p": [
+    {
+     "n": 1,
+     "q": {
+      "m": 2
+     }
+    },
+    {
+     "n": 3,
+     "r": [
+      {
+       "k": 1
+      },
+      {
+       "k": 2
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = 1979-05-27T07:32:00Z\nb = 1979-05-27 07:32:00\nc = 07:32:00\nd = 1979-05-27\n",
+  "value": {
+   "a": "1979-05-27T07:32:00Z",
+   "b": "1979-05-27 07:32:00",
+   "c": "07:32:00",
+   "d": "1979-05-27"
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = 0xff\nb = 1_000\nc = 0o17\nd = 0b101\ne = -1.5e3\nf = +7\ng = inf\n",
+  "value": {
+   "a": 255,
+   "b": 1000,
+   "c": 15,
+   "d": 5,
+   "e": -1500,
+   "f": 7,
+   "g": null
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = \"\"\"\none\ntwo \\\n   three\"\"\"\nb = '''raw \\n'''\nc = 'C:\\x'\nd = \"\\u00e9\\t\"\n",
+  "value": {
+   "a": "one\ntwo three",
+   "b": "raw \\n",
+   "c": "C:\\x",
+   "d": "é\t"
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = { b = 1, c.d = \"x\" }\ne = {}\nf = []\n",
+  "value": {
+   "a": {
+    "b": 1,
+    "c": {
+     "d": "x"
+    }
+   },
+   "e": {},
+   "f": []
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = 1\na = 2\n",
+  "error": "a:2:3: This key is already defined"
+ },
+ {
+  "format": "toml",
+  "text": "[t]\n[t]\n",
+  "error": "a:2:4: This table is already defined"
+ },
+ {
+  "format": "toml",
+  "text": "a = {b=1}\n[a.c]\n",
+  "error": "a:2:4: This table is already complete"
+ },
+ {
+  "format": "toml",
+  "text": "[a.b]\n[a]\nc=1\n",
+  "value": {
+   "a": {
+    "b": {},
+    "c": 1
+   }
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = 01\n",
+  "error": "a:1:5: Expected a value"
+ },
+ {
+  "format": "toml",
+  "text": "a = \n",
+  "error": "a:1:5: Expected a value"
+ },
+ {
+  "format": "toml",
+  "text": "a = \"x\n",
+  "error": "a:1:7: The string has no closing quote"
+ },
+ {
+  "format": "toml",
+  "text": "a = [1 2]\n",
+  "error": "a:1:8: Expected a comma or a closing bracket"
+ },
+ {
+  "format": "toml",
+  "text": "[a\n",
+  "error": "a:1:3: Expected a closing bracket"
+ },
+ {
+  "format": "toml",
+  "text": "a = 1 b = 2\n",
+  "error": "a:1:7: Expected the end of the line"
+ },
+ {
+  "format": "toml",
+  "text": "\"\" = 1\n",
+  "value": {
+   "": 1
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = \"\"\"\"\"x\"\"\"\"\"\n",
+  "value": {
+   "a": "\"\"x\"\""
+  }
+ },
+ {
+  "format": "toml",
+  "text": "[a]\nb.c = 1\n[a.b]\n",
+  "error": "a:3:6: This table is already defined"
+ },
+ {
+  "format": "toml",
+  "text": "a=[1]\n[[a]]\n",
+  "error": "a:2:6: This key is already defined"
+ },
+ {
+  "format": "toml",
+  "text": "\r\na = 1\r\nb = 2\r\n",
+  "value": {
+   "a": 1,
+   "b": 2
+  }
+ },
+ {
+  "format": "toml",
+  "text": "a = \"\\q\"\n",
+  "error": "a:1:7: Unknown escape"
+ },
+ {
+  "format": "toml",
+  "text": "a = 1__0\n",
+  "error": "a:1:5: Expected a value"
+ },
+ {
+  "format": "toml",
+  "text": "a = _1\n",
+  "error": "a:1:5: Expected a value"
+ },
+ {
+  "format": "toml",
+  "text": "a.b = 1\na = 2\n",
+  "error": "a:2:3: This key is already defined"
+ },
+ {
+  "format": "toml",
+  "text": "a = 1.\n",
+  "error": "a:1:5: Expected a value"
+ },
+ {
+  "format": "toml",
+  "text": "a = .5\n",
+  "error": "a:1:5: Expected a value"
+ },
+ {
+  "format": "yaml",
+  "text": "a: 1\nb: x y\nc:\n  - 1\n  - two\n  - k: v\n    l: w\nd: [1, \"a, b\", {x: 1}]\n",
+  "value": {
+   "a": 1,
+   "b": "x y",
+   "c": [
+    1,
+    "two",
+    {
+     "k": "v",
+     "l": "w"
+    }
+   ],
+   "d": [
+    1,
+    "a, b",
+    {
+     "x": 1
+    }
+   ]
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "- a\n- - b\n  - c\n-\n  d: 1\n- e: 1\n  f:\n  - g\n",
+  "value": [
+   "a",
+   [
+    "b",
+    "c"
+   ],
+   {
+    "d": 1
+   },
+   {
+    "e": 1,
+    "f": [
+     "g"
+    ]
+   }
+  ]
+ },
+ {
+  "format": "yaml",
+  "text": "a: |\n  one\n    two\n\n  three\nb: >\n  one\n  two\n\n  three\n    more\n  end\nc: |-\n  x\n\nd: |+\n  y\n\ne: 1\n",
+  "value": {
+   "a": "one\n  two\n\nthree\n",
+   "b": "one two\nthree\n  more\nend\n",
+   "c": "x",
+   "d": "y\n\n",
+   "e": 1
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: \"x\\ty \\u00e9\"\nb: 'it''s'\nc: # comment\nd: ~\ne: null\n\"q k\": 1\n",
+  "value": {
+   "a": "x\ty é",
+   "b": "it's",
+   "c": null,
+   "d": null,
+   "e": null,
+   "q k": 1
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: one\n  two\n  three\nb: 2\n",
+  "value": {
+   "a": "one two three",
+   "b": 2
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "url: http://x.y/z#a\nt: 12:30\nn: a#b\nm: a #b\n",
+  "value": {
+   "url": "http://x.y/z#a",
+   "t": "12:30",
+   "n": "a#b",
+   "m": "a"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: true\nb: False\nc: 1.5\nd: -3\ne: 1e3\nf: .inf\ng: \"1\"\nh: 007x\n",
+  "value": {
+   "a": true,
+   "b": false,
+   "c": 1.5,
+   "d": -3,
+   "e": 1000,
+   "f": null,
+   "g": "1",
+   "h": "007x"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "{a: 1, b: [x, y], \"c\": {d: e}}\n",
+  "value": {
+   "a": 1,
+   "b": [
+    "x",
+    "y"
+   ],
+   "c": {
+    "d": "e"
+   }
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "# only\n",
+  "value": null
+ },
+ {
+  "format": "yaml",
+  "text": "plain\n",
+  "value": "plain"
+ },
+ {
+  "format": "yaml",
+  "text": "[1,\n 2,\n 3]\n",
+  "value": [
+   1,
+   2,
+   3
+  ]
+ },
+ {
+  "format": "yaml",
+  "text": "a:\n- 1\n- 2\nb: 3\n",
+  "value": {
+   "a": [
+    1,
+    2
+   ],
+   "b": 3
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: [1,\n  2]\nb: {c: 1,\n  d: 2}\n",
+  "value": {
+   "a": [
+    1,
+    2
+   ],
+   "b": {
+    "c": 1,
+    "d": 2
+   }
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a:\n  b:\n    c: 1\n  d: 2\n",
+  "value": {
+   "a": {
+    "b": {
+     "c": 1
+    },
+    "d": 2
+   }
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: 1\na: 2\n",
+  "error": "a:2:1: This key is already defined"
+ },
+ {
+  "format": "yaml",
+  "text": "a: 1\n  b: 2\n",
+  "error": "a:2:3: This key is indented too far"
+ },
+ {
+  "format": "yaml",
+  "text": "a:\n   b: 1\n  c: 2\n",
+  "error": "a:3:3: This line is indented too far"
+ },
+ {
+  "format": "yaml",
+  "text": "a: [1, 2\n",
+  "error": "a:1:6: Expected a comma or a closing bracket"
+ },
+ {
+  "format": "yaml",
+  "text": "a: \"x\n",
+  "error": "a:1:3: The string has no closing quote"
+ },
+ {
+  "format": "yaml",
+  "text": "- a\nb: 1\n",
+  "error": "a:2:1: Unexpected text after the value"
+ },
+ {
+  "format": "yaml",
+  "text": "a: \"one\n  two\n\n  three\"\n",
+  "value": {
+   "a": "one two\nthree"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "---\na: 1\n",
+  "value": {
+   "a": 1
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: b: c\n",
+  "error": "a:1:4: Quote this value or put it on its own line"
+ },
+ {
+  "format": "yaml",
+  "text": "a: - b\n",
+  "error": "a:1:4: Quote this value or put it on its own line"
+ },
+ {
+  "format": "yaml",
+  "text": "title: \"Hello: world\"\ntags: [a, b]\ndate: 2024-01-02\n",
+  "value": {
+   "title": "Hello: world",
+   "tags": [
+    "a",
+    "b"
+   ],
+   "date": "2024-01-02"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a:\n  - |\n    x\n    y\n  - z\n",
+  "value": {
+   "a": [
+    "x\ny\n",
+    "z"
+   ]
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: >-\n  one\n  two\n",
+  "value": {
+   "a": "one two"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: 'x: y'\n",
+  "value": {
+   "a": "x: y"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "? a\n: b\n",
+  "error": "a:2:1: This key is indented too far"
+ },
+ {
+  "format": "yaml",
+  "text": "a: @x\n",
+  "error": "a:1:4: This character cannot start a value"
+ },
+ {
+  "format": "yaml",
+  "text": "key with spaces: v\n",
+  "value": {
+   "key with spaces": "v"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: {b: }\n",
+  "value": {
+   "a": {
+    "b": null
+   }
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: []\nb: {}\n",
+  "value": {
+   "a": [],
+   "b": {}
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a: |2\n    x\n   y\n",
+  "value": {
+   "a": "  x\n y\n"
+  }
+ },
+ {
+  "format": "yaml",
+  "text": "a:    spaced   \n",
+  "value": {
+   "a": "spaced"
+  }
+ },
+ {
+  "format": "json",
+  "text": "{\"a\":[1,2.5,-3e2,\"\\u00e9\\ud83d\\ude00\\n\",null,true],\"b\":{}}",
+  "value": {
+   "a": [
+    1,
+    2.5,
+    -300,
+    "é😀\n",
+    null,
+    true
+   ],
+   "b": {}
+  }
+ },
+ {
+  "format": "json",
+  "text": "[]",
+  "value": []
+ },
+ {
+  "format": "json",
+  "text": "1",
+  "value": 1
+ },
+ {
+  "format": "json",
+  "text": "\"x\"",
+  "value": "x"
+ },
+ {
+  "format": "json",
+  "text": "[1,]",
+  "error": "a:1:4: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "{a:1}",
+  "error": "a:1:2: Expected a quoted name"
+ },
+ {
+  "format": "json",
+  "text": "01",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "+1",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "[1 2]",
+  "error": "a:1:4: Expected a comma or a closing bracket"
+ },
+ {
+  "format": "json",
+  "text": "{\"a\":1,}",
+  "error": "a:1:8: Expected a quoted name"
+ },
+ {
+  "format": "json",
+  "text": "\"\\x41\"",
+  "error": "a:1:3: Unknown escape"
+ },
+ {
+  "format": "json",
+  "text": "\"a\nb\"",
+  "error": "a:1:3: The string has no closing quote"
+ },
+ {
+  "format": "json",
+  "text": "tru",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "[1]x",
+  "error": "a:1:4: Unexpected text after the value"
+ },
+ {
+  "format": "json",
+  "text": "-",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "1.",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": "{\"a\":1,\"a\":2}",
+  "value": {
+   "a": 2
+  }
+ },
+ {
+  "format": "json",
+  "text": "0x10",
+  "error": "a:1:1: Expected a value"
+ },
+ {
+  "format": "json",
+  "text": " [ 1 , 2 ] ",
+  "value": [
+   1,
+   2
+  ]
+ },
+ {
+  "format": "json",
+  "text": "\"\\ud800\"",
+  "value": "�"
+ }
+]

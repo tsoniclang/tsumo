@@ -35,6 +35,8 @@ export const foldLabel = text => text.trim().replace(/[ \t\r\n]+/g, " ").toLower
 export const encodeUrl = text => text.replace(/%(?![0-9a-fA-F]{2})|[^\w\-.!~*'();/?:@&=+$,#%]+/gu, part => encodeURIComponent(part));
 export const clean = text => text.replace(/^\uFEFF/, "").replaceAll("\0", "\uFFFD");
 export const scalar = code => code === 0 || code > 0x10ffff || (code >= 0xd800 && code < 0xe000) ? "\uFFFD" : String.fromCodePoint(code);
+export const toNumber = text => Number(text);
+export const numberText = value => String(value);
 export const namedEntity = name => Object.hasOwn(entities, name) ? entities[name] : null;
 
 function near(text, offset, before) {

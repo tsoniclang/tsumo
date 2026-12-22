@@ -45,6 +45,8 @@ export const modules = [
         .add("scalar(code: uint32): string", [read])
         .add("isUnicodeSpace(text: string, offset: uint32, before: boolean): boolean", [read, read, read], "Never")
         .add("isPunctuation(text: string, offset: uint32, before: boolean): boolean", [read, read, read], "Never")
+        .add("toNumber(text: string): float64", [read], "Never")
+        .add("numberText(value: float64): string", [read])
         .add("namedEntity(name: string): string | null", [read], "Never")
         .add("builder(): Builder", [])
         .add("put(output: mut<Builder>, part: string): void", [write, read])
