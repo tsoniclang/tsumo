@@ -39,9 +39,23 @@ export const modules = [
         .add("find(text: string, part: string, start: uint32): uint32 | null", [read, read, read], "Never")
         .add("startsAt(text: string, part: string, start: uint32): boolean", [read, read, read], "Never")
         .add("lower(text: string): string", [read])
+        .add("foldLabel(text: string): string", [read])
+        .add("encodeUrl(text: string): string", [read])
+        .add("clean(text: string): string", [read])
+        .add("scalar(code: uint32): string", [read])
+        .add("isUnicodeSpace(text: string, offset: uint32, before: boolean): boolean", [read, read, read], "Never")
+        .add("isPunctuation(text: string, offset: uint32, before: boolean): boolean", [read, read, read], "Never")
+        .add("namedEntity(name: string): string | null", [read], "Never")
         .add("builder(): Builder", [])
         .add("put(output: mut<Builder>, part: string): void", [write, read])
+        .add("lastCode(output: Builder): uint32", [read], "Never")
+        .add("truncate(output: mut<Builder>, end: uint32): void", [write, read])
         .add("finish(output: Builder): string", [read]),
+    new Module("index", 'import type { uint32, mut } from "tsonic/core";\n'
+        + "export @reference class Index { private constructor() {} }\n")
+        .add("createIndex(): Index", [])
+        .add("lookup(index: Index, key: string): uint32 | null", [read, read], "Never")
+        .add("insert(index: mut<Index>, key: string, value: uint32): boolean", [write, read, read]),
     new Module("files", "")
         .add("readText(path: string): string", [read])
         .add("writeText(path: string, text: string): void", [read, read]),

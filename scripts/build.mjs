@@ -34,6 +34,6 @@ writeFileSync(join(work, "contracts.json"), JSON.stringify({ modules: contracts 
 writeFileSync(join(work, "providers.json"), JSON.stringify({ bindings }));
 const files = readdirSync(join(work, "src"), { recursive: true }).filter(f => f.endsWith(".ts") && f !== "main.ts").map(f => "src/" + f).sort();
 const run = spawnSync(process.execPath, [driver, "--contracts", "contracts.json", "--providers", "providers.json",
-    "--out", relative(work, join(root, "dist/engine")), "--library", "src/main.ts", "--export", "build", ...files], { cwd: work, stdio: "inherit" });
+    "--out", relative(work, join(root, "dist/engine")), "--library", "src/main.ts", "--export", "build", "--export", "renderMarkdown", ...files], { cwd: work, stdio: "inherit" });
 if (run.status !== 0) process.exit(1);
 cpSync(join(root, "native"), join(root, "dist/native"), { recursive: true });
