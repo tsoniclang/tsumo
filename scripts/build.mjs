@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { modules } from "../native/library.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const driver = resolve(process.env.TSONIC_JS ?? join(root, "../tsonic-javascript/dist/driver.js"));
+const driver = resolve(process.env.TSONIC_JS ?? join(root, "node_modules/@tsonic/javascript/dist/driver.js"));
 const work = join(root, ".temp/build");
 rmSync(work, { recursive: true, force: true });
 cpSync(join(root, "src"), join(work, "src"), { recursive: true });

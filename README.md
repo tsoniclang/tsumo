@@ -10,7 +10,7 @@ needs Node is in `native/` and `cli/`.
 
 ## Use
 
-Tsumo needs Node 26.13.1 or later.
+Tsumo needs Node 26 or later.
 
 ```sh
 tsumo new site my-site
@@ -108,12 +108,15 @@ show `{{ }}` as text.
 
 ## Build and test
 
-`TSONIC_JS` names the compiler: `dist/driver.js` in the
-[`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript) package.
+Tsumo is compiled with the npm package
+[`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript).
 
 ```sh
-TSONIC_JS=path/to/@tsonic/javascript/dist/driver.js npm test
+npm install
+npm test
 ```
+
+`TSONIC_JS` names another compiler, as the path of its `dist/driver.js`.
 
 `test/sites` has whole sites and the files that Hugo 0.172.4 makes from them.
 The tests compare every file. The Markdown tests are the examples of the
