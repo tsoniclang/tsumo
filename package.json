@@ -1,0 +1,11 @@
+{
+  "name": "tsumo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "tsumo": "cli/tsumo.mjs" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test \"test/*.test.mjs\""
+  }
+}
