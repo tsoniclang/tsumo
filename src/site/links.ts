@@ -1,4 +1,3 @@
-import type { Links } from "../html.js";
 import { at, count } from "../native/list.js";
 import { codeAt, concat, find, length, lower, slice, startsAt } from "../native/text.js";
 import { basePath } from "../functions/address.js";
@@ -35,7 +34,7 @@ export function findDocument(library: Library, mount: Mount, file: string): uint
 }
 
 // Links in Markdown name files or pages. They lead to the pages made from them.
-export class PageLinks implements Links {
+export class PageLinks {
     private readonly library: borrow<Library, library>;
     private readonly page: borrow<Page, page>;
 

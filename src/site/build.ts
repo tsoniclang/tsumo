@@ -7,7 +7,7 @@ import { fileCount, fileName, isFile, openFolder, report } from "../native/files
 import { builder, compareText, concat, finish, length, put, slice, startsAt } from "../native/text.js";
 import { sortedPositions } from "../order.js";
 import { endsWith, folderOf, joinPath } from "../paths.js";
-import { unescape } from "../scan.js";
+import { unescape } from "../markdown/scan.js";
 import { putQuoted, show } from "../template/show.js";
 import { Templates } from "../template/templates.js";
 import { Table, tableOf } from "../template/value.js";
@@ -101,7 +101,7 @@ function writeFeeds(output: mut<Output>, book: Book): void {
         }
     }
     if (library.config.makes("sitemap") && !output.has("sitemap.xml")) output.write("sitemap.xml", sitemapOf(library), "the sitemap");
-    if (library.config.flag("enableRobotsTXT") && !output.has("robots.txt")) output.write("robots.txt", "User-agent: *\n", "robots.txt");
+    if (library.config.flag("enableRobotsTXT", false) && !output.has("robots.txt")) output.write("robots.txt", "User-agent: *\n", "robots.txt");
 }
 
 // Makes a site and returns the number of its files.

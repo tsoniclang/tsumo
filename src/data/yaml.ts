@@ -1,5 +1,5 @@
 import { isBlank, isWhite, skipBlank, trimEnd } from "../characters.js";
-import { splitLines } from "../lines.js";
+import { splitLines } from "../markdown/lines.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
 import { builder, codeAt, finish, length, put, slice, startsAt } from "../native/text.js";
 import { Source } from "../source.js";

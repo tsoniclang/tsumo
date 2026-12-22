@@ -1,41 +1,68 @@
 import { FixedArray } from "tsonic/collections";
-import { isBlank, isDigit, isLetter, isMark, isWhite, runLength, skipWhite } from "./characters.js";
-import { append, at, count, createList, edit, type List, pop } from "./native/list.js";
-import { builder, codeAt, encodeUrl, find, finish, isPunctuation, isUnicodeSpace, length, put, slice, startsAt } from "./native/text.js";
+import { isBlank, isDigit, isLetter, isMark, isWhite, runLength, skipWhite } from "../characters.js";
+import { append, at, count, createList, edit, type List, pop } from "../native/list.js";
+import { builder, codeAt, encodeUrl, find, finish, isPunctuation, isUnicodeSpace, length, put, slice, startsAt } from "../native/text.js";
+import { bareLink } from "./addresses.js";
+import type { Notes } from "./notes.js";
 import { type References } from "./references.js";
 import { destination, entityText, scanDestination, scanEntity, scanLabel, scanTag, scanTitle, unescape } from "./scan.js";
+import { isTypographic, Quotes } from "./typography.js";
 
-export const inlineRoot: uint32 = 0;
-export const inlineText: uint32 = 1;
-export const inlineSoft: uint32 = 2;
-export const inlineHard: uint32 = 3;
-export const inlineCode: uint32 = 4;
-export const inlineHtml: uint32 = 5;
-export const inlineEmphasis: uint32 = 6;
-export const inlineStrong: uint32 = 7;
-export const inlineStrike: uint32 = 8;
-export const inlineLink: uint32 = 9;
-export const inlineImage: uint32 = 10;
+// What a part of a line is.
+export class Root {}
+export class Text {
+    readonly text: string;
+    constructor(text: string) { this.text = text; }
+}
+export class Character {
+    readonly html: string;          // written as it is
+    constructor(html: string) { this.html = html; }
+}
+export class SoftBreak {}
+export class HardBreak {}
+export class CodeSpan {
+    readonly text: string;
+    constructor(text: string) { this.text = text; }
+}
+export class Element {
+    readonly html: string;
+    constructor(html: string) { this.html = html; }
+}
+export class Emphasis {}
+export class Strong {}
+export class Strike {}
+export class Link {
+    readonly address: string;
+    readonly title: string;
+    constructor(address: string, title: string) { this.address = address; this.title = title; }
+}
+export class Image {
+    readonly address: string;
+    readonly title: string;
+    constructor(address: string, title: string) { this.address = address; this.title = title; }
+}
+export class NoteMark {
+    readonly note: uint32;
+    constructor(note: uint32) { this.note = note; }
+}
+export type InlineContent = Root | Text | Character | SoftBreak | HardBreak | CodeSpan | Element | Emphasis | Strong | Strike
+    | Link | Image | NoteMark;
 
 export class Inline {
-    kind: uint32;
+    content: InlineContent;
     parent: uint32;
     first: uint32;
     last: uint32;
     next: uint32;
     previous: uint32;
-    text: string;
-    title: string;
 
-    constructor(kind: uint32, text: string, title: string) {
-        this.kind = kind;
+    constructor(content: owned<InlineContent>) {
+        this.content = move(content);
         this.parent = 0;
         this.first = 0;
         this.last = 0;
         this.next = 0;
         this.previous = 0;
-        this.text = text;
-        this.title = title;
     }
 }
 
@@ -97,6 +124,16 @@ function codeText(text: string): string {
     return result;
 }
 
+function markOf(code: uint32, amount: uint32): InlineContent {
+    if (code === 126) return new Strike();
+    if (amount === 2) return new Strong();
+    return new Emphasis();
+}
+function linkTo(address: string, title: string): InlineContent { return new Link(address, title); }
+function imageTo(address: string, title: string): InlineContent { return new Image(address, title); }
+function hardBreak(): InlineContent { return new HardBreak(); }
+function softBreak(): InlineContent { return new SoftBreak(); }
+
 export class InlineParser {
     nodes: List<Inline>;
     private delimiters: List<Delimiter>;
@@ -107,8 +144,11 @@ export class InlineParser {
     private position: uint32;
     private readonly text: string;
     private readonly references: borrow<References, references>;
+    private readonly notes: borrow<Notes, notes>;
+    private readonly bare: boolean;         // addresses without marks become links
+    private quotes: Quotes | null;
 
-    constructor(text: string, references: References) {
+    constructor(text: string, references: References, notes: Notes, bare: boolean, typography: boolean) {
         this.nodes = createList<Inline>();
         this.delimiters = createList<Delimiter>();
         this.brackets = createList<Bracket>();
@@ -118,13 +158,16 @@ export class InlineParser {
         this.position = 0;
         this.text = text;
         this.references = references;
-        append<Inline>(this.nodes, new Inline(inlineRoot, "", ""));
+        this.notes = notes;
+        this.bare = bare;
+        this.quotes = typography ? new Quotes() : null;
+        append<Inline>(this.nodes, new Inline(new Root()));
         append<Delimiter>(this.delimiters, new Delimiter(0, 0, 0, 0, false, false));
     }
 
-    private create(this: mut<InlineParser>, kind: uint32, text: string, title: string): uint32 {
+    private create(this: mut<InlineParser>, content: owned<InlineContent>): uint32 {
         const id = count(this.nodes);
-        append<Inline>(this.nodes, new Inline(kind, text, title));
+        append<Inline>(this.nodes, new Inline(move(content)));
         return id;
     }
 
@@ -187,8 +230,8 @@ export class InlineParser {
         }
     }
 
-    private write(this: mut<InlineParser>, kind: uint32, text: string): uint32 {
-        const id = this.create(kind, text, "");
+    private write(this: mut<InlineParser>, content: owned<InlineContent>): uint32 {
+        const id = this.create(move(content));
         this.attach(0, id);
         return id;
     }
@@ -196,12 +239,13 @@ export class InlineParser {
     private trimLast(this: mut<InlineParser>): uint32 {
         const id = at(this.nodes, 0).last;
         if (id === 0) return 0;
-        if (at(this.nodes, id).kind !== inlineText) return 0;
-        const text = at(this.nodes, id).text;
+        const content: borrow<InlineContent> = at(this.nodes, id).content;
+        if (!is<Text>(content)) return 0;
+        const text = content.text;
         let end = length(text);
         while (end > 0 && codeAt(text, end - 1) === 32) end -= 1;
         let node: mut<Inline> = edit(this.nodes, id);
-        node.text = slice(text, 0, end);
+        node.content = new Text(slice(text, 0, end));
         return length(text) - end;
     }
 
@@ -216,13 +260,13 @@ export class InlineParser {
             i = found + other;
             if (other === run) {
                 const content = codeText(slice(this.text, start, found));
-                this.write(inlineCode, content);
+                this.write(new CodeSpan(content));
                 this.position = i;
                 return;
             }
         }
         const ticks = slice(this.text, this.position, start);
-        this.write(inlineText, ticks);
+        this.write(new Text(ticks));
         this.position = start;
     }
 
@@ -237,7 +281,7 @@ export class InlineParser {
         const left = !spaceAfter && (!markAfter || spaceBefore || markBefore);
         const right = !spaceBefore && (!markBefore || spaceAfter || markAfter);
         const marks = slice(this.text, start, end);
-        const id = this.write(inlineText, marks);
+        const id = this.write(new Text(marks));
         this.position = end;
         if (code === 126 && run > 2) return;
         const opens = left && (code !== 95 || !right || markBefore);
@@ -271,9 +315,10 @@ export class InlineParser {
         const left = at(this.delimiters, id).left - amount;
         let entry: mut<Delimiter> = edit(this.delimiters, id);
         entry.left = left;
-        const text = slice(at(this.nodes, node).text, 0, left);
+        const content: borrow<InlineContent> = at(this.nodes, node).content;
+        const text = is<Text>(content) ? slice(content.text, 0, left) : "";
         let inline: mut<Inline> = edit(this.nodes, node);
-        inline.text = text;
+        inline.content = new Text(text);
         if (left !== 0) return false;
         this.detach(node);
         this.drop(id);
@@ -316,8 +361,7 @@ export class InlineParser {
             const first = at(this.delimiters, opener).left;
             const second = at(this.delimiters, closer).left;
             const amount: uint32 = code === 126 ? first : first >= 2 && second >= 2 ? 2 : 1;
-            const kind = code === 126 ? inlineStrike : amount === 2 ? inlineStrong : inlineEmphasis;
-            const wrapper = this.create(kind, "", "");
+            const wrapper = this.create(markOf(code, amount));
             const from = at(this.delimiters, opener).node;
             const to = at(this.delimiters, closer).node;
             this.wrap(from, to, wrapper);
@@ -339,7 +383,7 @@ export class InlineParser {
     private open(this: mut<InlineParser>, image: boolean): void {
         const width: uint32 = image ? 2 : 1;
         const start = this.position;
-        const id = this.write(inlineText, image ? "![" : "[");
+        const id = this.write(new Text(image ? "![" : "["));
         const total = count(this.brackets);
         if (total !== 0) {
             let outer: mut<Bracket> = edit(this.brackets, total - 1);
@@ -351,7 +395,8 @@ export class InlineParser {
     }
 
     private link(this: mut<InlineParser>, bracket: Bracket, url: string, title: string, end: uint32): void {
-        const wrapper = this.create(bracket.image ? inlineImage : inlineLink, encodeUrl(url), title);
+        const address = encodeUrl(url);
+        const wrapper = this.create(bracket.image ? imageTo(address, title) : linkTo(address, title));
         this.wrap(bracket.node, 0, wrapper);
         this.pair(bracket.delimiter);
         this.detach(bracket.node);
@@ -410,7 +455,7 @@ export class InlineParser {
             if (active && (this.linkInline(copied) || this.linkReference(copied))) return;
             pop(this.brackets);
         }
-        this.write(inlineText, "]");
+        this.write(new Text("]"));
         this.position += 1;
     }
 
@@ -429,9 +474,9 @@ export class InlineParser {
         let url = builder();
         if (!uri) put(url, "mailto:");
         put(url, content);
-        const id = this.create(inlineLink, encodeUrl(finish(url)), "");
+        const id = this.create(new Link(encodeUrl(finish(url)), ""));
         this.attach(0, id);
-        const label = this.create(inlineText, content, "");
+        const label = this.create(new Text(content));
         this.attach(id, label);
         this.position = end + 1;
         return true;
@@ -452,28 +497,70 @@ export class InlineParser {
         return end;
     }
 
+    // `[^name]` refers to a note if the document has one with this name.
+    private noteMark(this: mut<InlineParser>): boolean {
+        const end = find(this.text, "]", this.position);
+        if (end === null) return false;
+        const note = this.notes.find(slice(this.text, this.position + 2, end));
+        if (note === null) return false;
+        this.write(new NoteMark(note));
+        this.position = end + 1;
+        return true;
+    }
+
+    // Where the plain text ends that is being read.
+    private stops(position: uint32): boolean {
+        const code = codeAt(this.text, position);
+        if (isSpecial(code) || (this.quotes !== null && isTypographic(code))) return true;
+        const before = codeAt(this.text, position - 1);
+        return this.bare && (isWhite(before) || before === 40) && count(this.brackets) === 0 && bareLink(this.text, position) !== null;
+    }
+
+    private bareLink(this: mut<InlineParser>): boolean {
+        if (!this.bare || count(this.brackets) !== 0) return false;
+        const found = bareLink(this.text, this.position);
+        if (found === null) return false;
+        const shown = slice(this.text, this.position, found.end);
+        const id = this.write(new Link(found.address, ""));
+        const label = this.create(new Text(shown));
+        this.attach(id, label);
+        this.position = found.end;
+        return true;
+    }
+
+    private typeset(this: mut<InlineParser>, code: uint32): boolean {
+        if (this.quotes === null || !isTypographic(code)) return false;
+        const found = this.quotes.read(this.text, this.position);
+        if (found === null) return false;
+        this.write(new Character(found.html));
+        this.position += found.length;
+        return true;
+    }
+
     private step(this: mut<InlineParser>): void {
         const text = this.text;
         const start = this.position;
         const code = codeAt(text, start);
+        if (this.bareLink() || this.typeset(code)) return;
         if (code === 10) {
             const spaces = this.trimLast();
-            this.write(spaces >= 2 ? inlineHard : inlineSoft, "");
+            this.write(spaces >= 2 ? hardBreak() : softBreak());
             this.position = start + 1;
             while (codeAt(text, this.position) === 32) this.position += 1;
         } else if (code === 92) {
             const next = codeAt(text, start + 1);
             if (next === 10) {
-                this.write(inlineHard, "");
+                this.write(new HardBreak());
                 this.position = start + 2;
                 while (codeAt(text, this.position) === 32) this.position += 1;
             } else {
                 const escaped = isMark(next);
-                this.write(inlineText, escaped ? slice(text, start + 1, start + 2) : "\\");
+                this.write(new Text(escaped ? slice(text, start + 1, start + 2) : "\\"));
                 this.position = escaped ? start + 2 : start + 1;
             }
         } else if (code === 96) this.readCode();
         else if (code === 42 || code === 95 || code === 126) this.readDelimiter(code);
+        else if (code === 91 && codeAt(text, start + 1) === 94 && this.noteMark()) return;
         else if (code === 91) this.open(false);
         else if (code === 33 && codeAt(text, start + 1) === 91) this.open(true);
         else if (code === 93) this.close();
@@ -481,20 +568,20 @@ export class InlineParser {
             if (this.autolink()) return;
             const end = this.tag();
             if (end === null) {
-                this.write(inlineText, "<");
+                this.write(new Text("<"));
                 this.position = start + 1;
             } else {
-                this.write(inlineHtml, slice(text, start, end));
+                this.write(new Element(slice(text, start, end)));
                 this.position = end;
             }
         } else if (code === 38) {
             const end = scanEntity(text, start);
-            this.write(inlineText, end === null ? "&" : entityText(text, start, end));
+            this.write(new Text(end === null ? "&" : entityText(text, start, end)));
             this.position = end ?? start + 1;
         } else {
             let end = start + 1;
-            while (end < length(text) && !isSpecial(codeAt(text, end))) end += 1;
-            this.write(inlineText, slice(text, start, end));
+            while (end < length(text) && !this.stops(end)) end += 1;
+            this.write(new Text(slice(text, start, end)));
             this.position = end;
         }
     }

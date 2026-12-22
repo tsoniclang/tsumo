@@ -9,7 +9,7 @@ import { jsonOf, show } from "./template/show.js";
 import { Templates, View } from "./template/templates.js";
 import type { Table } from "./template/value.js";
 
-export { renderMarkdown } from "./html.js";
+export { renderMarkdown } from "./markdown/writer.js";
 
 export function convertData(format: string, text: string, name: string): string {
     return jsonOf(parseData(format, new Source(name, text, 1)));

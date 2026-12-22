@@ -24,6 +24,23 @@ export function plainText(text: string): string {
     return finish(output);
 }
 
+// HTML without its links. Their text stays.
+export function withoutLinks(html: string): string {
+    if (find(html, "<a ", 0) === null) return html;
+    let output = builder();
+    let start: uint32 = 0;
+    while (true) {
+        const open = find(html, "<a ", start);
+        const close = find(html, "</a>", start);
+        const next = open === null ? close : close === null || open < close ? open : close;
+        if (next === null) break;
+        put(output, slice(html, start, next));
+        start = (find(html, ">", next) ?? length(html) - 1) + 1;
+    }
+    put(output, slice(html, start, length(html)));
+    return finish(output);
+}
+
 export function countWords(text: string): uint32 {
     let words: uint32 = 0;
     let i = skipWhite(text, 0);

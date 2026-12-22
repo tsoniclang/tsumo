@@ -1,8 +1,9 @@
 import { Shared } from "tsonic/resources";
-import { type Document, type Heading, moreMark, renderDocument, Style } from "../html.js";
+import { type CodePart, type HeadingPart, type Hooks, type LinkPart, type QuotePart } from "../markdown/hooks.js";
+import { type Document, type Heading, moreMark, renderDocument, Style } from "../markdown/writer.js";
 import { append, at, count, createList, type List } from "../native/list.js";
 import { type Builder, builder, concat, find, finish, length, put, slice } from "../native/text.js";
-import { countWords, firstParagraphs, plainText, trimmed } from "../plain.js";
+import { countWords, firstParagraphs, plainText, trimmed, withoutLinks } from "../plain.js";
 import type { Library } from "./library.js";
 import { PageLinks } from "./links.js";
 
@@ -44,7 +45,7 @@ function putHeadings(output: mut<Builder>, headings: List<Heading>, start: uint3
             put(output, "<a href=\"#");
             put(output, heading.id);
             put(output, "\">");
-            put(output, heading.html);
+            put(output, withoutLinks(heading.html));
             put(output, "</a>");
             i += 1;
         }
@@ -96,13 +97,28 @@ export class Texts {
     constructor(pages: owned<List<Rendered>>) { this.pages = move(pages); }
 }
 
+// What the site does with the parts of its documents.
+class PageHooks implements Hooks {
+    private readonly links: borrow<PageLinks, links>;
+    constructor(links: PageLinks) { this.links = links; }
+    resolve(address: string): string { return this.links.resolve(address); }
+    link(part: LinkPart): string | null { return null; }
+    image(part: LinkPart): string | null { return null; }
+    heading(part: HeadingPart): string | null { return null; }
+    code(part: CodePart): string | null { return null; }
+    writesQuotes(): boolean { return false; }
+    quote(part: QuotePart): string | null { return null; }
+}
+
 export function renderTexts(library: Library): Shared<Texts> {
-    const style = new Style(true, library.documents || library.config.flag("markup.goldmark.renderer.unsafe"));
+    const style = new Style(true, library.documents || library.config.flag("markup.goldmark.renderer.unsafe", false),
+        library.config.flag("markup.goldmark.extensions.typographer", true));
     let pages = createList<Rendered>();
     for (let id: uint32 = 0; id < library.size(); id += 1) {
         const page = library.page(id);
         const links = new PageLinks(library, page);
-        append<Rendered>(pages, renderedFrom(renderDocument(page.body.text, style, links)));
+        const hooks = new PageHooks(links);
+        append<Rendered>(pages, renderedFrom(renderDocument(page.body.text, style, hooks)));
     }
     return new Shared<Texts>(new Texts(move(pages)));
 }

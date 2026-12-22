@@ -1,7 +1,7 @@
-import { isWhite, skipWhite } from "./characters.js";
-import { createIndex, type Index, insert, lookup } from "./native/index.js";
-import { append, at, count, createList, type List } from "./native/list.js";
-import { codeAt, foldLabel, slice } from "./native/text.js";
+import { isWhite, skipWhite } from "../characters.js";
+import { createIndex, type Index, insert, lookup } from "../native/index.js";
+import { append, at, count, createList, type List } from "../native/list.js";
+import { codeAt, foldLabel, slice } from "../native/text.js";
 import { destination, lineEnd, scanDestination, scanLabel, scanTitle, unescape } from "./scan.js";
 
 export class Target {

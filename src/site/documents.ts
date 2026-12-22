@@ -1,7 +1,7 @@
 import { Error, Shared } from "tsonic/resources";
 import { flagIn, folded, readData, textIn } from "../data/read.js";
 import { firstUpper, replaceText } from "../functions/text.js";
-import { splitLines } from "../lines.js";
+import { splitLines } from "../markdown/lines.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
 import { fileCount, fileName, isFile, openFolder, readText } from "../native/files.js";
 import { builder, concat, find, finish, length, lower, put, slice, startsAt } from "../native/text.js";

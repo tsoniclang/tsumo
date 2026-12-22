@@ -1,8 +1,8 @@
-import { renderMarkdown } from "../html.js";
+import { renderMarkdown } from "../markdown/writer.js";
 import { digest, encodeBase64, decodeBase64 } from "../native/digests.js";
 import { find, length, slice, startsAt } from "../native/text.js";
 import { plainText } from "../plain.js";
-import { unescape } from "../scan.js";
+import { unescape } from "../markdown/scan.js";
 import { escapeText } from "../template/escape.js";
 import type { Operations } from "../template/operations.js";
 import type { Arguments } from "../template/run.js";

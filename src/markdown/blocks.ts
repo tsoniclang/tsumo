@@ -1,26 +1,67 @@
-import { isBlank, isDigit, isLetter, isWhite, runLength, skipBlank, trimEnd } from "./characters.js";
-import { append, at, count, createList, edit, type List } from "./native/list.js";
-import { type Builder, builder, codeAt, find, finish, length, lower, put, slice, startsAt, truncate } from "./native/text.js";
+import { isBlank, isDigit, isLetter, isWhite, runLength, skipBlank, trimEnd } from "../characters.js";
+import { append, at, count, createList, edit, type List } from "../native/list.js";
+import { type Builder, builder, codeAt, find, finish, length, lower, put, slice, startsAt, truncate } from "../native/text.js";
+import { isNoteLabel, Notes } from "./notes.js";
 import { References } from "./references.js";
 import { scanElement, unescape } from "./scan.js";
 import { cellCount, isDelimiterRow } from "./tables.js";
 
-export const kindDocument: uint32 = 0;
-export const kindQuote: uint32 = 1;
-export const kindList: uint32 = 2;
-export const kindItem: uint32 = 3;
-export const kindParagraph: uint32 = 4;
-export const kindHeading: uint32 = 5;
-export const kindCode: uint32 = 6;
-export const kindHtml: uint32 = 7;
-export const kindRule: uint32 = 8;
-export const kindTable: uint32 = 9;
-export const kindEmpty: uint32 = 10;
+// What a block is. The text of a block and its place in the tree are in Block.
+export class Whole {}
+export class Quote {}
+export class ListBlock {
+    readonly mark: uint32;          // the character of its marks
+    readonly ordered: boolean;
+    readonly start: uint32;
+    tight: boolean;                 // no blank line between its items
+
+    constructor(marker: Marker) {
+        this.mark = marker.code;
+        this.ordered = marker.ordered;
+        this.start = marker.start;
+        this.tight = true;
+    }
+}
+export class Item {
+    readonly width: uint32;         // the columns that the lines of the item leave free
+    constructor(width: uint32) { this.width = width; }
+}
+export class Note {
+    readonly label: string;
+    constructor(label: string) { this.label = label; }
+}
+export class Paragraph {}
+export class Heading {
+    readonly level: uint32;
+    constructor(level: uint32) { this.level = level; }
+}
+export class Fenced {
+    readonly mark: uint32;
+    readonly size: uint32;
+    readonly indent: uint32;
+    info: string;
+
+    constructor(mark: uint32, size: uint32, indent: uint32) {
+        this.mark = mark;
+        this.size = size;
+        this.indent = indent;
+        this.info = "";
+    }
+}
+export class Indented {}
+export class Markup {
+    readonly form: uint32;          // the number of its start condition in CommonMark
+    constructor(form: uint32) { this.form = form; }
+}
+export class Rule {}
+export class Grid {}
+export class Nothing {}
+export type Content = Whole | Quote | ListBlock | Item | Note | Paragraph | Heading | Fenced | Indented | Markup | Rule | Grid | Nothing;
 
 // Blocks refer to each other by position. Zero is the document, which is
 // never a child, so a zero link means that there is no such block.
 export class Block {
-    kind: uint32;
+    content: Content;
     parent: uint32;
     first: uint32;
     last: uint32;
@@ -28,18 +69,10 @@ export class Block {
     open: boolean;
     endsBlank: boolean;
     text: Builder;
-    info: string;
-    line: uint32;
-    level: uint32;          // heading level, HTML kind or first list number
-    marker: uint32;         // fence or list character, zero for indented code
-    markerLength: uint32;
-    offset: uint32;
-    padding: uint32;
-    ordered: boolean;
-    tight: boolean;
+    readonly line: uint32;
 
-    constructor(kind: uint32, parent: uint32, line: uint32) {
-        this.kind = kind;
+    constructor(content: owned<Content>, parent: uint32, line: uint32) {
+        this.content = move(content);
         this.parent = parent;
         this.first = 0;
         this.last = 0;
@@ -47,23 +80,23 @@ export class Block {
         this.open = true;
         this.endsBlank = false;
         this.text = builder();
-        this.info = "";
         this.line = line;
-        this.level = 0;
-        this.marker = 0;
-        this.markerLength = 0;
-        this.offset = 0;
-        this.padding = 0;
-        this.ordered = false;
-        this.tight = true;
     }
 }
 
-export class Marker implements ImplicitlyCopyable {
-    code: uint32;
-    length: uint32;
-    start: uint32;
-    ordered: boolean;
+function holdsBlocks(content: Content): boolean {
+    return is<Whole>(content) || is<Quote>(content) || is<Item>(content) || is<Note>(content);
+}
+
+function holdsLines(content: Content): boolean {
+    return is<Fenced>(content) || is<Indented>(content) || is<Markup>(content);
+}
+
+class Marker implements ImplicitlyCopyable {
+    readonly code: uint32;
+    readonly length: uint32;
+    readonly start: uint32;
+    readonly ordered: boolean;
     constructor(code: uint32, length: uint32, start: uint32, ordered: boolean) {
         this.code = code;
         this.length = length;
@@ -72,9 +105,20 @@ export class Marker implements ImplicitlyCopyable {
     }
 }
 
-const none: uint32 = 0;
-const container: uint32 = 1;
-const leaf: uint32 = 2;
+// What a line means for a block: it goes on, it ended before the line, or it
+// used the whole line. For new blocks: none starts, a container starts, or
+// one starts that takes the rest of the line itself.
+class Step implements ImplicitlyCopyable {
+    private readonly code: uint32;
+    constructor(code: uint32) { this.code = code; }
+    same(other: Step): boolean { return this.code === other.code; }
+}
+const goesOn = new Step(0);
+const ended = new Step(1);
+const lineUsed = new Step(2);
+const noStart = new Step(3);
+const container = new Step(4);
+const leaf = new Step(5);
 
 const htmlNames: string = " address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul ";
 
@@ -183,6 +227,7 @@ function lastLine(text: string): uint32 {
 export class BlockParser {
     blocks: List<Block>;
     references: References;
+    notes: Notes;
     private tip: uint32;
     private oldTip: uint32;
     private matched: uint32;
@@ -197,9 +242,10 @@ export class BlockParser {
     private indent: uint32;
     private blank: boolean;
 
-    constructor() {
+    constructor(notes: boolean) {
         this.blocks = createList<Block>();
         this.references = new References();
+        this.notes = new Notes(notes);
         this.tip = 0;
         this.oldTip = 0;
         this.matched = 0;
@@ -213,10 +259,10 @@ export class BlockParser {
         this.nextColumn = 0;
         this.indent = 0;
         this.blank = false;
-        append<Block>(this.blocks, new Block(kindDocument, 0, 0));
+        append<Block>(this.blocks, new Block(new Whole(), 0, 0));
     }
 
-    private kind(id: uint32): uint32 { return at(this.blocks, id).kind; }
+    private content(id: uint32): borrow<Content, this> { return at(this.blocks, id).content; }
     private peek(): uint32 { return codeAt(this.line, this.next); }
 
     private look(this: mut<BlockParser>): void {
@@ -272,16 +318,15 @@ export class BlockParser {
         put(block.text, "\n");
     }
 
-    private add(this: mut<BlockParser>, kind: uint32): uint32 {
-        while (true) {
-            const outer = this.kind(this.tip);
-            if (outer === kindList ? kind === kindItem : outer <= kindItem && kind !== kindItem) break;
+    private add(this: mut<BlockParser>, content: owned<Content>): uint32 {
+        const item = is<Item>(content);
+        while (!(item ? is<ListBlock>(this.content(this.tip)) : holdsBlocks(this.content(this.tip)))) {
             const inner = this.tip;
             this.finalize(inner);
         }
         const id = count(this.blocks);
         const parent = this.tip;
-        append<Block>(this.blocks, new Block(kind, parent, this.number));
+        append<Block>(this.blocks, new Block(move(content), parent, this.number));
         const previous = at(this.blocks, parent).last;
         if (previous !== 0) {
             let sibling: mut<Block> = edit(this.blocks, previous);
@@ -326,7 +371,7 @@ export class BlockParser {
         while (current !== 0) {
             const block = at(this.blocks, current);
             if (block.endsBlank) return true;
-            if (block.kind !== kindList && block.kind !== kindItem) return false;
+            if (!is<ListBlock>(block.content) && !is<Item>(block.content)) return false;
             current = block.last;
         }
         return false;
@@ -348,85 +393,101 @@ export class BlockParser {
         return true;
     }
 
-    private finalizeCode(this: mut<BlockParser>, id: uint32): void {
+    // The first line after a fence is its info text.
+    private finishFenced(this: mut<BlockParser>, id: uint32): void {
         const text = finish(at(this.blocks, id).text);
-        const fenced = at(this.blocks, id).marker !== 0;
+        const end = find(text, "\n", 0) ?? 0;
+        const from = skipBlank(text, 0);
+        const info = unescape(slice(text, from, trimEnd(slice(text, 0, end), from)));
         let block: mut<Block> = edit(this.blocks, id);
-        if (fenced) {
-            const end = find(text, "\n", 0) ?? 0;
-            const from = skipBlank(text, 0);
-            block.info = unescape(slice(text, from, trimEnd(slice(text, 0, end), from)));
-            truncate(block.text, 0);
-            put(block.text, slice(text, end + 1, length(text)));
-            return;
-        }
+        if (is<Fenced>(block.content)) block.content.info = info;
+        truncate(block.text, 0);
+        put(block.text, slice(text, end + 1, length(text)));
+    }
+
+    // Blank lines at the end do not belong to indented code.
+    private finishIndented(this: mut<BlockParser>, id: uint32): void {
+        const text = finish(at(this.blocks, id).text);
         let end = length(text);
         while (end > 0) {
             const start = lastLine(slice(text, 0, end));
             if (skipBlank(text, start) !== end - 1) break;
             end = start;
         }
+        let block: mut<Block> = edit(this.blocks, id);
         truncate(block.text, end);
     }
 
+    private replace(this: mut<BlockParser>, id: uint32, content: owned<Content>): void {
+        let block: mut<Block> = edit(this.blocks, id);
+        block.content = move(content);
+    }
+
     private finalize(this: mut<BlockParser>, id: uint32): void {
-        const kind = this.kind(id);
         const parent = at(this.blocks, id).parent;
         let block: mut<Block> = edit(this.blocks, id);
         block.open = false;
-        if (kind === kindParagraph && !this.define(id)) {
-            let empty: mut<Block> = edit(this.blocks, id);
-            empty.kind = kindEmpty;
-        }
-        if (kind === kindCode) this.finalizeCode(id);
-        if (kind === kindList) {
+        if (is<Paragraph>(this.content(id))) {
+            if (!this.define(id)) this.replace(id, new Nothing());
+        } else if (is<Fenced>(this.content(id))) this.finishFenced(id);
+        else if (is<Indented>(this.content(id))) this.finishIndented(id);
+        else if (is<ListBlock>(this.content(id))) {
             const tight = this.isTight(id);
             let list: mut<Block> = edit(this.blocks, id);
-            list.tight = tight;
+            if (is<ListBlock>(list.content)) list.content.tight = tight;
         }
         this.tip = parent;
     }
 
-    // Returns none when the block goes on, container when it ends here and
-    // leaf when the block has used the whole line.
-    private resume(this: mut<BlockParser>, id: uint32): uint32 {
-        const kind = this.kind(id);
-        if (kind === kindList) return none;
-        if (kind === kindQuote) {
-            if (this.indent > 3 || this.peek() !== 62) return container;
+    // Goes on with the lines that are indented enough.
+    private resumeInner(this: mut<BlockParser>, id: uint32, width: uint32, emptyGoesOn: boolean): Step {
+        if (this.blank) {
+            if (!emptyGoesOn && at(this.blocks, id).first === 0) return ended;
+            this.skipIndent();
+        } else if (this.indent >= width) this.advance(width, true);
+        else return ended;
+        return goesOn;
+    }
+
+    private resumeFenced(this: mut<BlockParser>, id: uint32, mark: uint32, size: uint32, indent: uint32): Step {
+        if (this.indent <= 3 && this.peek() === mark) {
+            const run = runLength(this.line, this.next);
+            if (run >= size && skipBlank(this.line, this.next + run) === length(this.line)) {
+                this.finalize(id);
+                return lineUsed;
+            }
+        }
+        for (let i: uint32 = 0; i < indent && isBlank(codeAt(this.line, this.offset)); i += 1) this.advance(1, true);
+        return goesOn;
+    }
+
+    private resume(this: mut<BlockParser>, id: uint32): Step {
+        const content = this.content(id);
+        if (is<ListBlock>(content)) return goesOn;
+        if (is<Quote>(content)) {
+            if (this.indent > 3 || this.peek() !== 62) return ended;
             this.takeQuote();
-            return none;
+            return goesOn;
         }
-        const wanted = at(this.blocks, id).offset + at(this.blocks, id).padding;
-        if (kind === kindItem) {
-            if (this.blank) {
-                if (at(this.blocks, id).first === 0) return container;
-                this.skipIndent();
-            } else if (this.indent >= wanted) this.advance(wanted, true);
-            else return container;
-            return none;
+        if (is<Item>(content)) {
+            const width = content.width;
+            return this.resumeInner(id, width, false);
         }
-        if (kind === kindCode) {
-            const marker = at(this.blocks, id).marker;
-            if (marker === 0) {
-                if (this.indent > 3) this.advance(4, true);
-                else if (this.blank) this.skipIndent();
-                else return container;
-                return none;
-            }
-            if (this.indent <= 3 && this.peek() === marker) {
-                const run = runLength(this.line, this.next);
-                if (run >= at(this.blocks, id).markerLength && skipBlank(this.line, this.next + run) === length(this.line)) {
-                    this.finalize(id);
-                    return leaf;
-                }
-            }
-            for (let i: uint32 = 0; i < wanted && isBlank(codeAt(this.line, this.offset)); i += 1) this.advance(1, true);
-            return none;
+        if (is<Note>(content)) return this.resumeInner(id, 4, true);
+        if (is<Fenced>(content)) {
+            const mark = content.mark;
+            const size = content.size;
+            const indent = content.indent;
+            return this.resumeFenced(id, mark, size, indent);
         }
-        if (kind === kindHtml) return this.blank && at(this.blocks, id).level >= 6 ? container : none;
-        if (kind === kindParagraph || kind === kindTable) return this.blank ? container : none;
-        return container;
+        if (is<Indented>(content)) {
+            if (this.indent < 4) return this.resumeInner(id, 4, true);
+            this.advance(4, true);
+            return goesOn;
+        }
+        if (is<Markup>(content)) return this.blank && content.form >= 6 ? ended : goesOn;
+        if (is<Paragraph>(content) || is<Grid>(content)) return this.blank ? ended : goesOn;
+        return ended;
     }
 
     private takeQuote(this: mut<BlockParser>): void {
@@ -435,13 +496,13 @@ export class BlockParser {
         if (isBlank(codeAt(this.line, this.offset))) this.advance(1, true);
     }
 
-    private startList(this: mut<BlockParser>, outer: uint32): uint32 {
+    private startList(this: mut<BlockParser>, outer: uint32): Step {
         const marker = listMarker(this.line, this.next);
-        if (marker === null) return none;
+        if (marker === null) return noStart;
         const after = this.next + marker.length;
-        if (after < length(this.line) && !isBlank(codeAt(this.line, after))) return none;
-        if (this.kind(outer) === kindParagraph
-            && ((marker.ordered && marker.start !== 1) || skipBlank(this.line, after) === length(this.line))) return none;
+        if (after < length(this.line) && !isBlank(codeAt(this.line, after))) return noStart;
+        if (is<Paragraph>(this.content(outer))
+            && ((marker.ordered && marker.start !== 1) || skipBlank(this.line, after) === length(this.line))) return noStart;
         const offset = this.indent;
         this.skipIndent();
         this.advance(marker.length, true);
@@ -460,31 +521,41 @@ export class BlockParser {
             if (isBlank(codeAt(this.line, start))) this.advance(1, true);
         }
         this.closeUnmatched();
-        const same = this.kind(this.tip) === kindList && at(this.blocks, this.tip).marker === marker.code;
-        if (!same) {
-            const id = this.add(kindList);
-            let list: mut<Block> = edit(this.blocks, id);
-            list.marker = marker.code;
-            list.ordered = marker.ordered;
-            list.level = marker.start;
-        }
-        const id = this.add(kindItem);
-        let item: mut<Block> = edit(this.blocks, id);
-        item.offset = offset;
-        item.padding = padding;
+        const last = this.content(this.tip);
+        if (!is<ListBlock>(last) || last.mark !== marker.code) this.add(new ListBlock(marker));
+        this.add(new Item(offset + padding));
         return container;
     }
 
-    private startTable(this: mut<BlockParser>, outer: uint32): uint32 {
-        if (!isDelimiterRow(this.line, this.next)) return none;
+    // `[^name]: text` starts the text of a note.
+    private startNote(this: mut<BlockParser>): Step {
+        if (this.peek() !== 91 || codeAt(this.line, this.next + 1) !== 94) return noStart;
+        const end = find(this.line, "]:", this.next);
+        if (end === null || end === this.next + 2) return noStart;
+        const label = slice(this.line, this.next + 2, end);
+        if (!isNoteLabel(label) || !this.notes.define(label, count(this.blocks))) return noStart;
+        this.closeUnmatched();
+        while (this.tip !== 0) {
+            const last = this.tip;
+            this.finalize(last);
+        }
+        this.add(new Note(label));
+        this.offset = end + 2;
+        this.column = end + 2;
+        this.partialTab = false;
+        return container;
+    }
+
+    private startTable(this: mut<BlockParser>, outer: uint32): Step {
+        if (!isDelimiterRow(this.line, this.next)) return noStart;
         const text = finish(at(this.blocks, outer).text);
         const start = lastLine(text);
         const header = slice(text, start, length(text) - 1);
-        if (cellCount(header) !== cellCount(this.line)) return none;
+        if (cellCount(header) !== cellCount(this.line)) return noStart;
         this.closeUnmatched();
         let paragraph: mut<Block> = edit(this.blocks, outer);
         truncate(paragraph.text, start);
-        const id = this.add(kindTable);
+        const id = this.add(new Grid());
         let table: mut<Block> = edit(this.blocks, id);
         put(table.text, header);
         put(table.text, "\n");
@@ -494,20 +565,20 @@ export class BlockParser {
         return leaf;
     }
 
-    private start(this: mut<BlockParser>, outer: uint32): uint32 {
-        const kind = this.kind(outer);
+    private start(this: mut<BlockParser>, outer: uint32): Step {
+        const paragraph = is<Paragraph>(this.content(outer));
         if (this.indent > 3) {
-            if (this.kind(this.tip) === kindParagraph || this.blank) return none;
+            if (is<Paragraph>(this.content(this.tip)) || this.blank) return noStart;
             this.advance(4, true);
             this.closeUnmatched();
-            this.add(kindCode);
+            this.add(new Indented());
             return leaf;
         }
         const code = this.peek();
         if (code === 62) {
             this.takeQuote();
             this.closeUnmatched();
-            this.add(kindQuote);
+            this.add(new Quote());
             return container;
         }
         if (code === 35) {
@@ -516,9 +587,8 @@ export class BlockParser {
             if (level <= 6 && (after === length(this.line) || isBlank(codeAt(this.line, after)))) {
                 const text = headingText(this.line, after);
                 this.closeUnmatched();
-                const id = this.add(kindHeading);
+                const id = this.add(new Heading(level));
                 let heading: mut<Block> = edit(this.blocks, id);
-                heading.level = level;
                 put(heading.text, text);
                 this.offset = length(this.line);
                 return leaf;
@@ -528,43 +598,36 @@ export class BlockParser {
         if (fence !== 0) {
             const indent = this.indent;
             this.closeUnmatched();
-            const id = this.add(kindCode);
-            let block: mut<Block> = edit(this.blocks, id);
-            block.marker = code;
-            block.markerLength = fence;
-            block.offset = indent;
+            this.add(new Fenced(code, fence, indent));
             this.skipIndent();
             this.advance(fence, false);
             return leaf;
         }
-        const html = htmlKind(this.line, this.next, kind === kindParagraph || (!this.closed && !this.blank && this.kind(this.tip) === kindParagraph));
+        const html = htmlKind(this.line, this.next, paragraph || (!this.closed && !this.blank && is<Paragraph>(this.content(this.tip))));
         if (html !== 0) {
             this.closeUnmatched();
-            const id = this.add(kindHtml);
-            let block: mut<Block> = edit(this.blocks, id);
-            block.level = html;
+            this.add(new Markup(html));
             return leaf;
         }
-        if (kind === kindParagraph) {
+        if (paragraph) {
             const table = this.startTable(outer);
-            if (table !== none) return table;
+            if (!table.same(noStart)) return table;
             const level = setextLevel(this.line, this.next);
             if (level !== 0 && this.define(outer)) {
                 this.closeUnmatched();
-                let heading: mut<Block> = edit(this.blocks, outer);
-                heading.kind = kindHeading;
-                heading.level = level;
+                this.replace(outer, new Heading(level));
                 this.offset = length(this.line);
                 return leaf;
             }
         }
         if (isRule(this.line, this.next)) {
             this.closeUnmatched();
-            this.add(kindRule);
+            this.add(new Rule());
             this.offset = length(this.line);
             return leaf;
         }
-        return this.startList(outer);
+        const note = this.notes.enabled ? this.startNote() : noStart;
+        return note.same(noStart) ? this.startList(outer) : note;
     }
 
     private noteBlank(this: mut<BlockParser>, id: uint32): void {
@@ -574,8 +637,8 @@ export class BlockParser {
             child.endsBlank = true;
         }
         const block = at(this.blocks, id);
-        const ends = this.blank && !(block.kind === kindQuote || (block.kind === kindCode && block.marker !== 0)
-            || (block.kind === kindItem && block.first === 0 && block.line === this.number));
+        const ends = this.blank && !(is<Quote>(block.content) || is<Fenced>(block.content)
+            || (is<Item>(block.content) && block.first === 0 && block.line === this.number));
         let current = id;
         while (current !== 0) {
             const parent = at(this.blocks, current).parent;
@@ -598,36 +661,38 @@ export class BlockParser {
             if (last === 0 || !at(this.blocks, last).open) break;
             this.look();
             const result = this.resume(last);
-            if (result === leaf) return;
-            if (result === container) break;
+            if (result.same(lineUsed)) return;
+            if (result.same(ended)) break;
             current = last;
         }
         this.closed = current === this.oldTip;
         this.matched = current;
-        let fixed = this.kind(current) === kindCode || this.kind(current) === kindHtml;
+        let fixed = holdsLines(this.content(current));
         this.look();
         while (!fixed) {
             this.look();
             const result = this.start(current);
-            if (result === none) {
+            if (result.same(noStart)) {
                 this.skipIndent();
                 break;
             }
             current = this.tip;
-            fixed = result === leaf;
+            fixed = result.same(leaf);
         }
-        if (!this.closed && !this.blank && this.kind(this.tip) === kindParagraph) {
+        if (!this.closed && !this.blank && is<Paragraph>(this.content(this.tip))) {
             this.addLine();
             return;
         }
         this.closeUnmatched();
         this.noteBlank(current);
-        const kind = this.kind(current);
-        if (kind === kindCode || kind === kindHtml || kind === kindParagraph || (kind === kindTable && this.offset < length(line))) {
+        const rest = this.offset < length(line);
+        const content = this.content(current);
+        const form: uint32 = is<Markup>(content) ? content.form : 0;
+        if (holdsLines(content) || is<Paragraph>(content) || (rest && is<Grid>(content))) {
             this.addLine();
-            if (kind === kindHtml && htmlEnds(at(this.blocks, current).level, slice(line, this.offset, length(line)))) this.finalize(current);
-        } else if (this.offset < length(line) && !this.blank) {
-            this.add(kindParagraph);
+            if (form !== 0 && htmlEnds(form, slice(line, this.offset, length(line)))) this.finalize(current);
+        } else if (rest && !this.blank) {
+            this.add(new Paragraph());
             this.skipIndent();
             this.addLine();
         }

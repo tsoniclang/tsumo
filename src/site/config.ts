@@ -109,10 +109,9 @@ export class Config {
         return move(value);
     }
 
-    flag(path: string): boolean {
+    flag(path: string, usual: boolean): boolean {
         const value = this.setting(path);
-        if (is<boolean>(value)) return value;
-        return false;
+        return is<boolean>(value) ? value : usual;
     }
 }
 

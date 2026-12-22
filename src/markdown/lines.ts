@@ -1,5 +1,5 @@
-import { append, createList, type List } from "./native/list.js";
-import { codeAt, find, length, slice } from "./native/text.js";
+import { append, createList, type List } from "../native/list.js";
+import { codeAt, find, length, slice } from "../native/text.js";
 
 export function splitLines(text: string): List<string> {
     let lines = createList<string>();
