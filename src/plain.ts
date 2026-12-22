@@ -1,5 +1,5 @@
 import { isWhite, skipWhite, trimEnd } from "./characters.js";
-import { type Builder, builder, codeAt, find, finish, length, put, slice, startsAt } from "./native/text.js";
+import { builder, codeAt, find, finish, length, put, slice, startsAt } from "./native/text.js";
 
 // HTML without its elements. The end of a paragraph becomes a new line, and
 // a run of space becomes its first character.

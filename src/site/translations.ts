@@ -2,7 +2,7 @@ import type { Shared } from "tsonic/resources";
 import { formatOf, readData, textIn } from "../data/read.js";
 import { append, at, count, createList } from "../native/list.js";
 import { isFile } from "../native/files.js";
-import { concat, find, length, slice } from "../native/text.js";
+import { concat, find, slice } from "../native/text.js";
 import { joinPath } from "../paths.js";
 import { Source } from "../source.js";
 import { show } from "../template/show.js";

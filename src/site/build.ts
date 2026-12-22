@@ -122,7 +122,17 @@ function writeFeeds(output: mut<Output>, book: Book, texts: List<Rendered>): voi
         }
     }
     if (library.config.makes("sitemap") && !output.has("sitemap.xml")) output.write("sitemap.xml", sitemapOf(library), "the sitemap");
-    if (library.config.flag("enableRobotsTXT", false) && !output.has("robots.txt")) output.write("robots.txt", "User-agent: *\n", "robots.txt");
+}
+
+// The site can have a layout for the file that tells search engines what to read.
+function writeRobots(output: mut<Output>, templates: Templates, book: Book, state: mut<State>): void {
+    const library: borrow<Library> = book.library.value;
+    const name = "robots.txt";
+    if (!library.config.flag("enableRobotsTXT", false) || output.has(name)) return;
+    const layout = templates.find(name);
+    const home = library.find("/");
+    if (layout === null || home === null) output.write(name, "User-agent: *\n", name);
+    else output.write(name, show(templates.call(layout, pageValue(book, home), state)), name);
 }
 
 // Writes the files that templates asked for, unless the site has them already.
@@ -176,6 +186,7 @@ export function buildSite(request: Request): uint32 {
     copyStatic(output, joinPath(request.source, "static"));
     if (theme !== "") copyStatic(output, joinPath(theme, "static"));
     writePages(output, templates, book, state);
+    writeRobots(output, templates, book, state);
     if (!documents) writeFeeds(output, book, state.texts);
     else if (flagIn(table.value, "search")) {
         const name = textIn(table.value, "searchFile");

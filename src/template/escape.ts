@@ -1,7 +1,7 @@
 import { isDigit, isLetter } from "../characters.js";
 import { builder, codeAt, concat, find, finish, length, lower, percentEncode, put, slice, upper } from "../native/text.js";
 import { scanElement } from "../markdown/scan.js";
-import { Code, Comment, Content, Link, Note, type Place, PlainText, Program, type Purpose, Quoted, Rules, Tag } from "./place.js";
+import { Code, Comment, Content, Link, Note, Outside, type Place, PlainText, Program, type Purpose, Quoted, Rules, Tag } from "./place.js";
 import { jsonOf, show } from "./show.js";
 import type { Attribute, Html, Safe, Script, Style, Url, Value } from "./value.js";
 
@@ -173,6 +173,7 @@ function attributeName(value: Value): string {
 }
 
 export function escape(place: Place, value: Value): string {
+    if (is<Outside>(place)) return show(value);
     if (is<Content>(place)) return is<Safe<Html>>(value) ? value.text : escapeText(show(value));
     if (is<PlainText>(place)) return is<Safe<Html>>(value) ? rewrite(value.text, markup) : escapeText(show(value));
     if (is<Quoted>(place)) return attribute(place, value);

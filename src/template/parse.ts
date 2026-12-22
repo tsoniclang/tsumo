@@ -1,10 +1,10 @@
 import { isDigit, isLetter, isWhite, trimEnd } from "../characters.js";
 import { Cursor } from "../data/cursor.js";
 import { append, at, count, createList, type List, pop } from "../native/list.js";
-import { type Builder, builder, codeAt, concat, find, finish, length, put, slice, startsAt, toFloat, toInteger } from "../native/text.js";
+import { builder, codeAt, concat, find, finish, length, slice, toFloat, toInteger } from "../native/text.js";
 import type { Source } from "../source.js";
 import type { Operations } from "./operations.js";
-import { afterAction, Content, follow, type Place } from "./place.js";
+import { afterAction, follow, type Place } from "./place.js";
 import {
     Assign, Call, Choice, Constant, Dot, type Expression, Give, If, Include, Leave, Literal, Member, Print, Range,
     type Statement, Variable, With,
@@ -18,12 +18,12 @@ class Scope {
     loops: uint32;
     place: Place;
 
-    constructor() {
+    constructor(place: Place) {
         this.names = createList<string>();
         append<string>(this.names, "");
         this.width = 1;
         this.loops = 0;
-        this.place = new Content();
+        this.place = place;
     }
 
     declare(this: mut<Scope>, name: string): uint32 {
@@ -62,10 +62,12 @@ class Parser {
     readonly operations: borrow<Operations, operations>;
     cursor: Cursor;
     definitions: List<Definition>;
+    private readonly start: Place;
     private trims: boolean;      // the last action ended with -}}
     private ending: Ending;
 
-    constructor(source: Source, operations: Operations) {
+    constructor(source: Source, operations: Operations, start: Place) {
+        this.start = start;
         this.operations = operations;
         this.cursor = new Cursor(source);
         this.definitions = createList<Definition>();
@@ -206,7 +208,7 @@ class Parser {
     }
 
     private define(this: mut<Parser>, name: string, start: uint32): void {
-        let scope = new Scope();
+        let scope = new Scope(this.start);
         const body = this.body(scope);
         this.expectEnd(start);
         append<Definition>(this.definitions, new Definition(name, this.cursor.source, move(body), scope.width));
@@ -440,15 +442,16 @@ class Parser {
     }
 
     whole(this: mut<Parser>): Definition {
-        let scope = new Scope();
+        let scope = new Scope(this.start);
         const body = this.body(scope);
         if (!is<Finished>(this.ending)) this.cursor.fail("There is no open block here");
         return new Definition("", this.cursor.source, move(body), scope.width);
     }
 }
 
-export function parseTemplate(source: Source, operations: Operations): Template {
-    let parser = new Parser(source, operations);
+// `start` says what the text of the template is: HTML or something else.
+export function parseTemplate(source: Source, operations: Operations, start: Place): Template {
+    let parser = new Parser(source, operations, start);
     const main = parser.whole();
     let definitions = createList<Definition>();
     append<Definition>(definitions, move(main));

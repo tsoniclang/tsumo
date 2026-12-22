@@ -6,7 +6,7 @@ import { createList, type List } from "../native/list.js";
 import { codeAt, collate, compareText, concat, find, length, slice, startsAt } from "../native/text.js";
 import { Source } from "../source.js";
 import { Table, type Value } from "../template/value.js";
-import { type Moment, noTime } from "../time.js";
+import { type Moment } from "../time.js";
 
 // The settings at the top of a content file and the text below them.
 export class Front {

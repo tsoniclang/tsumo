@@ -1,5 +1,5 @@
 import { isBlank, isDigit, isLetter, isMark, isWhite, skipWhite } from "../characters.js";
-import { type Builder, builder, codeAt, find, finish, length, namedEntity, put, scalar, slice, startsAt } from "../native/text.js";
+import { builder, codeAt, find, finish, length, namedEntity, put, scalar, slice, startsAt } from "../native/text.js";
 
 // Each scan function returns the end of the construct at start, or null.
 

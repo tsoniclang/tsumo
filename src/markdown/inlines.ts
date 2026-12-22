@@ -1,5 +1,5 @@
 import { FixedArray } from "tsonic/collections";
-import { isBlank, isDigit, isLetter, isMark, isWhite, runLength, skipWhite } from "../characters.js";
+import { isDigit, isLetter, isMark, isWhite, runLength, skipWhite } from "../characters.js";
 import { append, at, count, createList, edit, type List, pop } from "../native/list.js";
 import { builder, codeAt, encodeUrl, find, finish, isPunctuation, isUnicodeSpace, length, put, slice, startsAt } from "../native/text.js";
 import { bareLink } from "./addresses.js";

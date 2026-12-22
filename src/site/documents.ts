@@ -1,12 +1,12 @@
 import { pathEnd } from "../addresses.js";
 import { Error, Shared } from "tsonic/resources";
-import { flagIn, folded, readData, textIn } from "../data/read.js";
+import { folded, readData, textIn } from "../data/read.js";
 import { firstUpper, replaceText } from "../functions/text.js";
 import { skipWhite } from "../characters.js";
 import { splitLines } from "../markdown/lines.js";
 import { unescape } from "../markdown/scan.js";
 import { renderMarkdown } from "../markdown/writer.js";
-import { append, at, count, createList, edit, type List } from "../native/list.js";
+import { append, at, count, createList, edit } from "../native/list.js";
 import { fileCount, fileName, isFile, openFolder, readText } from "../native/files.js";
 import { builder, concat, find, finish, length, lower, put, slice, startsAt } from "../native/text.js";
 import { endsWith, firstName, folderOf, follow, isMarkdown, joinPath, lastName, split, withoutEnding } from "../paths.js";

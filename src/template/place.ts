@@ -43,7 +43,9 @@ export class Note implements ImplicitlyCopyable {          // a comment in a scr
 export class Sheet implements ImplicitlyCopyable {}
 export class Comment implements ImplicitlyCopyable {}
 
-export type Place = Content | Tag | Quoted | PlainText | Program | Note | Sheet | Comment;
+export class Outside implements ImplicitlyCopyable {}      // a text that is not HTML
+
+export type Place = Outside | Content | Tag | Quoted | PlainText | Program | Note | Sheet | Comment;
 
 function purposeOf(name: string): Purpose {
     if (startsAt(name, "on", 0)) return new Code();
@@ -218,12 +220,13 @@ class Walk {
     }
 }
 
-// Copies a text without its comments and returns the place after it.
+// Copies a text without the comments of HTML and returns the place after it.
 export function follow(start: Place, text: string, output: mut<Builder>): Place {
     let walk = new Walk(text);
     let place: Place = start;
     while (walk.at < length(text)) {
-        if (is<Content>(place)) place = walk.content(output);
+        if (is<Outside>(place)) walk.rest(output);
+        else if (is<Content>(place)) place = walk.content(output);
         else if (is<Tag>(place)) place = walk.tag(place.element, output);
         else if (is<Quoted>(place)) place = walk.attribute(place, output);
         else if (is<PlainText>(place)) place = walk.raw(place.element, place, output);

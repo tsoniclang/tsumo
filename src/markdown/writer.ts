@@ -6,7 +6,7 @@ import { createIndex, type Index, insert } from "../native/index.js";
 import { append, at, count, createList, type List } from "../native/list.js";
 import { digit, putNumber } from "../numbers.js";
 import { plainText } from "../plain.js";
-import { BlockParser, type Content, Fenced, Grid, Heading as HeadingBlock, Indented, Item, ListBlock, Markup, Meaning, Note, Nothing, Paragraph,
+import { type Content, Fenced, Grid, Heading as HeadingBlock, Indented, Item, ListBlock, Markup, Meaning, Note, Nothing, Paragraph,
     Quote, Rule, Term, Terms } from "./blocks.js";
 import { putAttribute, putEscaped, putLine } from "./elements.js";
 import { headingId, readHeading } from "./headings.js";
@@ -15,6 +15,7 @@ import { Character, CodeSpan, Element, Emphasis, HardBreak, Image, type InlineCo
     Text } from "./inlines.js";
 import { splitLines } from "./lines.js";
 import { NoteUses } from "./notes.js";
+import { BlockParser } from "./parser.js";
 import { unescape } from "./scan.js";
 import { alignment, cells } from "./tables.js";
 
@@ -198,7 +199,7 @@ class Writer<Own extends Hooks> {
     private text(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, text: string): void {
         let start: uint32 = 0;
         while (isWhite(codeAt(text, start))) start += 1;
-        let line = new InlineParser(slice(text, start, trimEnd(text, start)), parser.references, parser.notes,
+        let line = new InlineParser(slice(text, start, trimEnd(text, start)), parser.tree.references, parser.notes,
             this.style.site, this.style.typography);
         line.parse();
         this.inlines(output, line, 0);
@@ -322,11 +323,11 @@ class Writer<Own extends Hooks> {
     }
 
     private children(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32, tight: boolean, item: boolean): void {
-        const first = at(parser.blocks, id).first;
+        const first = at(parser.tree.blocks, id).first;
         let child: uint32 = first;
         while (child !== 0) {
             this.block(output, parser, child, tight, item && child === first);
-            child = at(parser.blocks, child).next;
+            child = at(parser.tree.blocks, child).next;
         }
     }
 
@@ -346,19 +347,19 @@ class Writer<Own extends Hooks> {
     private ownQuote(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32): void {
         const position = this.quotes;
         this.quotes += 1;
-        const first = at(parser.blocks, id).first;
-        const starts = first !== 0 && is<Paragraph>(at(parser.blocks, first).content);
-        const text = starts ? finish(at(parser.blocks, first).text) : "";
+        const first = at(parser.tree.blocks, id).first;
+        const starts = first !== 0 && is<Paragraph>(at(parser.tree.blocks, first).content);
+        const text = starts ? finish(at(parser.tree.blocks, first).text) : "";
         const alert = alertOf(text);
         let inner = builder();
         if (alert === null) this.children(inner, parser, id, false, false);
         else {
             const rest = slice(text, alert.end, length(text));
             if (trimEnd(rest, 0) !== 0) this.paragraph(inner, parser, rest);
-            let child = at(parser.blocks, first).next;
+            let child = at(parser.tree.blocks, first).next;
             while (child !== 0) {
                 this.block(inner, parser, child, false, false);
-                child = at(parser.blocks, child).next;
+                child = at(parser.tree.blocks, child).next;
             }
         }
         const html = finish(inner);
@@ -374,7 +375,7 @@ class Writer<Own extends Hooks> {
     }
 
     private block(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32, tight: boolean, first: boolean): void {
-        const block = at(parser.blocks, id);
+        const block = at(parser.tree.blocks, id);
         const content: borrow<Content> = block.content;
         if (is<Nothing>(content) || is<Note>(content)) return;
         if (is<Term>(content)) {
@@ -416,7 +417,7 @@ class Writer<Own extends Hooks> {
             if (!this.joins) put(output, "<dl>\n");
             this.joins = false;
             this.children(output, parser, id, false, false);
-            this.joins = block.next !== 0 && is<Terms>(at(parser.blocks, block.next).content);
+            this.joins = block.next !== 0 && is<Terms>(at(parser.tree.blocks, block.next).content);
             if (!this.joins) put(output, "</dl>\n");
         } else if (is<Meaning>(content)) {
             put(output, content.tight ? "<dd>" : "<dd>\n");

@@ -3,7 +3,7 @@ import type { Resource } from "../assets/resource.js";
 import { at, count } from "../native/list.js";
 import { type Builder, builder, codeAt, finish, floatText, integerText, length, numberText, put, slice } from "../native/text.js";
 import { Moment } from "../time.js";
-import { type Items, Named, type SafeText, safeText, type Subject, type Table, type Value } from "./value.js";
+import { type Items, Named, type SafeText, safeText, type Table, type Value } from "./value.js";
 
 // Writes a value the way `print` does.
 export function putValue(output: mut<Builder>, value: Value): void {

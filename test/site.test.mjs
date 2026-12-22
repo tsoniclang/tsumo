@@ -116,6 +116,14 @@ test("every known language keeps the text of its code", context => {
     }
 });
 
+test("files that are not HTML get their values as they are", context => {
+    const files = { "hugo.toml": config + "enableRobotsTXT = true\n", "layouts/robots.txt": "Sitemap: {{ \"a&b\" }} {{ .Title }}", "assets/a.css": "a { content: {{ .c }} }",
+        "layouts/all.html": '{{ (resources.Get "a.css" | resources.ExecuteAsTemplate "b.css" (dict "c" "\'<\'")).RelPermalink }}' };
+    const made = buildFiles(context, { ...plain, ...files, "content/a.md": "x" });
+    assert.equal(made["robots.txt"], "Sitemap: a&b Site");
+    assert.equal(made["b.css"], "a { content: '<' }");
+});
+
 test("only assets that a page refers to are published", context => {
     const files = { "assets/a.css": "a { b: c }", "assets/b.css": "b {}", "layouts/all.html": '{{ (resources.Get "a.css").RelPermalink }}' };
     const made = buildFiles(context, { ...plain, "content/a.md": "x", ...files });

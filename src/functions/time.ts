@@ -1,4 +1,3 @@
-import type { Shared } from "tsonic/resources";
 import type { Operations } from "../template/operations.js";
 import type { Arguments } from "../template/run.js";
 import { Named, type Value } from "../template/value.js";

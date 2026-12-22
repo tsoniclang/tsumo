@@ -1,7 +1,7 @@
 import type { Shared } from "tsonic/resources";
 import type { Resource } from "../assets/resource.js";
 import { at, count } from "../native/list.js";
-import { compareText, length, toFloat } from "../native/text.js";
+import { compareText, toFloat } from "../native/text.js";
 import type { Operations } from "../template/operations.js";
 import { type Arguments, asFloat } from "../template/run.js";
 import { show } from "../template/show.js";

@@ -84,6 +84,11 @@ test("new starts a site that can be built, and pages in it", context => {
     assert.equal(run(inner, ["new", "posts/my-first_page.md"]).status, 0);
     assert.equal(readFileSync(join(inner, "content/posts/my-first_page.md"), "utf8"),
         '---\ntitle: "My first page"\ndate: 2026-05-28T20:26:40Z\ndraft: true\n---\n');
+    writeFiles(inner, { "archetypes/default.md": "{{ .Name }} & {{ .Type }}\n", "archetypes/notes.md": "---\ntitle: '{{ .Name | title }}'\n---\n{{ .File.Dir }}|{{ .Date }}\n" });
+    assert.equal(run(inner, ["new", "about.md"]).status, 0);
+    assert.equal(run(inner, ["new", "notes/one-two/index.md"]).status, 0);
+    assert.equal(readFileSync(join(inner, "content/about.md"), "utf8"), "about & page\n");
+    assert.equal(readFileSync(join(inner, "content/notes/one-two/index.md"), "utf8"), "---\ntitle: 'One-Two'\n---\nnotes/one-two/|2026-05-28T20:26:40Z\n");
     assert.match(run(inner, ["new", "posts/my-first_page.md"]).stderr, /exists already/);
     assert.match(run(inner, ["new", "../out.md"]).stderr, /has to be inside content/);
     assert.match(run(inner, ["new", "page.txt"]).stderr, /ends in \.md/);

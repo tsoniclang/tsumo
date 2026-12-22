@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { serve } from "./server.mjs";
@@ -128,14 +128,30 @@ function newSite(folder) {
     return place;
 }
 
-function newPage(source, path) {
+const archetype = `---
+title: "{{ replaceRE "[-_]+" " " .Name | strings.FirstUpper }}"
+date: {{ .Date }}
+draft: true
+---
+`;
+
+// archetypes/NAME.md is for the section NAME, and archetypes/default.md for the others.
+async function newPage(source, path) {
     const content = resolve(source ?? ".", "content");
     const place = resolve(content, path);
     if (extname(place) !== ".md") throw new Mistake("The name of a page ends in .md");
     if (!inside(placeOf(place), placeOf(content))) throw new Mistake("A new page has to be inside content/");
-    const words = basename(place, ".md").replaceAll(/[-_]+/g, " ").trim();
-    const date = new Date(buildTime() * 1000).toISOString().replace(".000Z", "Z");
-    writeNew(place, `---\ntitle: ${JSON.stringify(words.slice(0, 1).toUpperCase() + words.slice(1))}\ndate: ${date}\ndraft: true\n---\n`);
+    const inner = relative(content, place).replaceAll(sep, "/");
+    const section = inner.includes("/") ? inner.slice(0, inner.indexOf("/")) : "";
+    const folder = inner.slice(0, inner.lastIndexOf("/") + 1);
+    const file = basename(place, ".md");
+    const name = file === "index" && folder !== "" ? basename(folder) : file;
+    const own = [section, "default"].map(kind => resolve(source ?? ".", "archetypes", `${kind}.md`)).find(path => existsSync(path));
+    const time = buildTime();
+    const data = { Name: name, Date: new Date(time * 1000).toISOString().replace(".000Z", "Z"), Type: section === "" ? "page" : section, Section: section,
+        File: { Path: inner, Dir: folder === "" ? "/" : folder, BaseFileName: file, ContentBaseName: name } };
+    const fill = await entry("fillArchetype");
+    writeNew(place, fill(own === undefined ? archetype : readFileSync(own, "utf8"), own ?? "archetype", JSON.stringify(data), time));
     return place;
 }
 
@@ -157,7 +173,7 @@ async function main() {
     if (values.help || command === "help") return console.log(usage);
     if (command === "version") return console.log(JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version);
     if (command === "new" && rest.length === 2 && rest[0] === "site") return console.log(newSite(rest[1]));
-    if (command === "new" && rest.length === 1 && rest[0] !== "site") return console.log(newPage(values.source, rest[0]));
+    if (command === "new" && rest.length === 1 && rest[0] !== "site") return console.log(await newPage(values.source, rest[0]));
     if (rest.length !== 0 || !["build", "server"].includes(command)) throw new Mistake(usage);
     if (command === "build") return console.log(await build(requestFrom(values, false), values.clean ?? true));
 

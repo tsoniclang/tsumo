@@ -32,6 +32,14 @@ export function renderTemplate(files: string, page: string, base: string, data: 
     return show(templates.render(new View(templates.find(page) ?? 0, templates.find(base) ?? 0), move(value), state));
 }
 
+// Writes a new page from the text of an archetype.
+export function fillArchetype(text: string, name: string, data: string, now: float64): string {
+    let templates = new Templates(standardOperations(), null, null, int64(now), ".", "", new Assets(), new Style(true, false, true, true));
+    templates.add("archetype.md", new Source(name, text, 1));
+    let state = new State(3);
+    return show(templates.call(0, parseJson(new Source("data", data, 1)), state));
+}
+
 // Makes a site from its options in JSON and returns the number of files.
 export function buildSite(options: string, now: float64): uint32 {
     const source = new Source("options", options, 1);

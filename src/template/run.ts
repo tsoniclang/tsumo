@@ -1,7 +1,7 @@
 import type { Shared } from "tsonic/resources";
 import type { Resource } from "../assets/resource.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
-import { type Builder, builder, concat, finish, integerText, length, put, toFloat, toInteger, numberText } from "../native/text.js";
+import { type Builder, builder, concat, put, toFloat, toInteger } from "../native/text.js";
 import type { Source } from "../source.js";
 import type { State } from "../state.js";
 import { listMember } from "../functions/lists.js";
@@ -11,7 +11,7 @@ import { escape } from "./escape.js";
 import type { Place } from "./place.js";
 import { show } from "./show.js";
 import type { Definition, Templates, View } from "./templates.js";
-import { Html, type Items, Named, Safe, type SafeText, safeText, type Subject, type Table, truth, type Value } from "./value.js";
+import { type Items, Named, type SafeText, type Subject, type Table, truth, type Value } from "./value.js";
 
 // The state of one running definition.
 export class Frame {

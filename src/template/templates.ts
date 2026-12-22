@@ -7,6 +7,8 @@ import type { Style } from "../markdown/writer.js";
 import type { Source } from "../source.js";
 import type { State } from "../state.js";
 import type { Operations } from "./operations.js";
+import { Content, Outside, type Place } from "./place.js";
+import { endingOf } from "../paths.js";
 import { parseTemplate } from "./parse.js";
 import { Frame, Literal, Return, runAll, type Statement } from "./run.js";
 import { Html, Safe, type Value } from "./value.js";
@@ -51,6 +53,13 @@ export class Location implements ImplicitlyCopyable {
     constructor(file: uint32, definition: uint32) { this.file = file; this.definition = definition; }
 }
 
+// A layout for a file that is not HTML writes its values as they are.
+function placeIn(name: string): Place {
+    const ending = endingOf(name);
+    if (ending === "txt" || ending === "md" || ending === "json" || ending === "css" || ending === "js") return new Outside();
+    return new Content();
+}
+
 export class Templates {
     readonly operations: Operations;
     readonly site: Value;
@@ -77,7 +86,7 @@ export class Templates {
     }
 
     add(this: mut<Templates>, name: string, source: Source): void {
-        const template = parseTemplate(source, this.operations);
+        const template = parseTemplate(source, this.operations, placeIn(name));
         insert(this.index, name, count(this.files));
         append<Template>(this.files, move(template));
     }

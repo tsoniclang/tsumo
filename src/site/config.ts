@@ -5,7 +5,7 @@ import { fileCount, fileName, isFile, openFolder } from "../native/files.js";
 import { concat, lower } from "../native/text.js";
 import { endsWith, joinPath, split, withoutEnding } from "../paths.js";
 import { show } from "../template/show.js";
-import { Table, tableOf, type Value } from "../template/value.js";
+import { Table, type Value } from "../template/value.js";
 
 function taxonomiesOf(table: Table): List<Taxonomy> {
     let list = createList<Taxonomy>();

@@ -10,6 +10,7 @@ import { Source } from "../source.js";
 import type { Operations } from "../template/operations.js";
 import { parseTemplate } from "../template/parse.js";
 import type { Arguments } from "../template/run.js";
+import { Outside } from "../template/place.js";
 import { show } from "../template/show.js";
 import { itemsOf, type Value } from "../template/value.js";
 
@@ -99,7 +100,7 @@ function minify(input: mut<Arguments>): Value {
 function executed(input: mut<Arguments>): Value {
     const old = resourceAt(input, 2);
     const source = new Source(old.value.name, old.value.text(), 1);
-    const template = parseTemplate(source, input.templates.operations);
+    const template = parseTemplate(source, input.templates.operations, new Outside());
     const result = input.templates.runLoose(template, input.value(1), input.state);
     return made(input.text(0), show(result));
 }
