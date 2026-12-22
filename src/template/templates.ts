@@ -55,6 +55,7 @@ export class Templates {
     readonly operations: Operations;
     readonly site: Value;
     readonly program: Value;     // what `hugo` stands for
+    readonly now: int64;         // the time of the build, in seconds since 1970
     readonly root: string;       // the folder of the site
     readonly base: string;       // the address of the home page
     readonly assets: Assets;
@@ -62,10 +63,11 @@ export class Templates {
     private files: List<Template>;
     private index: Index;
 
-    constructor(operations: owned<Operations>, site: owned<Value>, program: owned<Value>, root: string, base: string, assets: owned<Assets>, style: Style) {
+    constructor(operations: owned<Operations>, site: owned<Value>, program: owned<Value>, now: int64, root: string, base: string, assets: owned<Assets>, style: Style) {
         this.operations = move(operations);
         this.site = move(site);
         this.program = move(program);
+        this.now = now;
         this.root = root;
         this.base = base;
         this.assets = move(assets);

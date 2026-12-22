@@ -1,3 +1,4 @@
+import { trimEnd } from "../characters.js";
 import { Document, Heading, moreMark, renderDocument } from "../markdown/writer.js";
 import { append, at, count, createList, type List } from "../native/list.js";
 import { type Builder, builder, concat, find, finish, length, put, slice } from "../native/text.js";
@@ -74,7 +75,7 @@ function renderedFrom(document: Document): Rendered {
     }
     const before = slice(document.html, 0, more);
     const after = slice(document.html, more + length(moreMark) + 1, length(document.html));
-    return new Rendered(concat(before, after), trimmed(before), contents, trimmed(after) !== "");
+    return new Rendered(concat(before, slice(after, 0, trimEnd(after, 0))), trimmed(before), contents, trimmed(after) !== "");
 }
 
 // Renders a text that belongs to a page.

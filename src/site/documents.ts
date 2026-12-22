@@ -2,12 +2,15 @@ import { pathEnd } from "../addresses.js";
 import { Error, Shared } from "tsonic/resources";
 import { flagIn, folded, readData, textIn } from "../data/read.js";
 import { firstUpper, replaceText } from "../functions/text.js";
+import { skipWhite } from "../characters.js";
 import { splitLines } from "../markdown/lines.js";
+import { unescape } from "../markdown/scan.js";
+import { renderMarkdown } from "../markdown/writer.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
 import { fileCount, fileName, isFile, openFolder, readText } from "../native/files.js";
 import { builder, concat, find, finish, length, lower, put, slice, startsAt } from "../native/text.js";
 import { endsWith, firstName, folderOf, follow, isMarkdown, joinPath, lastName, split, withoutEnding } from "../paths.js";
-import { trimmed } from "../plain.js";
+import { plainText, trimmed } from "../plain.js";
 import { Source } from "../source.js";
 import { type Items, itemsOf, Table, tableOf, type Value } from "../template/value.js";
 import type { Request } from "./config.js";
@@ -49,6 +52,13 @@ function titleOf(name: string): string {
         first = false;
     }
     return finish(output);
+}
+
+// The heading in the first line of a document that has text.
+function headingOf(text: string): string {
+    const start = skipWhite(text, 0);
+    if (!startsAt(text, "# ", start)) return "";
+    return trimmed(unescape(plainText(renderMarkdown(slice(text, start, find(text, "\n", start) ?? length(text))))));
 }
 
 function isOwn(name: string): boolean {
@@ -93,7 +103,10 @@ class Reader {
         let page = new Page(!own ? "page" : path === "/" ? "home" : "section", path, section, root, file, front, false);
         if (page.draft && !this.request.drafts) return;
         page.mount = position;
-        page.name(!own ? titleOf(withoutEnding(lastName(file))) : folder === "" ? mount.name : titleOf(lastName(folder)));
+        if (page.title === "") {
+            const heading = headingOf(page.body.text);
+            page.name(heading !== "" ? heading : !own ? titleOf(withoutEnding(lastName(file))) : folder === "" ? mount.name : titleOf(lastName(folder)));
+        }
         library.add(move(page));
     }
 

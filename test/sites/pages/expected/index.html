@@ -1,0 +1,29 @@
+T:home
+kind=home type=page section= title=Start link=Start rel=/sub/ abs=https://example.org/sub/
+date=2024-02-01 00:00:00 &#43;0000 UTC last=2024-02-01 00:00:00 &#43;0000 UTC pub=2024-02-01 00:00:00 &#43;0000 UTC desc= weight=0 draft=false slug=
+home=true page=false sec=false node=true path=/ bundle=branch trunc=false
+words=2 read=1 fuzzy=100 plain="Welcome home.\n"
+summary=<p>Welcome <em>home</em>.</p>|
+toc=<nav id="TableOfContents"></nav>|
+params=map[draft:false iscjklanguage:false title:Start] param=red 
+pages=All Posts(/sub/posts/),About(/sub/about/),Docs(/sub/docs/),
+regular=About,
+recursive=Two,One,First,Second,Bundle,,About,Three,
+sections=All Posts,Docs,
+parent= anc= cur=/sub/ first=/sub/
+next= prev= nis= pis=
+terms= res=file.txt=/sub/file.txt=text,
+file=_index.md|/|_index.md|_index|_index||md
+menu=Home:/sub/:Start:1::true:false[],Posts:/sub/posts/:All Posts:2:posts:false:false[Out:https://a.b/],:/sub/custom/place/::0::false:false[],
+bytitle=About,All Posts,Docs, bydate=All Posts,Docs,About, byweight=All Posts,About,Docs, group=2024:1,0001:2,
+data=  
+CONTENT:
+<p>Welcome <em>home</em>.</p>
+
+Probe https://example.org/sub/ en-gb me red 5 [1 2] en Start
+all=/sub/docs/two/,/sub/docs/one/,/sub/posts/a-first/,/sub/posts/,/sub/tags/blue/,/sub/categories/c-d/,/sub/categories/,/sub/posts/other-slug/,/sub/,/sub/tags/,/sub/posts/bundle/,/sub/tags/red-thing/,/sub/custom/place/,/sub/about/,/sub/docs/deep/,/sub/docs/,/sub/docs/deep/er/three/,
+regular=Two,One,First,Second,Bundle,,About,Three,
+sections=All Posts,Docs,
+tax=categories:c d=1Second/,;tags:blue=2First/Second/,red thing=1First/,;
+get=First Docs  last=2024-02-01 00:00:00 &#43;0000 UTC main=[posts]
+

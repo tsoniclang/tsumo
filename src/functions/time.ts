@@ -1,14 +1,8 @@
 import type { Shared } from "tsonic/resources";
-import { milliseconds } from "../native/clock.js";
 import type { Operations } from "../template/operations.js";
 import type { Arguments } from "../template/run.js";
 import { Named, type Value } from "../template/value.js";
 import { dayName, Moment, monthName, parseTime } from "../time.js";
-
-function now(): Moment {
-    const time = milliseconds();
-    return new Moment(time / 1000, time % 1000 * 1000000, 0);
-}
 
 function timeAt(input: mut<Arguments>, index: uint32): Moment {
     const value = input.at(index);
@@ -55,7 +49,7 @@ export function momentMember(time: Moment, name: string, input: mut<Arguments>):
 }
 
 export function addTime(operations: mut<Operations>): void {
-    operations.add("now time.Now", 0, 0, (input: mut<Arguments>): Value => now());
+    operations.add("now time.Now", 0, 0, (input: mut<Arguments>): Value => new Moment(input.templates.now, 0, 0));
     operations.add("time time.AsTime", 1, 2, (input: mut<Arguments>): Value => timeAt(input, 0));
     operations.add("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => timeAt(input, 1).format(layoutOf(input.text(0))));
 }

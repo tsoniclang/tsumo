@@ -1,0 +1,4 @@
+{{ .Kind }}|{{ .Title }}|{{ .RelPermalink }}|{{ .Path }}|{{ .Section }}|{{ .Date.IsZero }}|{{ range site.Menus.main }}{{ .Name }}={{ .URL }},{{ end }}
+S:{{ .Summary }}|{{ .Truncated }}
+C:{{ .Content }}
+{{ hugo.Version }} {{ hugo.Generator }} {{ hugo.IsProduction }} {{ hugo.Environment }} {{ .Site.Language.Locale }}|{{ range .Pages }}{{ .Title }}:{{ .RelPermalink }},{{ end }}

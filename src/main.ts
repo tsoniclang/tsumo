@@ -21,7 +21,7 @@ export function convertData(format: string, text: string, name: string): string 
 // Renders one of the files in a JSON object of names and texts.
 export function renderTemplate(files: string, page: string, base: string, data: string, address: string): string {
     const value = parseJson(new Source("data", data, 1));
-    let templates = new Templates(standardOperations(), copy(value), null, ".", address, new Assets(), new Style(true, false, true, true));
+    let templates = new Templates(standardOperations(), copy(value), null, 0, ".", address, new Assets(), new Style(true, false, true, true));
     const sources = parseJson(new Source("files", files, 1));
     if (is<Shared<Table>>(sources)) {
         for (let i: uint32 = 0; i < sources.value.size(); i += 1) {

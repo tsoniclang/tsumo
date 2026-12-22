@@ -1,0 +1,5 @@
+body { color: red; }
+
+/* note */
+a:hover , b > c { margin: 0 auto ; }
+p{}

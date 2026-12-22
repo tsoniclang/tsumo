@@ -163,7 +163,7 @@ export function buildSite(request: Request): uint32 {
     let assets = new Assets();
     assets.add(joinPath(request.source, "assets"));
     if (theme !== "") assets.add(joinPath(theme, "assets"));
-    let templates = new Templates(standardOperations(), siteValue(book), move(program), request.source, base, move(assets), style);
+    let templates = new Templates(standardOperations(), siteValue(book), move(program), request.now, request.source, base, move(assets), style);
     readLayouts(templates, joinPath(request.source, "layouts"));
     if (theme !== "") readLayouts(templates, joinPath(theme, "layouts"));
     readLayouts(templates, request.standard);

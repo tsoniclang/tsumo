@@ -89,8 +89,6 @@ export const modules = [
         .add("base64OfHex(text: string): string", [read])
         .add("encodeBase64(text: string): string", [read])
         .add("decodeBase64(text: string): string", [read]),
-    new Module("clock", 'import type { int64 } from "tsonic/core";\n')
-        .add("milliseconds(): int64", [], "Never"),
     new Module("files", 'import type { uint32 } from "tsonic/core";\n'
         + "export @reference class Folder { private constructor() {} }\n")
         .add("openFolder(path: string): Folder", [read])

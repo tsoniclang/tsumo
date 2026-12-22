@@ -1,0 +1,7 @@
+baseURL = "https://example.org/"
+title = "Marks"
+disableKinds = ["taxonomy","term","rss","sitemap","404"]
+[markup.goldmark.renderer]
+unsafe = true
+[markup.highlight]
+codeFences = false

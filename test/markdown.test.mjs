@@ -28,3 +28,13 @@ test("tables", () => {
 test("strikethrough", () => {
     assert.equal(render("~~old~~ ~one~ ~~~~not~~~~ ~~a~"), "<p><del>old</del> <del>one</del> ~~~~not~~~~ ~~a~</p>\n");
 });
+
+test("headings, paragraphs and escaping", () => {
+    assert.equal(render("# Notes & 1 < 2\r\n\r\nA first paragraph\non two lines.\n\n## Next\nText"),
+        "<h1>Notes &amp; 1 &lt; 2</h1>\n<p>A first paragraph\non two lines.</p>\n<h2>Next</h2>\n<p>Text</p>\n");
+});
+
+test("empty input and lines that only look like headings", () => {
+    assert.equal(render(""), "");
+    assert.equal(render("#none\n\n####### seven"), "<p>#none</p>\n<p>####### seven</p>\n");
+});
