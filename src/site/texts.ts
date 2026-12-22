@@ -1,30 +1,16 @@
-import { Shared } from "tsonic/resources";
-import { type CodePart, type HeadingPart, type Hooks, type LinkPart, type QuotePart } from "../markdown/hooks.js";
-import { type Document, type Heading, moreMark, renderDocument, Style } from "../markdown/writer.js";
+import { Document, Heading, moreMark, renderDocument } from "../markdown/writer.js";
 import { append, at, count, createList, type List } from "../native/list.js";
 import { type Builder, builder, concat, find, finish, length, put, slice } from "../native/text.js";
-import { countWords, firstParagraphs, plainText, trimmed, withoutLinks } from "../plain.js";
+import { firstParagraphs, trimmed, withoutLinks } from "../plain.js";
+import type { Source } from "../source.js";
+import type { State } from "../state.js";
+import type { Templates } from "../template/templates.js";
 import type { Library } from "./library.js";
+import { Rendered } from "./rendered.js";
+import { PageHooks } from "./hooks.js";
 import { PageLinks } from "./links.js";
-
-// What the text of one page became.
-export class Rendered {
-    readonly html: string;
-    readonly summary: string;
-    readonly plain: string;
-    readonly contents: string;      // the table of contents
-    readonly words: uint32;
-    readonly shortened: boolean;    // the summary is not the whole text
-
-    constructor(html: string, summary: string, contents: string, shortened: boolean) {
-        this.html = html;
-        this.summary = summary;
-        this.plain = plainText(html);
-        this.contents = contents;
-        this.words = countWords(this.plain);
-        this.shortened = shortened;
-    }
-}
+import { expandShortcodes } from "./shortcodes.js";
+import type { Book } from "./views.js";
 
 function putSpace(output: mut<Builder>, depth: uint32): void {
     put(output, "\n");
@@ -91,34 +77,28 @@ function renderedFrom(document: Document): Rendered {
     return new Rendered(concat(before, after), trimmed(before), contents, trimmed(after) !== "");
 }
 
-// The texts of all pages, by the position of the page.
-export class Texts {
-    readonly pages: List<Rendered>;
-    constructor(pages: owned<List<Rendered>>) { this.pages = move(pages); }
-}
-
-// What the site does with the parts of its documents.
-class PageHooks implements Hooks {
-    private readonly links: borrow<PageLinks, links>;
-    constructor(links: PageLinks) { this.links = links; }
-    resolve(address: string): string { return this.links.resolve(address); }
-    link(part: LinkPart): string | null { return null; }
-    image(part: LinkPart): string | null { return null; }
-    heading(part: HeadingPart): string | null { return null; }
-    code(part: CodePart): string | null { return null; }
-    writesQuotes(): boolean { return false; }
-    quote(part: QuotePart): string | null { return null; }
-}
-
-export function renderTexts(library: Library): Shared<Texts> {
-    const style = new Style(true, library.documents || library.config.flag("markup.goldmark.renderer.unsafe", false),
-        library.config.flag("markup.goldmark.extensions.typographer", true));
-    let pages = createList<Rendered>();
-    for (let id: uint32 = 0; id < library.size(); id += 1) {
-        const page = library.page(id);
-        const links = new PageLinks(library, page);
-        const hooks = new PageHooks(links);
-        append<Rendered>(pages, renderedFrom(renderDocument(page.body.text, style, hooks)));
+// Renders a text that belongs to a page.
+export function renderText(templates: Templates, book: Book, id: uint32, source: Source, state: mut<State>): Document {
+    const library: borrow<Library> = book.library.value;
+    const links = new PageLinks(library, library.page(id));
+    if (library.documents) {
+        let hooks = new PageHooks(templates, links, book, id, state);
+        return renderDocument<PageHooks>(source.text, templates.style, hooks);
     }
-    return new Shared<Texts>(new Texts(move(pages)));
+    const expanded = expandShortcodes(templates, book, id, source, state);
+    let hooks = new PageHooks(templates, links, book, id, state);
+    const document = renderDocument<PageHooks>(expanded.text, templates.style, hooks);
+    let headings = createList<Heading>();
+    for (let i: uint32 = 0; i < count(document.headings); i += 1) {
+        const heading = at(document.headings, i);
+        append<Heading>(headings, new Heading(heading.level, heading.id, expanded.fill(heading.html)));
+    }
+    return new Document(expanded.fill(document.html), move(headings));
+}
+
+export function renderTexts(templates: Templates, book: Book, state: mut<State>): void {
+    for (let id: uint32 = 0; id < book.library.value.size(); id += 1) {
+        const text = renderedFrom(renderText(templates, book, id, book.page(id).body, state));
+        append<Rendered>(state.texts, move(text));
+    }
 }

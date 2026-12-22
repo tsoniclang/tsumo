@@ -1,4 +1,5 @@
 import { Shared } from "tsonic/resources";
+import type { Resource } from "../assets/resource.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
 import { createIndex, type Index, insert, lookup } from "../native/index.js";
 import { compareText, length, lower } from "../native/text.js";
@@ -28,11 +29,11 @@ export class Named implements Copyable {
 
 export type SafeText = Safe<Html> | Safe<Url> | Safe<Script> | Safe<Style> | Safe<Attribute>;
 export type Value = null | boolean | int64 | float64 | string | SafeText | Named | Moment
-    | Shared<Items> | Shared<Table> | Shared<Subject>;
+    | Shared<Items> | Shared<Table> | Shared<Resource> | Shared<Subject>;
 
 // Something with members of its own, such as a page or the site.
 export interface Subject {
-    member(name: string, input: Arguments): Value;
+    member(name: string, input: mut<Arguments>): Value;
     label(): string;
 }
 

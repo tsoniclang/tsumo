@@ -30,6 +30,14 @@ export class Note {
     readonly label: string;
     constructor(label: string) { this.label = label; }
 }
+// A list of terms and what they mean, as in `Term` and then `: Meaning`.
+export class Terms {}
+export class Term {}
+export class Meaning {
+    readonly width: uint32;
+    readonly tight: boolean;
+    constructor(width: uint32, tight: boolean) { this.width = width; this.tight = tight; }
+}
 export class Paragraph {}
 export class Heading {
     readonly level: uint32;
@@ -56,7 +64,7 @@ export class Markup {
 export class Rule {}
 export class Grid {}
 export class Nothing {}
-export type Content = Whole | Quote | ListBlock | Item | Note | Paragraph | Heading | Fenced | Indented | Markup | Rule | Grid | Nothing;
+export type Content = Whole | Quote | ListBlock | Item | Note | Terms | Term | Meaning | Paragraph | Heading | Fenced | Indented | Markup | Rule | Grid | Nothing;
 
 // Blocks refer to each other by position. Zero is the document, which is
 // never a child, so a zero link means that there is no such block.
@@ -85,7 +93,7 @@ export class Block {
 }
 
 function holdsBlocks(content: Content): boolean {
-    return is<Whole>(content) || is<Quote>(content) || is<Item>(content) || is<Note>(content);
+    return is<Whole>(content) || is<Quote>(content) || is<Item>(content) || is<Note>(content) || is<Meaning>(content);
 }
 
 function holdsLines(content: Content): boolean {
@@ -241,6 +249,8 @@ export class BlockParser {
     private nextColumn: uint32;
     private indent: uint32;
     private blank: boolean;
+    private blankBefore: boolean;   // the line before this one was blank
+    private readonly terms: boolean;
 
     constructor(notes: boolean) {
         this.blocks = createList<Block>();
@@ -259,6 +269,8 @@ export class BlockParser {
         this.nextColumn = 0;
         this.indent = 0;
         this.blank = false;
+        this.blankBefore = false;
+        this.terms = notes;
         append<Block>(this.blocks, new Block(new Whole(), 0, 0));
     }
 
@@ -318,9 +330,15 @@ export class BlockParser {
         put(block.text, "\n");
     }
 
+    private holds(id: uint32, inner: Content): boolean {
+        const outer = this.content(id);
+        if (is<Item>(inner)) return is<ListBlock>(outer);
+        if (is<Term>(inner) || is<Meaning>(inner)) return is<Terms>(outer);
+        return holdsBlocks(outer);
+    }
+
     private add(this: mut<BlockParser>, content: owned<Content>): uint32 {
-        const item = is<Item>(content);
-        while (!(item ? is<ListBlock>(this.content(this.tip)) : holdsBlocks(this.content(this.tip)))) {
+        while (!this.holds(this.tip, content)) {
             const inner = this.tip;
             this.finalize(inner);
         }
@@ -463,7 +481,11 @@ export class BlockParser {
 
     private resume(this: mut<BlockParser>, id: uint32): Step {
         const content = this.content(id);
-        if (is<ListBlock>(content)) return goesOn;
+        if (is<ListBlock>(content) || is<Terms>(content)) return goesOn;
+        if (is<Meaning>(content)) {
+            const width = content.width;
+            return this.resumeInner(id, width, false);
+        }
         if (is<Quote>(content)) {
             if (this.indent > 3 || this.peek() !== 62) return ended;
             this.takeQuote();
@@ -525,6 +547,56 @@ export class BlockParser {
         if (!is<ListBlock>(last) || last.mark !== marker.code) this.add(new ListBlock(marker));
         this.add(new Item(offset + padding));
         return container;
+    }
+
+    // Turns the paragraph before a meaning into its terms, one on each line.
+    private makeTerms(this: mut<BlockParser>, paragraph: uint32): void {
+        const text = finish(at(this.blocks, paragraph).text);
+        this.replace(paragraph, new Terms());
+        let block: mut<Block> = edit(this.blocks, paragraph);
+        truncate(block.text, 0);
+        block.open = true;
+        this.tip = paragraph;
+        let start: uint32 = 0;
+        while (start < length(text)) {
+            const end = find(text, "\n", start) ?? length(text);
+            const id = this.add(new Term());
+            let term: mut<Block> = edit(this.blocks, id);
+            put(term.text, slice(text, start, end));
+            this.finalize(id);
+            start = end + 1;
+        }
+    }
+
+    // `: text` after a paragraph or another meaning says what a term means.
+    private startMeaning(this: mut<BlockParser>, outer: uint32): Step {
+        const start = this.next;
+        if (this.indent > 2 || this.peek() !== 58 || !isBlank(codeAt(this.line, start + 1))) return noStart;
+        const last = is<Paragraph>(this.content(outer)) || is<Terms>(this.content(outer)) ? outer : at(this.blocks, outer).last;
+        if (last === 0) return noStart;
+        const paragraph = is<Paragraph>(this.content(last));
+        if (!paragraph && !is<Terms>(this.content(last))) return noStart;
+        const tight = !at(this.blocks, last).endsBlank && !this.blankBefore;
+        this.closeUnmatched();
+        if (paragraph) {
+            if (at(this.blocks, last).open) this.finalize(last);
+            this.makeTerms(last);
+        } else this.reopen(last);
+        const column = this.column + this.indent;
+        this.skipIndent();
+        this.advance(1, false);
+        this.look();
+        const width = this.indent < 5 ? this.indent : uint32(1);
+        this.advance(width, true);
+        const space = this.column - column;
+        this.add(new Meaning(space, tight));
+        return container;
+    }
+
+    private reopen(this: mut<BlockParser>, id: uint32): void {
+        let block: mut<Block> = edit(this.blocks, id);
+        block.open = true;
+        this.tip = id;
     }
 
     // `[^name]: text` starts the text of a note.
@@ -627,7 +699,9 @@ export class BlockParser {
             return leaf;
         }
         const note = this.notes.enabled ? this.startNote() : noStart;
-        return note.same(noStart) ? this.startList(outer) : note;
+        if (!note.same(noStart)) return note;
+        const meaning = this.terms ? this.startMeaning(outer) : noStart;
+        return meaning.same(noStart) ? this.startList(outer) : meaning;
     }
 
     private noteBlank(this: mut<BlockParser>, id: uint32): void {
@@ -650,6 +724,7 @@ export class BlockParser {
 
     read(this: mut<BlockParser>, line: string): void {
         this.line = line;
+        this.blankBefore = this.blank;
         this.number += 1;
         this.offset = 0;
         this.column = 0;

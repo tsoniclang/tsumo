@@ -35,6 +35,7 @@ export class Request {
     readonly target: string;
     readonly base: string;          // empty to use the one of the site
     readonly themes: string;
+    readonly standard: string;      // the folder of the layouts that come with Tsumo
     readonly environment: string;
     readonly server: boolean;       // made to be looked at while it is written
     readonly drafts: boolean;
@@ -44,6 +45,7 @@ export class Request {
     constructor(options: Table, now: int64) {
         this.source = textIn(options, "source");
         this.target = textIn(options, "target");
+        this.standard = textIn(options, "standard");
         this.base = textIn(options, "base");
         this.themes = textIn(options, "themes");
         const environment = textIn(options, "environment");

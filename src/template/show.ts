@@ -1,4 +1,5 @@
 import type { Shared } from "tsonic/resources";
+import type { Resource } from "../assets/resource.js";
 import { at, count } from "../native/list.js";
 import { type Builder, builder, codeAt, finish, floatText, integerText, length, numberText, put, slice } from "../native/text.js";
 import { Moment } from "../time.js";
@@ -31,7 +32,8 @@ export function putValue(output: mut<Builder>, value: Value): void {
             putValue(output, value.value.value(at(order, i)));
         }
         put(output, "]");
-    } else put(output, value.value.label());
+    } else if (is<Shared<Resource>>(value)) put(output, value.value.name);
+    else put(output, value.value.label());
 }
 
 // The text of a value in the output of a template. An absent value has none.

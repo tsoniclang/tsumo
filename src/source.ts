@@ -14,6 +14,12 @@ export class Source implements ImplicitlyCopyable {
         this.line = line;
     }
 
+    lineAt(position: uint32): uint32 {
+        let line = this.line;
+        for (let i: uint32 = 0; i < position && i < length(this.text); i += 1) if (codeAt(this.text, i) === 10) line += 1;
+        return line;
+    }
+
     fail(position: uint32, message: string): never {
         let line = this.line;
         let column: uint32 = 1;

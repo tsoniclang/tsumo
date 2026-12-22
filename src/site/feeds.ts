@@ -6,7 +6,7 @@ import { escapeText } from "../template/escape.js";
 import type { Library } from "./library.js";
 import { siteAddress } from "./links.js";
 import type { Page } from "./page.js";
-import type { Texts } from "./texts.js";
+import type { Rendered } from "./rendered.js";
 
 const feedTime: string = "Mon, 02 Jan 2006 15:04:05 -0700";
 
@@ -31,7 +31,7 @@ function wholeAddresses(library: Library, html: string): string {
     return replaceText(replaceText(html, " src=\"/", concat(" src=\"", root), -1), " href=\"/", concat(" href=\"", root), -1);
 }
 
-export function feedOf(library: Library, texts: Texts, id: uint32): string {
+export function feedOf(library: Library, texts: List<Rendered>, id: uint32): string {
     const page = library.page(id);
     const same = page.title === library.title || page.title === "";
     const address = permalink(library, page.address);
@@ -58,7 +58,7 @@ export function feedOf(library: Library, texts: Texts, id: uint32): string {
         element(output, "\t\t\t", "link", place);
         element(output, "\t\t\t", "pubDate", item.published.format(feedTime));
         element(output, "\t\t\t", "guid", place);
-        element(output, "\t\t\t", "description", wholeAddresses(library, at(texts.pages, at(ids, i)).summary));
+        element(output, "\t\t\t", "description", wholeAddresses(library, at(texts, at(ids, i)).summary));
         put(output, "\t\t</item>\n");
     }
     put(output, "\t</channel>\n</rss>\n");

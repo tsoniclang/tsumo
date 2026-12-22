@@ -89,7 +89,7 @@ function trimSet(text: string, set: string, front: boolean, back: boolean): stri
 
 const space: string = " \t\n\r\u000b\u000c\u00a0";
 
-function truncate(input: Arguments): Value {
+function truncate(input: mut<Arguments>): Value {
     const last = input.at(input.size() - 1);
     const text = show(last);
     const mark = input.size() === 3 ? input.text(1) : " …";
@@ -154,7 +154,7 @@ export function humanize(text: string): string {
     return firstUpper(finish(output));
 }
 
-function substring(input: Arguments): Value {
+function substring(input: mut<Arguments>): Value {
     const text = input.text(0);
     const size = int64(characters(text));
     let start = input.integer(1);
@@ -170,7 +170,7 @@ function substring(input: Arguments): Value {
     return slice(text, offsetOf(text, uint32(start)), offsetOf(text, uint32(end)));
 }
 
-function between(input: Arguments): Value {
+function between(input: mut<Arguments>): Value {
     const text = input.text(0);
     const size = characters(text);
     const start = input.size() > 1 ? input.size32(1) : uint32(0);
@@ -190,7 +190,7 @@ function countWords(text: string): uint32 {
     return words;
 }
 
-function findAll(input: Arguments, whole: boolean): Value {
+function findAll(input: mut<Arguments>, whole: boolean): Value {
     const pattern = compile(input.text(0));
     const text = input.text(1);
     const most = input.size() === 3 ? input.integer(2) : int64(-1);
@@ -212,7 +212,7 @@ function findAll(input: Arguments, whole: boolean): Value {
     return itemsOf(move(results));
 }
 
-function replacePattern(input: Arguments): Value {
+function replacePattern(input: mut<Arguments>): Value {
     const pattern = compile(input.text(0));
     const other = input.text(1);
     const text = input.text(2);
@@ -315,7 +315,7 @@ function putVerb(output: mut<Builder>, value: Value, verb: uint32, digits: uint3
     put(output, ")");
 }
 
-export function format(input: Arguments): string {
+export function format(input: mut<Arguments>): string {
     const layout = input.text(0);
     let output = builder();
     let next: uint32 = 1;
@@ -387,7 +387,7 @@ export function format(input: Arguments): string {
 }
 
 // Adjacent values get a space between them unless one of them is text.
-function printAll(input: Arguments, line: boolean): string {
+function printAll(input: mut<Arguments>, line: boolean): string {
     let output = builder();
     for (let i: uint32 = 0; i < input.size(); i += 1) {
         const apart = i !== 0 && (line || (!is<string>(input.at(i - 1)) && !is<string>(input.at(i))));
@@ -398,13 +398,13 @@ function printAll(input: Arguments, line: boolean): string {
     return finish(output);
 }
 
-export function joinAll(input: Arguments): string {
+export function joinAll(input: mut<Arguments>): string {
     let output = builder();
     for (let i: uint32 = 0; i < input.size(); i += 1) put(output, input.text(i));
     return finish(output);
 }
 
-function jsonify(input: Arguments): Value {
+function jsonify(input: mut<Arguments>): Value {
     if (input.size() === 1) return new Safe<Html>(jsonOf(input.at(0)));
     const options = input.table(0);
     let output = builder();
@@ -413,67 +413,70 @@ function jsonify(input: Arguments): Value {
 }
 
 export function addText(operations: mut<Operations>, many: uint32): void {
-    operations.add("lower strings.ToLower", 1, 1, (input: Arguments): Value => lower(input.text(0)));
-    operations.add("upper strings.ToUpper", 1, 1, (input: Arguments): Value => upper(input.text(0)));
-    operations.add("title strings.Title", 1, 1, (input: Arguments): Value => titleCase(input.text(0)));
-    operations.add("strings.FirstUpper", 1, 1, (input: Arguments): Value => firstUpper(input.text(0)));
-    operations.add("humanize inflect.Humanize", 1, 1, (input: Arguments): Value => humanize(input.text(0)));
-    operations.add("replace strings.Replace", 3, 4, (input: Arguments): Value =>
+    operations.add("lower strings.ToLower", 1, 1, (input: mut<Arguments>): Value => lower(input.text(0)));
+    operations.add("upper strings.ToUpper", 1, 1, (input: mut<Arguments>): Value => upper(input.text(0)));
+    operations.add("title strings.Title", 1, 1, (input: mut<Arguments>): Value => titleCase(input.text(0)));
+    operations.add("strings.FirstUpper", 1, 1, (input: mut<Arguments>): Value => firstUpper(input.text(0)));
+    operations.add("humanize inflect.Humanize", 1, 1, (input: mut<Arguments>): Value => humanize(input.text(0)));
+    operations.add("replace strings.Replace", 3, 4, (input: mut<Arguments>): Value =>
         replaceText(input.text(0), input.text(1), input.text(2), input.size() === 4 ? input.integer(3) : int64(-1)));
-    operations.add("split strings.Split", 2, 3, (input: Arguments): Value =>
+    operations.add("split strings.Split", 2, 3, (input: mut<Arguments>): Value =>
         splitText(input.text(0), input.text(1), input.size() === 3 ? input.integer(2) : int64(-1)));
-    operations.add("trim strings.Trim", 2, 2, (input: Arguments): Value => trimSet(input.text(0), input.text(1), true, true));
-    operations.add("strings.TrimLeft", 2, 2, (input: Arguments): Value => trimSet(input.text(1), input.text(0), true, false));
-    operations.add("strings.TrimRight", 2, 2, (input: Arguments): Value => trimSet(input.text(1), input.text(0), false, true));
-    operations.add("strings.TrimSpace", 1, 1, (input: Arguments): Value => trimSet(input.text(0), space, true, true));
-    operations.add("chomp strings.Chomp", 1, 1, (input: Arguments): Value => trimSet(input.text(0), "\r\n", false, true));
-    operations.add("strings.TrimPrefix", 2, 2, (input: Arguments): Value => {
+    operations.add("trim strings.Trim", 2, 2, (input: mut<Arguments>): Value => trimSet(input.text(0), input.text(1), true, true));
+    operations.add("strings.TrimLeft", 2, 2, (input: mut<Arguments>): Value => trimSet(input.text(1), input.text(0), true, false));
+    operations.add("strings.TrimRight", 2, 2, (input: mut<Arguments>): Value => trimSet(input.text(1), input.text(0), false, true));
+    operations.add("strings.TrimSpace", 1, 1, (input: mut<Arguments>): Value => trimSet(input.text(0), space, true, true));
+    operations.add("chomp strings.Chomp", 1, 1, (input: mut<Arguments>): Value => trimSet(input.text(0), "\r\n", false, true));
+    operations.add("strings.TrimPrefix", 2, 2, (input: mut<Arguments>): Value => {
         const text = input.text(1);
         return startsAt(text, input.text(0), 0) ? slice(text, length(input.text(0)), length(text)) : text;
     });
-    operations.add("strings.TrimSuffix", 2, 2, (input: Arguments): Value => {
+    operations.add("strings.TrimSuffix", 2, 2, (input: mut<Arguments>): Value => {
         const text = input.text(1);
         return endsWith(text, input.text(0)) ? slice(text, 0, length(text) - length(input.text(0))) : text;
     });
-    operations.add("hasPrefix strings.HasPrefix", 2, 2, (input: Arguments): Value => startsAt(input.text(0), input.text(1), 0));
-    operations.add("hasSuffix strings.HasSuffix", 2, 2, (input: Arguments): Value => endsWith(input.text(0), input.text(1)));
-    operations.add("strings.Contains", 2, 2, (input: Arguments): Value => contains(input.text(0), input.text(1)));
-    operations.add("strings.ContainsAny", 2, 2, (input: Arguments): Value => {
+    operations.add("hasPrefix strings.HasPrefix", 2, 2, (input: mut<Arguments>): Value => startsAt(input.text(0), input.text(1), 0));
+    operations.add("hasSuffix strings.HasSuffix", 2, 2, (input: mut<Arguments>): Value => endsWith(input.text(0), input.text(1)));
+    operations.add("strings.Contains", 2, 2, (input: mut<Arguments>): Value => contains(input.text(0), input.text(1)));
+    operations.add("strings.ContainsAny", 2, 2, (input: mut<Arguments>): Value => {
         const text = input.text(0);
         for (let i: uint32 = 0; i < length(text); i = nextCharacter(text, i)) if (contains(input.text(1), slice(text, i, nextCharacter(text, i)))) return true;
         return false;
     });
-    operations.add("strings.Repeat", 2, 2, (input: Arguments): Value => {
+    operations.add("strings.Repeat", 2, 2, (input: mut<Arguments>): Value => {
         let output = builder();
         for (let i = input.size32(0); i > 0; i -= 1) put(output, input.text(1));
         return finish(output);
     });
-    operations.add("strings.Count", 2, 2, (input: Arguments): Value => {
+    operations.add("strings.Count", 2, 2, (input: mut<Arguments>): Value => {
         const parts = splitText(input.text(1), input.text(0), -1);
         return is<Shared<Items>>(parts) ? int64(count(parts.value.values)) - 1 : int64(0);
     });
-    operations.add("countrunes strings.CountRunes", 1, 1, (input: Arguments): Value => {
+    operations.add("countrunes strings.CountRunes", 1, 1, (input: mut<Arguments>): Value => {
         const text = input.text(0);
         let size: int64 = 0;
         for (let i: uint32 = 0; i < length(text); i = nextCharacter(text, i)) if (!isUnicodeSpace(text, i, false)) size += 1;
         return size;
     });
-    operations.add("strings.RuneCount", 1, 1, (input: Arguments): Value => int64(characters(input.text(0))));
-    operations.add("countwords strings.CountWords", 1, 1, (input: Arguments): Value => int64(countWords(input.text(0))));
+    operations.add("strings.RuneCount", 1, 1, (input: mut<Arguments>): Value => int64(characters(input.text(0))));
+    operations.add("countwords strings.CountWords", 1, 1, (input: mut<Arguments>): Value => int64(countWords(input.text(0))));
     operations.add("substr strings.Substr", 2, 3, substring);
     operations.add("slicestr strings.SliceString", 1, 3, between);
     operations.add("truncate strings.Truncate", 2, 3, truncate);
-    operations.add("findRE strings.FindRE", 2, 3, (input: Arguments): Value => findAll(input, true));
-    operations.add("findRESubmatch strings.FindRESubmatch", 2, 3, (input: Arguments): Value => findAll(input, false));
+    operations.add("findRE strings.FindRE", 2, 3, (input: mut<Arguments>): Value => findAll(input, true));
+    operations.add("findRESubmatch strings.FindRESubmatch", 2, 3, (input: mut<Arguments>): Value => findAll(input, false));
     operations.add("replaceRE strings.ReplaceRE", 3, 4, replacePattern);
-    operations.add("printf fmt.Printf", 1, many, (input: Arguments): Value => format(input));
-    operations.add("print fmt.Print", 0, many, (input: Arguments): Value => printAll(input, false));
-    operations.add("println fmt.Println", 0, many, (input: Arguments): Value => printAll(input, true));
-    operations.add("errorf fmt.Errorf", 1, many, (input: Arguments): Value => input.fail(format(input)));
+    operations.add("printf fmt.Printf", 1, many, (input: mut<Arguments>): Value => format(input));
+    operations.add("print fmt.Print", 0, many, (input: mut<Arguments>): Value => printAll(input, false));
+    operations.add("println fmt.Println", 0, many, (input: mut<Arguments>): Value => printAll(input, true));
+    operations.add("errorf fmt.Errorf", 1, many, (input: mut<Arguments>): Value => {
+        const message = format(input);
+        input.fail(message);
+    });
     operations.add("jsonify encoding.Jsonify", 1, 2, jsonify);
-    operations.add("string cast.ToString", 1, 1, (input: Arguments): Value => input.text(0));
-    operations.add("int cast.ToInt", 1, 1, (input: Arguments): Value => input.integer(0));
-    operations.add("float cast.ToFloat", 1, 1, (input: Arguments): Value => {
+    operations.add("string cast.ToString", 1, 1, (input: mut<Arguments>): Value => input.text(0));
+    operations.add("int cast.ToInt", 1, 1, (input: mut<Arguments>): Value => input.integer(0));
+    operations.add("float cast.ToFloat", 1, 1, (input: mut<Arguments>): Value => {
         const number = input.number(0);
         return is<int64>(number) ? float64(number) : number;
     });

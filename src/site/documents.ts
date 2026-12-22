@@ -1,3 +1,4 @@
+import { pathEnd } from "../addresses.js";
 import { Error, Shared } from "tsonic/resources";
 import { flagIn, folded, readData, textIn } from "../data/read.js";
 import { firstUpper, replaceText } from "../functions/text.js";
@@ -11,7 +12,7 @@ import { Source } from "../source.js";
 import { type Items, itemsOf, Table, tableOf, type Value } from "../template/value.js";
 import type { Request } from "./config.js";
 import { type Library, Mount } from "./library.js";
-import { findDocument, isOutside, pathEnd, siteAddress } from "./links.js";
+import { findDocument, isOutside, siteAddress } from "./links.js";
 import { emptyFront, Front, Page, readFront } from "./page.js";
 
 // Sites made from folders of documents. `tsumo.docs.json` says which folders

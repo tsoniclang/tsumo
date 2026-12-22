@@ -1,3 +1,4 @@
+import { pathEnd } from "../addresses.js";
 import { at, count } from "../native/list.js";
 import { codeAt, concat, find, length, lower, slice, startsAt } from "../native/text.js";
 import { basePath } from "../functions/address.js";
@@ -12,13 +13,6 @@ export function isOutside(address: string): boolean {
     const text = lower(address);
     return find(text, "://", 0) !== null || startsAt(text, "//", 0) || startsAt(text, "mailto:", 0) || startsAt(text, "tel:", 0)
         || startsAt(text, "data:", 0);
-}
-
-// The position where the query or the fragment of an address starts.
-export function pathEnd(address: string): uint32 {
-    const query = find(address, "?", 0) ?? length(address);
-    const fragment = find(address, "#", 0) ?? length(address);
-    return query < fragment ? query : fragment;
 }
 
 // The page of a document in a mounted folder, by the path of its file.

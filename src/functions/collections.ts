@@ -20,30 +20,30 @@ function part(values: List<Value>, start: uint32, end: uint32): Value {
     return itemsOf(move(result));
 }
 
-function all(input: Arguments): Value {
+function all(input: mut<Arguments>): Value {
     let values = createList<Value>();
     for (let i: uint32 = 0; i < input.size(); i += 1) append<Value>(values, input.value(i));
     return itemsOf(move(values));
 }
 
-function table(input: Arguments): Value {
+function table(input: mut<Arguments>): Value {
     if (input.size() % 2 !== 0) input.fail("every name needs a value");
     let result = new Table(false);
     for (let i: uint32 = 0; i < input.size(); i += 2) result.set(input.text(i), input.value(i + 1));
     return tableOf(move(result));
 }
 
-function member(owner: Value, name: string, input: Arguments): Value {
+function member(owner: Value, name: string, input: mut<Arguments>): Value {
     if (is<Shared<Table>>(owner)) return owner.value.get(name);
     if (is<Shared<Subject>>(owner)) {
-        const inner = new Arguments(input.frame, name, input.position, createList<Value>());
+        let inner = new Arguments(input.templates, input.source, input.state, name, input.position, createList<Value>());
         return owner.value.member(name, inner);
     }
     return null;
 }
 
 // Follows a path such as `.Params.author.name`.
-export function along(owner: Value, path: string, input: Arguments): Value {
+export function along(owner: Value, path: string, input: mut<Arguments>): Value {
     let value = copy(owner);
     let start: uint32 = codeAt(path, 0) === 46 ? 1 : 0;
     while (start < length(path)) {
@@ -55,7 +55,7 @@ export function along(owner: Value, path: string, input: Arguments): Value {
     return move(value);
 }
 
-function index(input: Arguments): Value {
+function index(input: mut<Arguments>): Value {
     let value = input.value(0);
     for (let i: uint32 = 1; i < input.size(); i += 1) {
         const key = input.at(i);
@@ -73,7 +73,7 @@ function index(input: Arguments): Value {
     return move(value);
 }
 
-function size(input: Arguments): Value {
+function size(input: mut<Arguments>): Value {
     const value = input.at(0);
     if (is<Shared<Items>>(value)) return int64(count(value.value.values));
     if (is<Shared<Table>>(value)) return int64(value.value.size());
@@ -82,7 +82,7 @@ function size(input: Arguments): Value {
     input.fail("this value has no length");
 }
 
-function isSet(input: Arguments): Value {
+function isSet(input: mut<Arguments>): Value {
     const owner = input.at(0);
     if (is<Shared<Table>>(owner)) return owner.value.find(input.text(1)) !== null;
     if (is<Shared<Items>>(owner)) {
@@ -92,28 +92,28 @@ function isSet(input: Arguments): Value {
     return false;
 }
 
-function inside(input: Arguments): Value {
+function inside(input: mut<Arguments>): Value {
     const owner = input.at(0);
     if (is<Shared<Items>>(owner)) return has(owner.value.values, input.at(1));
     if (is<string | SafeText>(owner)) return length(input.text(1)) !== 0 && find(show(owner), input.text(1), 0) !== null;
     return false;
 }
 
-function first(input: Arguments): Value {
+function first(input: mut<Arguments>): Value {
     const items = input.items(1);
     const wanted = input.size32(0);
     const total = count(items.value.values);
     return part(items.value.values, 0, wanted < total ? wanted : total);
 }
 
-function last(input: Arguments): Value {
+function last(input: mut<Arguments>): Value {
     const items = input.items(1);
     const wanted = input.size32(0);
     const total = count(items.value.values);
     return part(items.value.values, wanted < total ? total - wanted : uint32(0), total);
 }
 
-function after(input: Arguments): Value {
+function after(input: mut<Arguments>): Value {
     const items = input.items(1);
     const start = input.size32(0);
     const total = count(items.value.values);
@@ -121,7 +121,7 @@ function after(input: Arguments): Value {
 }
 
 // The last argument is the slice to extend. One slice in front of it is joined to it.
-function extended(input: Arguments): Value {
+function extended(input: mut<Arguments>): Value {
     const last = input.size() - 1;
     let result = createList<Value>();
     const target = input.at(last);
@@ -148,35 +148,35 @@ function distinct(sources: List<Shared<Items>>, keep: (value: Value) => boolean)
     return itemsOf(move(result));
 }
 
-function itemsOrNone(input: Arguments, index: uint32): Shared<Items> {
+function itemsOrNone(input: mut<Arguments>, index: uint32): Shared<Items> {
     if (input.at(index) !== null) return input.items(index);
     return emptyItems();
 }
 
 function emptyItems(): Shared<Items> { return new Shared<Items>(new Items(createList<Value>())); }
 
-function union(input: Arguments): Value {
+function union(input: mut<Arguments>): Value {
     let sources = createList<Shared<Items>>();
     append<Shared<Items>>(sources, itemsOrNone(input, 0));
     append<Shared<Items>>(sources, itemsOrNone(input, 1));
     return distinct(sources, (value: Value): boolean => true);
 }
 
-function intersection(input: Arguments): Value {
+function intersection(input: mut<Arguments>): Value {
     const second = itemsOrNone(input, 1);
     let sources = createList<Shared<Items>>();
     append<Shared<Items>>(sources, itemsOrNone(input, 0));
     return distinct(sources, (value: Value): boolean => has(second.value.values, value));
 }
 
-function unique(input: Arguments): Value {
+function unique(input: mut<Arguments>): Value {
     let sources = createList<Shared<Items>>();
     append<Shared<Items>>(sources, itemsOrNone(input, 0));
     return distinct(sources, (value: Value): boolean => true);
 }
 
 // The members of the last slice that are in none of the others.
-function complement(input: Arguments): Value {
+function complement(input: mut<Arguments>): Value {
     const source = input.items(input.size() - 1);
     let result = createList<Value>();
     for (let i: uint32 = 0; i < count(source.value.values); i += 1) {
@@ -191,14 +191,14 @@ function complement(input: Arguments): Value {
     return itemsOf(move(result));
 }
 
-function reversed(input: Arguments): Value {
+function reversed(input: mut<Arguments>): Value {
     const items = input.items(0);
     let result = createList<Value>();
     for (let i = count(items.value.values); i > 0; i -= 1) append<Value>(result, copy(at(items.value.values, i - 1)));
     return itemsOf(move(result));
 }
 
-function sequence(input: Arguments): Value {
+function sequence(input: mut<Arguments>): Value {
     let start: int64 = 1;
     let step: int64 = 1;
     let end = input.integer(input.size() - 1);
@@ -223,8 +223,8 @@ function comesBefore(left: Value, right: Value): boolean {
     return order(left, right) < 0;
 }
 
-function sort(input: Arguments): Value {
-    const source = input.at(0);
+function sort(input: mut<Arguments>): Value {
+    const source = input.value(0);
     if (source === null) return null;
     const path = input.size() > 1 ? input.text(1) : "";
     const descending = input.size() > 2 && lower(input.text(2)) === "desc";
@@ -253,7 +253,7 @@ function sort(input: Arguments): Value {
     return itemsOf(move(result));
 }
 
-function matches(actual: Value, operator: string, wanted: Value, input: Arguments): boolean {
+function matches(actual: Value, operator: string, wanted: Value, input: mut<Arguments>): boolean {
     if (operator === "=" || operator === "==" || operator === "eq") return equal(actual, wanted);
     if (operator === "!=" || operator === "<>" || operator === "ne") return !equal(actual, wanted);
     if (operator === "in" || operator === "not in") {
@@ -274,12 +274,12 @@ function matches(actual: Value, operator: string, wanted: Value, input: Argument
     input.fail("there is no such operator");
 }
 
-function where(input: Arguments): Value {
+function where(input: mut<Arguments>): Value {
     if (input.at(0) === null) return null;
     const items = input.items(0);
     const path = input.text(1);
     const operator = input.size() === 4 ? lower(input.text(2)) : "=";
-    const wanted = input.at(input.size() - 1);
+    const wanted = input.value(input.size() - 1);
     let result = createList<Value>();
     for (let i: uint32 = 0; i < count(items.value.values); i += 1) {
         const value = at(items.value.values, i);
@@ -289,7 +289,7 @@ function where(input: Arguments): Value {
     return itemsOf(move(result));
 }
 
-function delimit(input: Arguments): Value {
+function delimit(input: mut<Arguments>): Value {
     const source = input.at(0);
     let values = createList<Value>();
     if (is<Shared<Table>>(source)) {
@@ -321,7 +321,7 @@ function merged(under: Table, over: Table): Value {
     return tableOf(move(result));
 }
 
-function merge(input: Arguments): Value {
+function merge(input: mut<Arguments>): Value {
     let result = input.table(0);
     for (let i: uint32 = 1; i < input.size(); i += 1) {
         const over = input.table(i);
@@ -352,6 +352,6 @@ export function addCollections(operations: mut<Operations>, many: uint32): void 
     operations.add("where collections.Where", 3, 4, where);
     operations.add("delimit collections.Delimit", 2, 3, delimit);
     operations.add("merge collections.Merge", 1, many, merge);
-    operations.add("reflect.IsMap", 1, 1, (input: Arguments): Value => is<Shared<Table>>(input.at(0)));
-    operations.add("reflect.IsSlice", 1, 1, (input: Arguments): Value => is<Shared<Items>>(input.at(0)));
+    operations.add("reflect.IsMap", 1, 1, (input: mut<Arguments>): Value => is<Shared<Table>>(input.at(0)));
+    operations.add("reflect.IsSlice", 1, 1, (input: mut<Arguments>): Value => is<Shared<Items>>(input.at(0)));
 }

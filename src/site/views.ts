@@ -1,28 +1,35 @@
 import { Shared } from "tsonic/resources";
+import { pathEnd } from "../addresses.js";
+import { Resource, Stored } from "../assets/resource.js";
 import { textIn } from "../data/read.js";
 import { absoluteAddress } from "../functions/address.js";
+import { withoutParagraph } from "../functions/markup.js";
 import { append, at, count, createList, type List } from "../native/list.js";
 import { concat, length, lower, slice, startsAt } from "../native/text.js";
 import { endingOf, firstName, folderOf, follow, joinPath, lastName, split, withoutEnding } from "../paths.js";
+import { Source } from "../source.js";
 import type { Arguments } from "../template/run.js";
+import { show } from "../template/show.js";
+import { storeValue } from "../template/store.js";
 import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../template/value.js";
 import type { Library, MenuEntry } from "./library.js";
 import { fileAddress, siteAddress } from "./links.js";
 import type { Page } from "./page.js";
-import type { Rendered, Texts } from "./texts.js";
+import { Pager } from "./pager.js";
+import { usesShortcode } from "./shortcodes.js";
+import type { Rendered } from "./rendered.js";
+import { renderText } from "./texts.js";
 
-// The finished site: its pages and their texts. Views share one.
+// The pages of a site in their final order. Views share one.
 export class Book implements Copyable {
     readonly library: Shared<Library>;
-    readonly texts: Shared<Texts>;
-
-    constructor(library: owned<Shared<Library>>, texts: owned<Shared<Texts>>) {
-        this.library = move(library);
-        this.texts = move(texts);
-    }
+    constructor(library: owned<Shared<Library>>) { this.library = move(library); }
 
     page(id: uint32): borrow<Page, this> { return this.library.value.page(id); }
 }
+
+// The first stores belong to `partialCached`, the site and `hugo`. Then each page has one.
+export const ownStores: uint32 = 3;
 
 export function pageValue(book: Book, id: uint32): Value { return new Shared<Subject>(new PageView(copy(book), id)); }
 export function siteValue(book: Book): Value { return new Shared<Subject>(new SiteView(copy(book))); }
@@ -61,20 +68,23 @@ function findPage(book: Book, path: string, from: string): Value {
     const library: borrow<Library> = book.library.value;
     const plain = endingOf(path) === "md" ? withoutEnding(path) : path;
     if (codeSlash(plain)) return optionalPage(book, library.find(length(plain) > 1 ? concat("/", follow("", plain) ?? "") : "/"));
-    const near = library.find(concat("/", follow(from, plain) ?? ""));
-    return optionalPage(book, near ?? library.find(concat("/", follow("", plain) ?? "")));
+    const near = library.find(concat("/", follow(from, plain) ?? "")) ?? library.find(concat("/", follow(folderOf(from), plain) ?? ""))
+        ?? library.find(concat("/", follow("", plain) ?? ""));
+    return optionalPage(book, near ?? onlyNamed(library, plain));
+}
+
+// The page with a name, if no other page in the site has the same one.
+function onlyNamed(library: Library, name: string): uint32 | null {
+    let found: uint32 | null = null;
+    for (let id: uint32 = 0; id < library.size(); id += 1) {
+        if (lastName(library.page(id).path) !== lower(name)) continue;
+        if (found !== null) return null;
+        found = id;
+    }
+    return found;
 }
 
 function codeSlash(path: string): boolean { return startsAt(path, "/", 0); }
-
-function resourceKind(name: string): string {
-    const ending = lower(endingOf(name));
-    if (ending === "png" || ending === "jpg" || ending === "jpeg" || ending === "gif" || ending === "svg" || ending === "webp" || ending === "avif") return "image";
-    if (ending === "mp4" || ending === "webm" || ending === "mov") return "video";
-    if (ending === "mp3" || ending === "ogg" || ending === "wav" || ending === "flac") return "audio";
-    if (ending === "txt" || ending === "csv" || ending === "css" || ending === "js" || ending === "html" || ending === "xml") return "text";
-    return "application";
-}
 
 // Names a value that has a fixed set of members.
 function put(table: mut<Table>, name: string, value: owned<Value>): void { table.set(name, move(value)); }
@@ -92,9 +102,48 @@ class PageView implements Subject {
 
     private library(): borrow<Library, this> { return this.book.library.value; }
 
-    private text(input: Arguments): borrow<Rendered, this> {
-        if (this.id >= count(this.book.texts.value.pages)) input.fail("the text of a page is not ready while texts are being made");
-        return at(this.book.texts.value.pages, this.id);
+    private text(input: mut<Arguments>): Rendered {
+        const texts: borrow<List<Rendered>> = input.state.texts;
+        if (this.id >= count(texts)) input.fail("the text of this page is not ready while texts are being made");
+        return copy(at(texts, this.id));
+    }
+
+    // The page that a text names, as `about` or `/posts/first#part`.
+    private reference(input: mut<Arguments>, absolute: boolean): Value {
+        const given = input.at(0);
+        const address = is<Shared<Table>>(given) ? textIn(given.value, "path") : is<Shared<Items>>(given) ? show(at(given.value.values, 0)) : input.text(0);
+        const end = pathEnd(address);
+        const page = this.book.page(this.id);
+        const target = end === 0 ? pageValue(this.book, this.id) : findPage(this.book, slice(address, 0, end), slice(page.path, 1, length(page.path)));
+        if (!is<Shared<Subject>>(target)) input.fail(concat("there is no page ", address));
+        const place = target.value.member(absolute ? "Permalink" : "RelPermalink", input);
+        return concat(show(place), slice(address, end, length(address)));
+    }
+
+    private render(input: mut<Arguments>): Value {
+        const last = input.size() - 1;
+        const options = input.at(0);
+        const whole = last !== 0 && is<Shared<Table>>(options) && textIn(options.value, "display") === "block";
+        const source = new Source(this.book.page(this.id).body.name, input.text(last), 1);
+        const document = renderText(input.templates, this.book, this.id, source, input.state);
+        return new Safe<Html>(whole ? document.html : withoutParagraph(document.html));
+    }
+
+    // The part of the page that is being written when its list of pages is divided.
+    private pager(items: owned<Shared<Items>>, input: mut<Arguments>, sizeAt: uint32): Value {
+        const chosen = this.library().config.setting("pagination.pagerSize");
+        const usual: uint32 = is<int64>(chosen) && chosen > 0 ? uint32(chosen) : 10;
+        const size = input.size() > sizeAt ? input.size32(sizeAt) : usual;
+        if (size === 0) input.fail("a part needs at least one page");
+        const part = input.state.divide(move(items), size);
+        return new Shared<Subject>(new Pager(move(part), this.address()));
+    }
+
+    private ownPager(page: Page, input: mut<Arguments>): Value {
+        const items = page.kind === "home" ? pagesOf(this.book, this.library().order, regular)
+            : pagesOf(this.book, page.children, page.kind === "taxonomy" ? every : regular);
+        if (!is<Shared<Items>>(items)) return null;
+        return this.pager(copy(items), input, 0);
     }
 
     private address(): string { return siteAddress(this.library(), this.book.page(this.id).address); }
@@ -157,15 +206,8 @@ class PageView implements Subject {
         let values = createList<Value>();
         for (let i: uint32 = 0; i < count(page.files); i += 1) {
             const file = at(page.files, i);
-            const address = siteAddress(this.library(), fileAddress(page, file));
             const name = slice(fileAddress(page, file), length(page.address), length(fileAddress(page, file)));
-            let table = new Table(false);
-            put(table, "Name", name);
-            put(table, "Title", name);
-            put(table, "RelPermalink", address);
-            put(table, "Permalink", absoluteAddress(this.library().config.base, address));
-            put(table, "ResourceType", resourceKind(file));
-            append<Value>(values, tableOf(move(table)));
+            append<Value>(values, new Shared<Resource>(new Resource(name, fileAddress(page, file), new Stored(joinPath(page.root, file)), "")));
         }
         return itemsOf(move(values));
     }
@@ -256,7 +298,7 @@ class PageView implements Subject {
         return null;
     }
 
-    private connected(page: Page, name: string, input: Arguments): Value {
+    private connected(page: Page, name: string, input: mut<Arguments>): Value {
         const library = this.library();
         if (name === "Pages") return pagesOf(this.book, page.children, page.kind === "taxonomy" ? every : listed);
         if (name === "RegularPages") return pagesOf(this.book, page.children, regular);
@@ -276,6 +318,13 @@ class PageView implements Subject {
         const parent = page.parent;
         if (name === "NextInSection") return parent === null ? null : this.neighbour(this.book.page(parent).children, false);
         if (name === "PrevInSection") return parent === null ? null : this.neighbour(this.book.page(parent).children, true);
+        if (name === "Paginator") return this.ownPager(page, input);
+        if (name === "Paginate") return this.pager(input.items(0), input, 1);
+        if (name === "Store" || name === "Scratch") return storeValue(this.id + ownStores);
+        if (name === "RenderString") return this.render(input);
+        if (name === "RelRef") return this.reference(input, false);
+        if (name === "Ref") return this.reference(input, true);
+        if (name === "HasShortcode") return usesShortcode(page.body, input.text(0));
         if (name === "GetTerms") return this.terms(input.text(0));
         if (name === "Tags") return this.names("tags");
         if (name === "Categories") return this.names("categories");
@@ -308,7 +357,7 @@ class PageView implements Subject {
         return above ? under(target, path) : under(path, target);
     }
 
-    private current(input: Arguments, inside: boolean): boolean {
+    private current(input: mut<Arguments>, inside: boolean): boolean {
         const menu = input.text(0);
         const label = labelOf(input.at(1));
         const library = this.library();
@@ -335,7 +384,7 @@ class PageView implements Subject {
         return false;
     }
 
-    member(name: string, input: Arguments): Value {
+    member(name: string, input: mut<Arguments>): Value {
         const page = this.book.page(this.id);
         const fact = this.fact(page, name);
         if (fact !== null) return move(fact);
@@ -381,7 +430,7 @@ class MenuView implements Subject {
     private entry(): borrow<MenuEntry, this> { return at(this.book.library.value.menus, this.id); }
     label(): string { return entryLabel(this.entry()); }
 
-    member(name: string, input: Arguments): Value {
+    member(name: string, input: mut<Arguments>): Value {
         const entry = this.entry();
         const page = entry.page;
         if (name === "Name") return entry.name;
@@ -480,7 +529,7 @@ class SiteView implements Subject {
         return itemsOf(move(values));
     }
 
-    member(name: string, input: Arguments): Value {
+    member(name: string, input: mut<Arguments>): Value {
         const library: borrow<Library> = this.book.library.value;
         const home = library.find("/") ?? 0;
         if (name === "Title") return library.title;
@@ -502,6 +551,7 @@ class SiteView implements Subject {
         if (name === "Lastmod" || name === "LastChange") return library.page(home).changed;
         if (name === "GetPage") return findPage(this.book, input.text(0), "");
         if (name === "Mounts") return this.mounts();
+        if (name === "Store") return storeValue(1);
         if (name === "IsServer") return false;
         input.unknown("site");
     }

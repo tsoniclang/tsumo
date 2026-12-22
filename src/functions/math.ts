@@ -9,7 +9,7 @@ type Whole = (left: int64, right: int64) => int64;
 type Real = (left: float64, right: float64) => float64;
 
 // Applies one operator from left to right. Two integers give an integer.
-function fold(input: Arguments, whole: Whole, real: Real): Value {
+function fold(input: mut<Arguments>, whole: Whole, real: Real): Value {
     let result: Number = input.number(0);
     for (let i: uint32 = 1; i < input.size(); i += 1) {
         const next = input.number(i);
@@ -19,19 +19,19 @@ function fold(input: Arguments, whole: Whole, real: Real): Value {
     return result;
 }
 
-function divide(input: Arguments): Value {
+function divide(input: mut<Arguments>): Value {
     for (let i: uint32 = 1; i < input.size(); i += 1) if (asFloat(input.number(i)) === 0.0) input.fail("cannot divide by zero");
     return fold(input, (left: int64, right: int64): int64 => left / right, (left: float64, right: float64): float64 => left / right);
 }
 
-function modulo(input: Arguments): Value {
+function modulo(input: mut<Arguments>): Value {
     const divisor = input.integer(1);
     if (divisor === 0) input.fail("cannot divide by zero");
     return input.integer(0) % divisor;
 }
 
 // The smallest or largest number, also from inside slices, as a float.
-function best(input: Arguments, better: (candidate: float64, current: float64) => boolean): Value {
+function best(input: mut<Arguments>, better: (candidate: float64, current: float64) => boolean): Value {
     let result = asFloat(input.number(0));
     for (let i: uint32 = 1; i < input.size(); i += 1) {
         const next = asFloat(input.number(i));
@@ -43,27 +43,27 @@ function best(input: Arguments, better: (candidate: float64, current: float64) =
 function round(value: float64): float64 { return value < 0.0 ? ceiling(value - 0.5) : floor(value + 0.5); }
 
 export function addMath(operations: mut<Operations>, many: uint32): void {
-    operations.add("add math.Add", 2, many, (input: Arguments): Value => is<string>(input.at(0)) ? joinAll(input) : fold(input,
+    operations.add("add math.Add", 2, many, (input: mut<Arguments>): Value => is<string>(input.at(0)) ? joinAll(input) : fold(input,
         (left: int64, right: int64): int64 => left + right, (left: float64, right: float64): float64 => left + right));
-    operations.add("sub math.Sub", 2, many, (input: Arguments): Value => fold(input,
+    operations.add("sub math.Sub", 2, many, (input: mut<Arguments>): Value => fold(input,
         (left: int64, right: int64): int64 => left - right, (left: float64, right: float64): float64 => left - right));
-    operations.add("mul math.Mul", 2, many, (input: Arguments): Value => fold(input,
+    operations.add("mul math.Mul", 2, many, (input: mut<Arguments>): Value => fold(input,
         (left: int64, right: int64): int64 => left * right, (left: float64, right: float64): float64 => left * right));
     operations.add("div math.Div", 2, many, divide);
     operations.add("mod math.Mod", 2, 2, modulo);
-    operations.add("modBool math.ModBool", 2, 2, (input: Arguments): Value => {
+    operations.add("modBool math.ModBool", 2, 2, (input: mut<Arguments>): Value => {
         const rest = modulo(input);
         return is<int64>(rest) && rest === 0;
     });
-    operations.add("math.Ceil", 1, 1, (input: Arguments): Value => ceiling(asFloat(input.number(0))));
-    operations.add("math.Floor", 1, 1, (input: Arguments): Value => floor(asFloat(input.number(0))));
-    operations.add("math.Round", 1, 1, (input: Arguments): Value => round(asFloat(input.number(0))));
-    operations.add("math.Sqrt", 1, 1, (input: Arguments): Value => squareRoot(asFloat(input.number(0))));
-    operations.add("math.Abs", 1, 1, (input: Arguments): Value => {
+    operations.add("math.Ceil", 1, 1, (input: mut<Arguments>): Value => ceiling(asFloat(input.number(0))));
+    operations.add("math.Floor", 1, 1, (input: mut<Arguments>): Value => floor(asFloat(input.number(0))));
+    operations.add("math.Round", 1, 1, (input: mut<Arguments>): Value => round(asFloat(input.number(0))));
+    operations.add("math.Sqrt", 1, 1, (input: mut<Arguments>): Value => squareRoot(asFloat(input.number(0))));
+    operations.add("math.Abs", 1, 1, (input: mut<Arguments>): Value => {
         const value = asFloat(input.number(0));
         return value < 0.0 ? -value : value;
     });
-    operations.add("pow math.Pow", 2, 2, (input: Arguments): Value => power(asFloat(input.number(0)), asFloat(input.number(1))));
-    operations.add("math.Max", 1, many, (input: Arguments): Value => best(input, (candidate: float64, current: float64): boolean => candidate > current));
-    operations.add("math.Min", 1, many, (input: Arguments): Value => best(input, (candidate: float64, current: float64): boolean => candidate < current));
+    operations.add("pow math.Pow", 2, 2, (input: mut<Arguments>): Value => power(asFloat(input.number(0)), asFloat(input.number(1))));
+    operations.add("math.Max", 1, many, (input: mut<Arguments>): Value => best(input, (candidate: float64, current: float64): boolean => candidate > current));
+    operations.add("math.Min", 1, many, (input: mut<Arguments>): Value => best(input, (candidate: float64, current: float64): boolean => candidate < current));
 }

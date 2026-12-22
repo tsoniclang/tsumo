@@ -1,0 +1,2 @@
+{{- $name := .Get 0 -}}
+{{- with $.Page.Param $name }}{{ . }}{{ else }}{{ errorf "there is no parameter %q: %s" $name $.Position }}{{ end -}}

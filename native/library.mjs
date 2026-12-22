@@ -85,6 +85,8 @@ export const modules = [
         .add("replacement(pattern: Pattern, text: string, template: string): string", [read, read, read]),
     new Module("digests", "")
         .add("digest(algorithm: string, text: string): string", [read, read])
+        .add("digestFile(algorithm: string, path: string): string", [read, read])
+        .add("base64OfHex(text: string): string", [read])
         .add("encodeBase64(text: string): string", [read])
         .add("decodeBase64(text: string): string", [read]),
     new Module("clock", 'import type { int64 } from "tsonic/core";\n')
@@ -98,5 +100,6 @@ export const modules = [
         .add("copyFile(source: string, target: string): void", [read, read])
         .add("report(message: string): void", [read])
         .add("readText(path: string): string", [read])
+        .add("readBytes(path: string): string", [read])
         .add("writeText(path: string, text: string): void", [read, read]),
 ];

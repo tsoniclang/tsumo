@@ -1,8 +1,11 @@
 import { skipWhite } from "../characters.js";
 import { createIndex, type Index, insert, lookup } from "../native/index.js";
 import { append, at, count, createList, type List } from "../native/list.js";
-import { finish, length } from "../native/text.js";
+import { concat, finish, length, slice, startsAt } from "../native/text.js";
+import type { Assets } from "../assets/library.js";
+import type { Style } from "../markdown/writer.js";
 import type { Source } from "../source.js";
+import type { State } from "../state.js";
 import type { Operations } from "./operations.js";
 import { parseTemplate } from "./parse.js";
 import { Frame, Literal, Return, runAll, type Statement } from "./run.js";
@@ -52,15 +55,21 @@ export class Templates {
     readonly operations: Operations;
     readonly site: Value;
     readonly program: Value;     // what `hugo` stands for
+    readonly root: string;       // the folder of the site
     readonly base: string;       // the address of the home page
+    readonly assets: Assets;
+    readonly style: Style;       // how the site writes Markdown
     private files: List<Template>;
     private index: Index;
 
-    constructor(operations: owned<Operations>, site: owned<Value>, program: owned<Value>, base: string) {
+    constructor(operations: owned<Operations>, site: owned<Value>, program: owned<Value>, root: string, base: string, assets: owned<Assets>, style: Style) {
         this.operations = move(operations);
         this.site = move(site);
         this.program = move(program);
+        this.root = root;
         this.base = base;
+        this.assets = move(assets);
+        this.style = style;
         this.files = createList<Template>();
         this.index = createIndex();
     }
@@ -86,6 +95,7 @@ export class Templates {
 
     // The definition that a name stands for on a page.
     resolve(view: View, name: string): Location | null {
+        if (startsAt(name, "_internal/", 0)) return this.resolve(view, concat("partials/", slice(name, 10, length(name))));
         const own = at(this.files, view.page).find(name);
         if (own !== null) return new Location(view.page, own);
         const outer = at(this.files, view.base).find(name);
@@ -94,21 +104,31 @@ export class Templates {
         return file === null ? null : new Location(file, 0);
     }
 
-    run(location: Location, view: View, value: owned<Value>): Value {
+    run(location: Location, view: View, value: owned<Value>, state: mut<State>): Value {
         const definition: borrow<Definition> = at(at(this.files, location.file).definitions, location.definition);
         const root = copy(value);
-        let frame = new Frame(this, view, definition, move(value));
+        let frame = new Frame(this, view, definition, move(value), state);
         const exit = runAll(definition.body, root, frame);
         if (is<Return>(exit)) return copy(exit.value);
         return new Safe<Html>(finish(frame.output));
     }
 
-    // Runs a file on its own, as a partial.
-    call(file: uint32, value: owned<Value>): Value {
-        return this.run(new Location(file, 0), new View(file, file), move(value));
+    // Runs a template that is not one of the files.
+    runLoose(template: Template, value: owned<Value>, state: mut<State>): Value {
+        const definition: borrow<Definition> = at(template.definitions, 0);
+        const root = copy(value);
+        let frame = new Frame(this, new View(0, 0), definition, move(value), state);
+        const exit = runAll(definition.body, root, frame);
+        if (is<Return>(exit)) return copy(exit.value);
+        return finish(frame.output);
     }
 
-    render(view: View, value: owned<Value>): Value {
-        return this.run(new Location(view.base, 0), view, move(value));
+    // Runs a file on its own, as a partial.
+    call(file: uint32, value: owned<Value>, state: mut<State>): Value {
+        return this.run(new Location(file, 0), new View(file, file), move(value), state);
+    }
+
+    render(view: View, value: owned<Value>, state: mut<State>): Value {
+        return this.run(new Location(view.base, 0), view, move(value), state);
     }
 }

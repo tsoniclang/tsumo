@@ -1,0 +1,5 @@
+{{- $id := or (.Get "id") (.Get 0) -}}
+{{- if not $id }}{{ errorf "a video needs an id: %s" .Position }}{{ end -}}
+<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden;">
+	<iframe allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="{{ or (.Get "loading") "eager" }}" referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/{{ $id }}" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;" title="{{ or (.Get "title") "Video" }}"></iframe>
+</div>

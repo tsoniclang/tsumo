@@ -57,20 +57,20 @@ export class QuotePart {
 
 export interface Hooks {
     resolve(address: string): string;       // where a link or an image leads
-    link(part: LinkPart): string | null;
-    image(part: LinkPart): string | null;
-    heading(part: HeadingPart): string | null;
-    code(part: CodePart): string | null;
+    link(this: mut<this>, part: LinkPart): string | null;
+    image(this: mut<this>, part: LinkPart): string | null;
+    heading(this: mut<this>, part: HeadingPart): string | null;
+    code(this: mut<this>, part: CodePart): string | null;
     writesQuotes(): boolean;
-    quote(part: QuotePart): string | null;
+    quote(this: mut<this>, part: QuotePart): string | null;
 }
 
 export class NoHooks implements Hooks {
     resolve(address: string): string { return address; }
-    link(part: LinkPart): string | null { return null; }
-    image(part: LinkPart): string | null { return null; }
-    heading(part: HeadingPart): string | null { return null; }
-    code(part: CodePart): string | null { return null; }
+    link(this: mut<NoHooks>, part: LinkPart): string | null { return null; }
+    image(this: mut<NoHooks>, part: LinkPart): string | null { return null; }
+    heading(this: mut<NoHooks>, part: HeadingPart): string | null { return null; }
+    code(this: mut<NoHooks>, part: CodePart): string | null { return null; }
     writesQuotes(): boolean { return false; }
-    quote(part: QuotePart): string | null { return null; }
+    quote(this: mut<NoHooks>, part: QuotePart): string | null { return null; }
 }

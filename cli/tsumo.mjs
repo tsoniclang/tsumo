@@ -59,7 +59,7 @@ function requestFrom(values, server) {
     for (const name of ["content", "layouts", "static", "data", "themes", "config", "docs", "assets"]) {
         if (inside(target, join(realpathSync(source), name))) throw new Mistake(`The destination cannot be in ${name}`);
     }
-    return { source, target, base: values.baseURL ?? "", themes: values.themesDir === undefined ? "" : resolve(values.themesDir),
+    return { source, target, standard: join(root, "layouts"), base: values.baseURL ?? "", themes: values.themesDir === undefined ? "" : resolve(values.themesDir),
         environment: values.environment ?? (server ? "development" : "production"), server,
         drafts: values.buildDrafts ?? false, future: values.buildFuture ?? false };
 }

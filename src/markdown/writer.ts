@@ -1,11 +1,13 @@
 import { isLetter, isWhite, skipBlank, trimEnd } from "../characters.js";
 import { type Builder, builder, clean, codeAt, concat, find, finish, length, lower, put, slice, startsAt } from "../native/text.js";
+import { highlight } from "../highlight/highlight.js";
+import { settingsOf } from "../highlight/options.js";
 import { createIndex, type Index, insert } from "../native/index.js";
 import { append, at, count, createList, type List } from "../native/list.js";
 import { digit, putNumber } from "../numbers.js";
 import { plainText } from "../plain.js";
-import { BlockParser, type Content, Fenced, Grid, Heading as HeadingBlock, Indented, Item, ListBlock, Markup, Note, Nothing, Paragraph,
-    Quote, Rule } from "./blocks.js";
+import { BlockParser, type Content, Fenced, Grid, Heading as HeadingBlock, Indented, Item, ListBlock, Markup, Meaning, Note, Nothing, Paragraph,
+    Quote, Rule, Term, Terms } from "./blocks.js";
 import { putAttribute, putEscaped, putLine } from "./elements.js";
 import { headingId, readHeading } from "./headings.js";
 import { CodePart, HeadingPart, type Hooks, LinkPart, NoHooks, QuotePart } from "./hooks.js";
@@ -20,10 +22,12 @@ export class Style implements ImplicitlyCopyable {
     readonly site: boolean;     // add heading ids, task lists, notes and bare links, and write elements as Hugo does
     readonly html: boolean;     // keep HTML that is part of the text
     readonly typography: boolean;
-    constructor(site: boolean, html: boolean, typography: boolean) {
+    readonly colors: boolean;   // mark the parts of code
+    constructor(site: boolean, html: boolean, typography: boolean, colors: boolean) {
         this.site = site;
         this.html = html;
         this.typography = typography;
+        this.colors = colors;
     }
 }
 
@@ -76,18 +80,19 @@ function alertOf(text: string): Alert | null {
     return new Alert(lower(slice(text, 2, close)), title, line === length(text) ? line : line + 1);
 }
 
-class Writer {
+class Writer<Own extends Hooks> {
     private readonly style: Style;
-    private readonly hooks: borrow<Hooks, hooks>;
+    private hooks: mut<Own, hooks>;
     private ids: Index;
     private notes: NoteUses;
     private links: uint32;
     private images: uint32;
     private codes: uint32;
     private quotes: uint32;
+    private joins: boolean;         // a list of terms goes on in the next block
     headings: List<Heading>;
 
-    constructor(style: Style, hooks: Hooks) {
+    constructor(style: Style, hooks: mut<Own>) {
         this.style = style;
         this.hooks = hooks;
         this.ids = createIndex();
@@ -96,10 +101,11 @@ class Writer {
         this.images = 0;
         this.codes = 0;
         this.quotes = 0;
+        this.joins = false;
         this.headings = createList<Heading>();
     }
 
-    private wrapped(this: mut<Writer>, output: mut<Builder>, line: InlineParser, id: uint32, tag: string): void {
+    private wrapped(this: mut<Writer<Own>>, output: mut<Builder>, line: InlineParser, id: uint32, tag: string): void {
         put(output, "<");
         put(output, tag);
         put(output, ">");
@@ -113,40 +119,38 @@ class Writer {
         put(output, this.style.html || text === moreMark ? text : omitted);
     }
 
-    private link(this: mut<Writer>, output: mut<Builder>, line: InlineParser, id: uint32, written: string, title: string): void {
-        const address = this.hooks.resolve(written);
+    private link(this: mut<Writer<Own>>, output: mut<Builder>, line: InlineParser, id: uint32, written: string, title: string): void {
         const position = this.links;
         this.links += 1;
         let inner = builder();
         this.inlines(inner, line, id);
         const html = finish(inner);
-        const own = this.hooks.link(new LinkPart(address, title, html, unescape(plainText(html)), position));
+        const own = this.hooks.link(new LinkPart(written, title, html, unescape(plainText(html)), position));
         if (own !== null) {
             put(output, own);
             return;
         }
         put(output, "<a");
-        putAttribute(output, "href", address);
+        putAttribute(output, "href", this.hooks.resolve(written));
         if (title !== "") putAttribute(output, "title", title);
         put(output, ">");
         put(output, html);
         put(output, "</a>");
     }
 
-    private image(this: mut<Writer>, output: mut<Builder>, line: InlineParser, id: uint32, written: string, title: string): void {
-        const address = this.hooks.resolve(written);
+    private image(this: mut<Writer<Own>>, output: mut<Builder>, line: InlineParser, id: uint32, written: string, title: string): void {
         const position = this.images;
         this.images += 1;
         let inner = builder();
         putPlain(inner, line, id);
         const text = finish(inner);
-        const own = this.hooks.image(new LinkPart(address, title, text, unescape(text), position));
+        const own = this.hooks.image(new LinkPart(written, title, text, unescape(text), position));
         if (own !== null) {
             put(output, own);
             return;
         }
         put(output, "<img");
-        putAttribute(output, "src", address);
+        putAttribute(output, "src", this.hooks.resolve(written));
         put(output, " alt=\"");
         put(output, text);
         put(output, "\"");
@@ -154,7 +158,7 @@ class Writer {
         put(output, this.style.site ? ">" : " />");
     }
 
-    private noteMark(this: mut<Writer>, output: mut<Builder>, note: uint32): void {
+    private noteMark(this: mut<Writer<Own>>, output: mut<Builder>, note: uint32): void {
         const before = this.notes.refer(note);
         const number = this.notes.number(note);
         put(output, "<sup id=\"fnref");
@@ -168,7 +172,7 @@ class Writer {
         put(output, "</a></sup>");
     }
 
-    private inlines(this: mut<Writer>, output: mut<Builder>, line: InlineParser, parent: uint32): void {
+    private inlines(this: mut<Writer<Own>>, output: mut<Builder>, line: InlineParser, parent: uint32): void {
         let id = at(line.nodes, parent).first;
         while (id !== 0) {
             const content: borrow<InlineContent> = at(line.nodes, id).content;
@@ -191,7 +195,7 @@ class Writer {
         }
     }
 
-    private text(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, text: string): void {
+    private text(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, text: string): void {
         let start: uint32 = 0;
         while (isWhite(codeAt(text, start))) start += 1;
         let line = new InlineParser(slice(text, start, trimEnd(text, start)), parser.references, parser.notes,
@@ -200,7 +204,7 @@ class Writer {
         this.inlines(output, line, 0);
     }
 
-    private row(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, row: string, marks: List<string>, tag: string): void {
+    private row(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, row: string, marks: List<string>, tag: string): void {
         const site = this.style.site;
         const values = cells(row);
         put(output, site ? "\t\t\t<tr>\n" : "<tr>\n");
@@ -220,7 +224,7 @@ class Writer {
         put(output, site ? "\t\t\t</tr>\n" : "</tr>\n");
     }
 
-    private table(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, text: string): void {
+    private table(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, text: string): void {
         const site = this.style.site;
         const rows = splitLines(text);
         const marks = cells(at(rows, 1));
@@ -235,7 +239,7 @@ class Writer {
         put(output, "</table>\n");
     }
 
-    private code(this: mut<Writer>, output: mut<Builder>, info: string, text: string): void {
+    private code(this: mut<Writer<Own>>, output: mut<Builder>, info: string, text: string): void {
         const brace = this.style.site ? find(info, "{", 0) ?? length(info) : length(info);
         let end: uint32 = 0;
         while (end < brace && !isWhite(codeAt(info, end))) end += 1;
@@ -249,6 +253,11 @@ class Writer {
             put(output, own);
             return;
         }
+        if (this.style.colors) {
+            put(output, highlight(text, language, settingsOf(settings, true)));
+            put(output, "\n");
+            return;
+        }
         put(output, "<pre><code");
         if (language !== "") putAttribute(output, "class", concat("language-", language));
         put(output, ">");
@@ -257,7 +266,7 @@ class Writer {
     }
 
     // Two headings with one name get different ids.
-    private newId(this: mut<Writer>, wanted: string): string {
+    private newId(this: mut<Writer<Own>>, wanted: string): string {
         if (insert(this.ids, wanted, 0)) return wanted;
         let next: uint32 = 1;
         while (true) {
@@ -271,7 +280,7 @@ class Writer {
         }
     }
 
-    private plainHeading(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, level: uint32, text: string): void {
+    private plainHeading(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, level: uint32, text: string): void {
         put(output, "<h");
         put(output, digit(level));
         put(output, ">");
@@ -281,7 +290,7 @@ class Writer {
         put(output, ">\n");
     }
 
-    private heading(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, level: uint32, text: string): void {
+    private heading(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, level: uint32, text: string): void {
         const named = readHeading(text);
         let inner = builder();
         this.text(inner, parser, named.text);
@@ -312,7 +321,7 @@ class Writer {
         return slice(text, 4, length(text));
     }
 
-    private children(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, id: uint32, tight: boolean, item: boolean): void {
+    private children(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32, tight: boolean, item: boolean): void {
         const first = at(parser.blocks, id).first;
         let child: uint32 = first;
         while (child !== 0) {
@@ -321,7 +330,7 @@ class Writer {
         }
     }
 
-    private list(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, id: uint32, list: ListBlock): void {
+    private list(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32, list: ListBlock): void {
         put(output, list.ordered ? "<ol" : "<ul");
         if (list.ordered && list.start !== 1) {
             put(output, " start=\"");
@@ -334,7 +343,7 @@ class Writer {
     }
 
     // A quote that the site writes itself.
-    private ownQuote(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, id: uint32): void {
+    private ownQuote(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32): void {
         const position = this.quotes;
         this.quotes += 1;
         const first = at(parser.blocks, id).first;
@@ -352,21 +361,28 @@ class Writer {
                 child = at(parser.blocks, child).next;
             }
         }
-        const part = new QuotePart(finish(inner), alert === null ? "" : alert.kind, alert === null ? "" : alert.title, position);
+        const html = finish(inner);
+        const part = new QuotePart(alert === null ? html : slice(html, 0, trimEnd(html, 0)), alert === null ? "" : alert.kind, alert === null ? "" : alert.title, position);
         put(output, this.hooks.quote(part) ?? "");
     }
 
-    private paragraph(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, text: string): void {
+    private paragraph(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, text: string): void {
         putLine(output);
         put(output, "<p>");
         this.text(output, parser, text);
         put(output, "</p>\n");
     }
 
-    private block(this: mut<Writer>, output: mut<Builder>, parser: BlockParser, id: uint32, tight: boolean, first: boolean): void {
+    private block(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser, id: uint32, tight: boolean, first: boolean): void {
         const block = at(parser.blocks, id);
         const content: borrow<Content> = block.content;
         if (is<Nothing>(content) || is<Note>(content)) return;
+        if (is<Term>(content)) {
+            put(output, "<dt>");
+            this.text(output, parser, finish(block.text));
+            put(output, "</dt>\n");
+            return;
+        }
         if (is<Paragraph>(content)) {
             const whole = finish(block.text);
             if (!tight) {
@@ -395,6 +411,17 @@ class Writer {
             put(output, "<li>");
             this.children(output, parser, id, tight, true);
             put(output, "</li>\n");
+        } else if (is<Terms>(content)) {
+            // Lists of terms that follow each other are one.
+            if (!this.joins) put(output, "<dl>\n");
+            this.joins = false;
+            this.children(output, parser, id, false, false);
+            this.joins = block.next !== 0 && is<Terms>(at(parser.blocks, block.next).content);
+            if (!this.joins) put(output, "</dl>\n");
+        } else if (is<Meaning>(content)) {
+            put(output, content.tight ? "<dd>" : "<dd>\n");
+            this.children(output, parser, id, content.tight, false);
+            put(output, "</dd>\n");
         } else if (is<Quote>(content)) {
             if (this.hooks.writesQuotes()) this.ownQuote(output, parser, id);
             else {
@@ -416,7 +443,7 @@ class Writer {
         }
     }
 
-    private noteTexts(this: mut<Writer>, output: mut<Builder>, parser: BlockParser): void {
+    private noteTexts(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser): void {
         if (count(this.notes.shown) === 0) return;
         putLine(output);
         put(output, "<div class=\"footnotes\" role=\"doc-endnotes\">\n<hr>\n<ol>\n");
@@ -436,19 +463,19 @@ class Writer {
         put(output, "</ol>\n</div>\n");
     }
 
-    document(this: mut<Writer>, output: mut<Builder>, parser: BlockParser): void {
+    document(this: mut<Writer<Own>>, output: mut<Builder>, parser: BlockParser): void {
         this.children(output, parser, 0, false, false);
         this.noteTexts(output, parser);
     }
 }
 
-export function renderDocument(text: string, style: Style, hooks: Hooks): Document {
+export function renderDocument<Own extends Hooks>(text: string, style: Style, hooks: mut<Own>): Document {
     let parser = new BlockParser(style.site);
     const lines = splitLines(clean(text));
     for (let i: uint32 = 0; i < count(lines); i += 1) parser.read(at(lines, i));
     parser.end();
     let output = builder();
-    let writer = new Writer(style, hooks);
+    let writer = new Writer<Own>(style, hooks);
     writer.document(output, parser);
     let headings = createList<Heading>();
     for (let i: uint32 = 0; i < count(writer.headings); i += 1) append<Heading>(headings, copy(at(writer.headings, i)));
@@ -456,7 +483,7 @@ export function renderDocument(text: string, style: Style, hooks: Hooks): Docume
 }
 
 export function renderMarkdown(text: string): string {
-    const hooks = new NoHooks();
-    const document = renderDocument(text, new Style(false, true, false), hooks);
+    let hooks = new NoHooks();
+    const document = renderDocument<NoHooks>(text, new Style(false, true, false, false), hooks);
     return document.html;
 }

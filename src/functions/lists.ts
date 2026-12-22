@@ -1,6 +1,8 @@
 import type { Shared } from "tsonic/resources";
+import { matchesName } from "../assets/library.js";
+import type { Resource } from "../assets/resource.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
-import { concat, length, slice } from "../native/text.js";
+import { concat, length, lower, slice } from "../native/text.js";
 import { sortedPositions } from "../order.js";
 import type { Arguments } from "../template/run.js";
 import { show } from "../template/show.js";
@@ -17,7 +19,7 @@ function turned(items: List<Value>): Value {
     return itemsOf(move(result));
 }
 
-function keysOf(items: List<Value>, path: string, input: Arguments): List<Value> {
+function keysOf(items: List<Value>, path: string, input: mut<Arguments>): List<Value> {
     let keys = createList<Value>();
     for (let i: uint32 = 0; i < count(items); i += 1) append<Value>(keys, along(at(items, i), path, input));
     return move(keys);
@@ -29,7 +31,7 @@ function weightBefore(first: Value, second: Value): boolean {
     return !truth(second) || order(first, second) < 0;
 }
 
-function sorted(items: List<Value>, path: string, input: Arguments): Value {
+function sorted(items: List<Value>, path: string, input: mut<Arguments>): Value {
     const keys = keysOf(items, path, input);
     const weights = path === "Weight";
     const positions = sortedPositions(count(keys), (first: uint32, second: uint32): boolean =>
@@ -84,14 +86,14 @@ function groupsOf(items: List<Value>, keys: List<Value>, descending: boolean, so
     return itemsOf(move(result));
 }
 
-function descends(input: Arguments, position: uint32, usual: boolean): boolean {
+function descends(input: mut<Arguments>, position: uint32, usual: boolean): boolean {
     if (input.size() <= position) return usual;
     const text = input.text(position);
     return text === "desc" || text === "reverse";
 }
 
 // Pages in groups by date, with the newest group first.
-function byDate(items: List<Value>, path: string, input: Arguments): Value {
+function byDate(items: List<Value>, path: string, input: mut<Arguments>): Value {
     const layout = input.text(0);
     const dates = sorted(items, path, input);
     if (!is<Shared<Items>>(dates)) return null;
@@ -106,7 +108,7 @@ function byDate(items: List<Value>, path: string, input: Arguments): Value {
     return groupsOf(pages.value.values, keys, false, false);
 }
 
-function neighbour(items: List<Value>, input: Arguments, later: boolean): Value {
+function neighbour(items: List<Value>, input: mut<Arguments>, later: boolean): Value {
     const wanted = input.at(0);
     const label = is<Shared<Subject>>(wanted) ? wanted.value.label() : "";
     for (let i: uint32 = 0; i < count(items); i += 1) {
@@ -118,9 +120,24 @@ function neighbour(items: List<Value>, input: Arguments, later: boolean): Value 
     return null;
 }
 
-export function listMember(list: Items, name: string, input: Arguments): Value {
+// The files of a page that fit a test, or the first one.
+function resourcesIn(items: List<Value>, name: string, wanted: string, input: Arguments): Value {
+    let values = createList<Value>();
+    for (let i: uint32 = 0; i < count(items); i += 1) {
+        const item = at(items, i);
+        if (!is<Shared<Resource>>(item)) input.fail("this is not a list of resources");
+        const fits = name === "ByType" ? item.value.kind() === wanted : name === "Get" ? lower(item.value.name) === lower(wanted)
+            : matchesName(wanted, item.value.name);
+        if (fits && (name === "Get" || name === "GetMatch")) return copy(item);
+        if (fits) append<Value>(values, copy(item));
+    }
+    return name === "Get" || name === "GetMatch" ? null : itemsOf(move(values));
+}
+
+export function listMember(list: Items, name: string, input: mut<Arguments>): Value {
     const items: borrow<List<Value>> = list.values;
     if (name === "Len" || name === "Count") return int64(count(items));
+    if (name === "Get" || name === "GetMatch" || name === "Match" || name === "ByType") return resourcesIn(items, name, input.text(0), input);
     if (name === "Reverse") return turned(items);
     if (name === "Pages") {
         let all = createList<Value>();

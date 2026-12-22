@@ -4,7 +4,7 @@ import { codeAt, length, slice } from "../native/text.js";
 import type { Arguments } from "./run.js";
 import type { Value } from "./value.js";
 
-export type Operation = (input: Arguments) => Value;
+export type Operation = (input: mut<Arguments>) => Value;
 
 class Entry {
     readonly least: uint32;
@@ -44,5 +44,5 @@ export class Operations {
 
     find(name: string): uint32 | null { return lookup(this.index, name); }
     accepts(id: uint32, inputs: uint32): boolean { return inputs >= at(this.entries, id).least && inputs <= at(this.entries, id).most; }
-    run(id: uint32, input: Arguments): Value { return at(this.entries, id).operation(input); }
+    run(id: uint32, input: mut<Arguments>): Value { return at(this.entries, id).operation(input); }
 }

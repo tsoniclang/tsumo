@@ -1,3 +1,4 @@
+import { storeValue } from "../template/store.js";
 import { Html, Safe, Table, tableOf, type Value } from "../template/value.js";
 
 // The version of Hugo whose behaviour the templates can expect.
@@ -16,5 +17,6 @@ export function programValue(environment: string, data: Value, server: boolean):
     table.set("IsMultilingual", false);
     table.set("IsMultihost", false);
     table.set("Data", copy(data));
+    table.set("Store", storeValue(2));
     return tableOf(move(table));
 }

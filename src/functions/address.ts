@@ -64,10 +64,10 @@ export function pathName(text: string): string {
 export function urlize(text: string): string { return encodeAddress(pathName(text), true, true); }
 
 export function addAddress(operations: mut<Operations>): void {
-    operations.add("relURL urls.RelURL relLangURL urls.RelLangURL", 1, 1, (input: Arguments): Value =>
-        relativeAddress(input.frame.templates.base, input.text(0)));
-    operations.add("absURL urls.AbsURL absLangURL urls.AbsLangURL", 1, 1, (input: Arguments): Value =>
-        absoluteAddress(input.frame.templates.base, input.text(0)));
-    operations.add("urlize urls.URLize", 1, 1, (input: Arguments): Value => urlize(input.text(0)));
-    operations.add("urls.PathEscape", 1, 1, (input: Arguments): Value => encodeAddress(input.text(0), false, true));
+    operations.add("relURL urls.RelURL relLangURL urls.RelLangURL", 1, 1, (input: mut<Arguments>): Value =>
+        relativeAddress(input.templates.base, input.text(0)));
+    operations.add("absURL urls.AbsURL absLangURL urls.AbsLangURL", 1, 1, (input: mut<Arguments>): Value =>
+        absoluteAddress(input.templates.base, input.text(0)));
+    operations.add("urlize urls.URLize", 1, 1, (input: mut<Arguments>): Value => urlize(input.text(0)));
+    operations.add("urls.PathEscape", 1, 1, (input: mut<Arguments>): Value => encodeAddress(input.text(0), false, true));
 }

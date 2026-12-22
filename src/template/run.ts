@@ -1,7 +1,9 @@
 import type { Shared } from "tsonic/resources";
+import type { Resource } from "../assets/resource.js";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
 import { type Builder, builder, concat, finish, integerText, length, put, toFloat, toInteger, numberText } from "../native/text.js";
 import type { Source } from "../source.js";
+import type { State } from "../state.js";
 import { listMember } from "../functions/lists.js";
 import { momentMember } from "../functions/time.js";
 import { Moment } from "../time.js";
@@ -16,13 +18,15 @@ export class Frame {
     readonly templates: borrow<Templates, templates>;
     readonly view: View;
     readonly source: Source;
+    state: mut<State, state>;
     slots: List<Value>;          // the variables; the first is $
     output: Builder;
 
-    constructor(templates: Templates, view: View, definition: Definition, root: owned<Value>) {
+    constructor(templates: Templates, view: View, definition: Definition, root: owned<Value>, state: mut<State>) {
         this.templates = templates;
         this.view = view;
         this.source = definition.source;
+        this.state = state;
         this.slots = createList<Value>();
         this.output = builder();
         append<Value>(this.slots, move(root));
@@ -49,24 +53,29 @@ export function typeName(value: Value): string {
     if (is<Moment>(value)) return "time";
     if (is<Shared<Items>>(value)) return "slice";
     if (is<Shared<Table>>(value)) return "map";
+    if (is<Shared<Resource>>(value)) return "resource";
     return value.value.label();
 }
 
 // The inputs of one call, with the place to report a mistake in them.
 export class Arguments {
-    readonly frame: borrow<Frame, frame>;
+    readonly templates: borrow<Templates, templates>;
+    readonly source: Source;
+    state: mut<State, state>;
     readonly name: string;
     readonly position: uint32;
     private readonly values: List<Value>;
 
-    constructor(frame: Frame, name: string, position: uint32, values: owned<List<Value>>) {
-        this.frame = frame;
+    constructor(templates: Templates, source: Source, state: mut<State>, name: string, position: uint32, values: owned<List<Value>>) {
+        this.templates = templates;
+        this.source = source;
+        this.state = state;
         this.name = name;
         this.position = position;
         this.values = move(values);
     }
 
-    fail(message: string): never { this.frame.fail(this.position, concat(concat(this.name, ": "), message)); }
+    fail(message: string): never { this.source.fail(this.position, concat(concat(this.name, ": "), message)); }
 
     size(): uint32 { return count(this.values); }
 
@@ -141,7 +150,7 @@ export function asFloat(value: int64 | float64): float64 { return is<int64>(valu
 
 export type Expression = Constant | Dot | Variable | Call | Member | Choice;
 
-export function evaluate(expression: Expression, dot: Value, frame: Frame): Value {
+export function evaluate(expression: Expression, dot: Value, frame: mut<Frame>): Value {
     if (is<Constant>(expression)) return copy(expression.value);
     if (is<Dot>(expression)) return copy(dot);
     if (is<Variable>(expression)) return copy(at(frame.slots, expression.slot));
@@ -162,7 +171,7 @@ export class Variable {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-function evaluateFrom(inputs: List<Expression>, first: uint32, dot: Value, frame: Frame): List<Value> {
+function evaluateFrom(inputs: List<Expression>, first: uint32, dot: Value, frame: mut<Frame>): List<Value> {
     let values = createList<Value>();
     for (let i = first; i < count(inputs); i += 1) append<Value>(values, evaluate(at(inputs, i), dot, frame));
     return move(values);
@@ -181,8 +190,9 @@ export class Call {
         this.position = position;
     }
 
-    evaluate(dot: Value, frame: Frame): Value {
-        const input = new Arguments(frame, this.name, this.position, evaluateFrom(this.inputs, 0, dot, frame));
+    evaluate(dot: Value, frame: mut<Frame>): Value {
+        const values = evaluateFrom(this.inputs, 0, dot, frame);
+        let input = new Arguments(frame.templates, frame.source, frame.state, this.name, this.position, move(values));
         return frame.templates.operations.run(this.operation, input);
     }
 }
@@ -198,11 +208,13 @@ export class Member {
         this.position = position;
     }
 
-    evaluate(dot: Value, frame: Frame): Value {
+    evaluate(dot: Value, frame: mut<Frame>): Value {
         const owner = evaluate(at(this.inputs, 0), dot, frame);
         if (is<Shared<Table>>(owner) && count(this.inputs) === 1) return owner.value.get(this.name);
-        const input = new Arguments(frame, this.name, this.position, evaluateFrom(this.inputs, 1, dot, frame));
+        const values = evaluateFrom(this.inputs, 1, dot, frame);
+        let input = new Arguments(frame.templates, frame.source, frame.state, this.name, this.position, move(values));
         if (is<Shared<Subject>>(owner)) return owner.value.member(this.name, input);
+        if (is<Shared<Resource>>(owner)) return owner.value.member(this.name, input);
         if (is<Moment>(owner)) return momentMember(owner, this.name, input);
         if (is<Shared<Items>>(owner)) return listMember(owner.value, this.name, input);
         if (owner === null) input.fail("its owner has no value");
@@ -220,7 +232,7 @@ export class Choice {
         this.stop = stop;
     }
 
-    evaluate(dot: Value, frame: Frame): Value {
+    evaluate(dot: Value, frame: mut<Frame>): Value {
         const last = count(this.inputs) - 1;
         for (let i: uint32 = 0; i < last; i += 1) {
             const value = evaluate(at(this.inputs, i), dot, frame);
@@ -422,7 +434,7 @@ export class Include {
         const value = evaluate(this.value, dot, frame);
         const found = frame.templates.resolve(frame.view, this.name);
         if (found === null) frame.fail(this.position, concat(concat("there is no template named \"", this.name), "\""));
-        const result = frame.templates.run(found, frame.view, move(value));
+        const result = frame.templates.run(found, frame.view, move(value), frame.state);
         const text = show(result);
         put(frame.output, text);
         return null;

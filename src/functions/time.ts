@@ -10,7 +10,7 @@ function now(): Moment {
     return new Moment(time / 1000, time % 1000 * 1000000, 0);
 }
 
-function timeAt(input: Arguments, index: uint32): Moment {
+function timeAt(input: mut<Arguments>, index: uint32): Moment {
     const value = input.at(index);
     if (is<Moment>(value)) return value;
     if (is<int64>(value)) return new Moment(value, 0, 0);
@@ -31,7 +31,7 @@ function layoutOf(name: string): string {
     return name;
 }
 
-export function momentMember(time: Moment, name: string, input: Arguments): Value {
+export function momentMember(time: Moment, name: string, input: mut<Arguments>): Value {
     if (name === "Format") return time.format(layoutOf(input.text(0)));
     if (name === "Year") return time.date().year;
     if (name === "Month") return new Named(time.date().month, monthName(time.date().month));
@@ -55,7 +55,7 @@ export function momentMember(time: Moment, name: string, input: Arguments): Valu
 }
 
 export function addTime(operations: mut<Operations>): void {
-    operations.add("now time.Now", 0, 0, (input: Arguments): Value => now());
-    operations.add("time time.AsTime", 1, 2, (input: Arguments): Value => timeAt(input, 0));
-    operations.add("dateFormat time.Format", 2, 2, (input: Arguments): Value => timeAt(input, 1).format(layoutOf(input.text(0))));
+    operations.add("now time.Now", 0, 0, (input: mut<Arguments>): Value => now());
+    operations.add("time time.AsTime", 1, 2, (input: mut<Arguments>): Value => timeAt(input, 0));
+    operations.add("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => timeAt(input, 1).format(layoutOf(input.text(0))));
 }
