@@ -175,6 +175,9 @@ export class Moment implements ImplicitlyCopyable {
     }
 }
 
+// The first moment of the year 1, which stands for no time at all.
+export function noTime(): Moment { return new Moment(dayNumber(1, 1, 1) * daySeconds, 0, 0); }
+
 export class CalendarDate implements ImplicitlyCopyable {
     readonly year: int64;
     readonly month: int64;

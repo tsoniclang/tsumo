@@ -127,7 +127,7 @@ export function titleCase(text: string): string {
     let start: uint32 = 0;
     while (start < length(text)) {
         let end = start;
-        while (end < length(text) && !isWhite(codeAt(text, end)) && codeAt(text, end) !== 45) end += 1;
+        while (end < length(text) && !isWhite(codeAt(text, end)) && codeAt(text, end) !== 45 && codeAt(text, end) !== 47) end += 1;
         const word = slice(text, start, end);
         const inner = start !== 0 && end !== length(text) && isSmallWord(lower(word));
         put(output, inner ? lower(word) : firstUpper(word));

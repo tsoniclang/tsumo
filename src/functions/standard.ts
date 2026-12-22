@@ -31,5 +31,6 @@ export function standardOperations(): Operations {
     operations.add("partialCached partials.IncludeCached", 2, many, partial);
     operations.add("templates.Exists", 1, 1, (input: Arguments): Value => input.frame.templates.find(input.text(0)) !== null);
     operations.add("site", 0, 0, (input: Arguments): Value => copy(input.frame.templates.site));
+    operations.add("hugo", 0, 0, (input: Arguments): Value => copy(input.frame.templates.program));
     return move(operations);
 }

@@ -2,6 +2,7 @@ import type { Shared } from "tsonic/resources";
 import { append, at, count, createList, edit, type List } from "../native/list.js";
 import { type Builder, builder, concat, finish, integerText, length, put, toFloat, toInteger, numberText } from "../native/text.js";
 import type { Source } from "../source.js";
+import { listMember } from "../functions/lists.js";
 import { momentMember } from "../functions/time.js";
 import { Moment } from "../time.js";
 import { escape } from "./escape.js";
@@ -203,6 +204,7 @@ export class Member {
         const input = new Arguments(frame, this.name, this.position, evaluateFrom(this.inputs, 1, dot, frame));
         if (is<Shared<Subject>>(owner)) return owner.value.member(this.name, input);
         if (is<Moment>(owner)) return momentMember(owner, this.name, input);
+        if (is<Shared<Items>>(owner)) return listMember(owner.value, this.name, input);
         if (owner === null) input.fail("its owner has no value");
         input.unknown(typeName(owner));
     }

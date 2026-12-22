@@ -1,19 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
+import { entry } from "./engine.mjs";
 
-const { entries } = JSON.parse(readFileSync("dist/engine/manifest.json", "utf8"));
-const entry = entries.find(e => e.name === "build");
-const { build } = await import("../dist/engine/" + entry.module);
-mkdirSync(".temp", { recursive: true });
+const render = await entry("renderMarkdown");
 
-function html(markdown) {
-    const directory = mkdtempSync(".temp/slice-");
-    writeFileSync(join(directory, "a.md"), markdown);
-    build(join(directory, "a.md"), join(directory, "out/a.html"));
-    return readFileSync(join(directory, "out/a.html"), "utf8");
-}
+function html(markdown) { return render(markdown); }
 
 test("headings, paragraphs and escaping", () => {
     assert.equal(html("# Notes & 1 < 2\r\n\r\nA first paragraph\non two lines.\n\n## Next\nText"),

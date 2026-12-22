@@ -1,10 +1,11 @@
+import { skipWhite } from "../characters.js";
 import { createIndex, type Index, insert, lookup } from "../native/index.js";
 import { append, at, count, createList, type List } from "../native/list.js";
-import { finish } from "../native/text.js";
+import { finish, length } from "../native/text.js";
 import type { Source } from "../source.js";
 import type { Operations } from "./operations.js";
 import { parseTemplate } from "./parse.js";
-import { Frame, Return, runAll, type Statement } from "./run.js";
+import { Frame, Literal, Return, runAll, type Statement } from "./run.js";
 import { Html, Safe, type Value } from "./value.js";
 
 export class Definition {
@@ -50,25 +51,38 @@ export class Location implements ImplicitlyCopyable {
 export class Templates {
     readonly operations: Operations;
     readonly site: Value;
+    readonly program: Value;     // what `hugo` stands for
     readonly base: string;       // the address of the home page
     private files: List<Template>;
     private index: Index;
 
-    constructor(operations: owned<Operations>, site: owned<Value>, base: string) {
+    constructor(operations: owned<Operations>, site: owned<Value>, program: owned<Value>, base: string) {
         this.operations = move(operations);
         this.site = move(site);
+        this.program = move(program);
         this.base = base;
         this.files = createList<Template>();
         this.index = createIndex();
     }
 
-    add(this: mut<Templates>, source: Source): void {
+    add(this: mut<Templates>, name: string, source: Source): void {
         const template = parseTemplate(source, this.operations);
-        insert(this.index, source.name, count(this.files));
+        insert(this.index, name, count(this.files));
         append<Template>(this.files, move(template));
     }
 
     find(name: string): uint32 | null { return lookup(this.index, name); }
+
+    // Whether a file has only definitions, which fill the blocks of a frame.
+    fillsBlocks(file: uint32): boolean {
+        const definitions: borrow<List<Definition>> = at(this.files, file).definitions;
+        const body: borrow<List<Statement>> = at(definitions, 0).body;
+        for (let i: uint32 = 0; i < count(body); i += 1) {
+            const statement = at(body, i);
+            if (!is<Literal>(statement) || skipWhite(statement.text, 0) !== length(statement.text)) return false;
+        }
+        return count(definitions) > 1;
+    }
 
     // The definition that a name stands for on a page.
     resolve(view: View, name: string): Location | null {

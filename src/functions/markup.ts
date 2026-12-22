@@ -1,26 +1,12 @@
 import { renderMarkdown } from "../html.js";
 import { digest, encodeBase64, decodeBase64 } from "../native/digests.js";
-import { builder, find, finish, length, put, slice, startsAt } from "../native/text.js";
+import { find, length, slice, startsAt } from "../native/text.js";
+import { plainText } from "../plain.js";
 import { unescape } from "../scan.js";
 import { escapeText } from "../template/escape.js";
 import type { Operations } from "../template/operations.js";
 import type { Arguments } from "../template/run.js";
 import { Attribute, Html, Safe, Script, Style, Url, type Value } from "../template/value.js";
-
-export function plainText(text: string): string {
-    let output = builder();
-    let i: uint32 = 0;
-    while (i < length(text)) {
-        const open = find(text, "<", i) ?? length(text);
-        put(output, slice(text, i, open));
-        if (open === length(text)) break;
-        const close = find(text, ">", open);
-        if (close === null) break;
-        if (startsAt(text, "</p>", open) || startsAt(text, "<br", open)) put(output, "\n");
-        i = close + 1;
-    }
-    return finish(output);
-}
 
 // Markdown for use inside a line: one paragraph loses its element.
 export function renderInline(text: string): string {

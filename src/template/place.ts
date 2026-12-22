@@ -54,6 +54,8 @@ function purposeOf(name: string): Purpose {
     return new Plain();
 }
 
+function smaller(first: uint32, second: uint32): uint32 { return first < second ? first : second; }
+
 class Walk {
     readonly text: string;
     at: uint32;
@@ -86,6 +88,10 @@ class Walk {
         if (startsAt(this.text, "<!--", open)) {
             this.at = open + 4;
             return new Comment();
+        }
+        if (lower(slice(this.text, open, smaller(open + 9, length(this.text)))) === "<!doctype") {
+            this.keep(open + 9, output);
+            return new Content();
         }
         const closing = codeAt(this.text, open + 1) === 47;
         let end = closing ? open + 2 : open + 1;

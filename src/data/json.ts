@@ -64,6 +64,12 @@ function readValue(cursor: mut<Cursor>, depth: uint32): Value {
     return number;
 }
 
+// Reads one value and leaves the cursor behind it.
+export function readJson(cursor: mut<Cursor>): Value {
+    cursor.strict = true;
+    return readValue(cursor, 0);
+}
+
 export function parseJson(source: Source): Value {
     let cursor = new Cursor(source);
     cursor.strict = true;

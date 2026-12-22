@@ -89,7 +89,13 @@ export const modules = [
         .add("decodeBase64(text: string): string", [read]),
     new Module("clock", 'import type { int64 } from "tsonic/core";\n')
         .add("milliseconds(): int64", [], "Never"),
-    new Module("files", "")
+    new Module("files", 'import type { uint32 } from "tsonic/core";\n'
+        + "export @reference class Folder { private constructor() {} }\n")
+        .add("openFolder(path: string): Folder", [read])
+        .add("fileCount(folder: Folder): uint32", [read], "Never")
+        .add("fileName(folder: Folder, position: uint32): string", [read, read])
+        .add("isFile(path: string): boolean", [read])
+        .add("copyFile(source: string, target: string): void", [read, read])
         .add("report(message: string): void", [read])
         .add("readText(path: string): string", [read])
         .add("writeText(path: string, text: string): void", [read, read]),
