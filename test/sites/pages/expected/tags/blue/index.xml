@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Blue on Probe</title>
+		<link>https://example.org/sub/tags/blue/</link>
+		<description>Recent content in Blue on Probe</description>
+		<generator>Hugo</generator>
+		<language>en-gb</language>
+		
+		
+		
+			<copyright>me</copyright>
+		
+		
+			<lastBuildDate>Thu, 01 Feb 2024 00:00:00 +0000</lastBuildDate>
+		
+			<atom:link href="https://example.org/sub/tags/blue/index.xml" rel="self" type="application/rss+xml" />
+			<item>
+				<title>First</title>
+				<link>https://example.org/sub/posts/a-first/</link>
+				<pubDate>Fri, 05 Jan 2024 10:00:00 +0000</pubDate>
+				<guid>https://example.org/sub/posts/a-first/</guid>
+				<description>&lt;p&gt;One two three.&lt;/p&gt;</description>
+			</item>
+			<item>
+				<title>Second</title>
+				<link>https://example.org/sub/posts/other-slug/</link>
+				<pubDate>Thu, 01 Feb 2024 00:00:00 +0000</pubDate>
+				<guid>https://example.org/sub/posts/other-slug/</guid>
+				<description>&lt;p&gt;Para one with &lt;strong&gt;bold&lt;/strong&gt; words.&lt;/p&gt;&#xA;&lt;p&gt;Para two.&lt;/p&gt;</description>
+			</item>
+	</channel>
+</rss>

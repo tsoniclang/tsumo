@@ -1,0 +1,20 @@
+kind={{ .Kind }} type={{ .Type }} section={{ .Section }} title={{ .Title }} link={{ .LinkTitle }} rel={{ .RelPermalink }} abs={{ .Permalink }}
+date={{ .Date }} last={{ .Lastmod }} pub={{ .PublishDate }} desc={{ .Description }} weight={{ .Weight }} draft={{ .Draft }} slug={{ .Slug }}
+home={{ .IsHome }} page={{ .IsPage }} sec={{ .IsSection }} node={{ .IsNode }} path={{ .Path }} bundle={{ .BundleType }} trunc={{ .Truncated }}
+words={{ .WordCount }} read={{ .ReadingTime }} fuzzy={{ .FuzzyWordCount }} plain={{ .Plain | jsonify }}
+summary={{ .Summary }}|
+toc={{ .TableOfContents }}|
+params={{ .Params }} param={{ .Param "color" }} {{ .Params.EXTRA }}
+pages={{ range .Pages }}{{ .Title }}({{ .RelPermalink }}),{{ end }}
+regular={{ range .RegularPages }}{{ .Title }},{{ end }}
+recursive={{ range .RegularPagesRecursive }}{{ .Title }},{{ end }}
+sections={{ range .Sections }}{{ .Title }},{{ end }}
+parent={{ with .Parent }}{{ .RelPermalink }}{{ end }} anc={{ range .Ancestors }}{{ .RelPermalink }},{{ end }} cur={{ with .CurrentSection }}{{ .RelPermalink }}{{ end }} first={{ with .FirstSection }}{{ .RelPermalink }}{{ end }}
+next={{ with .Next }}{{ .Title }}{{ end }} prev={{ with .Prev }}{{ .Title }}{{ end }} nis={{ with .NextInSection }}{{ .Title }}{{ end }} pis={{ with .PrevInSection }}{{ .Title }}{{ end }}
+terms={{ range .GetTerms "tags" }}{{ .Title }}={{ .RelPermalink }},{{ end }} res={{ range .Resources }}{{ .Name }}={{ .RelPermalink }}={{ .ResourceType }},{{ end }}
+file={{ with .File }}{{ .Path }}|{{ .Dir }}|{{ .LogicalName }}|{{ .BaseFileName }}|{{ .TranslationBaseName }}|{{ .ContentBaseName }}|{{ .Ext }}{{ end }}
+menu={{ $p := . }}{{ range site.Menus.main }}{{ .Name }}:{{ .URL }}:{{ .Title }}:{{ .Weight }}:{{ .Identifier }}:{{ $p.IsMenuCurrent "main" . }}:{{ $p.HasMenuCurrent "main" . }}[{{ range .Children }}{{ .Name }}:{{ .URL }}{{ end }}],{{ end }}
+bytitle={{ range .Pages.ByTitle }}{{ .Title }},{{ end }} bydate={{ range .Pages.ByDate.Reverse }}{{ .Title }},{{ end }} byweight={{ range .Pages.ByWeight }}{{ .Title }},{{ end }} group={{ range .Pages.GroupByDate "2006" }}{{ .Key }}:{{ len .Pages }},{{ end }}
+data={{ .Data.Singular }} {{ .Data.Plural }} {{ .Data.Term }}
+CONTENT:
+{{ .Content }}

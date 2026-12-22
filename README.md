@@ -1,2 +1,142 @@
 # tsumo
-A port of Hugo into Tsonic
+
+Tsumo makes websites from Markdown files and templates. It is a port of
+[Hugo](https://gohugo.io) to Tsonic, and reads Hugo sites that use the parts
+listed below. It can also make a documentation site from the Markdown folders
+of other repositories.
+
+The engine is written in Tsonic and compiled to JavaScript. Everything that
+needs Node is in `native/` and `cli/`.
+
+## Use
+
+Tsumo needs Node 26 or later.
+
+```sh
+tsumo new site my-site
+cd my-site
+tsumo new posts/first.md
+tsumo server --buildDrafts
+tsumo build
+```
+
+`tsumo build` writes the site to `public/`. The new files are made beside the
+old ones and replace them at the end, so a mistake leaves the last site as it
+was. `tsumo server` makes the site, serves it on `http://127.0.0.1:1313/` and
+makes it again after a change. `tsumo help` lists the options.
+
+A new page starts with the text of `archetypes/SECTION.md` or
+`archetypes/default.md`, if there is one.
+
+`SOURCE_DATE_EPOCH` sets the time of a build in seconds since 1970. With it,
+the same input gives the same files.
+
+## What works
+
+| Part | Supported |
+| --- | --- |
+| Markdown | CommonMark 0.31.2, tables, strikethrough, task lists, bare links, footnotes, definition lists, typographic quotes and dashes, heading ids and attributes, table of contents |
+| Settings of the site | `hugo` or `config` as TOML, YAML or JSON, `config/_default`, one theme |
+| Settings of a page | TOML, YAML or JSON; dates, drafts, `aliases`, `url`, `slug`, `weight`, `type`, `layout`, menus |
+| Content | pages, sections, leaf and branch bundles, taxonomies, menus, `data/`, `static/` |
+| Templates | the template language, `baseof`, blocks, partials, `partialCached`, stores, layouts in the old and the new folders, 136 functions |
+| Shortcodes | named and positional inputs, nesting, inner text, `.Parent`, `.Get`; built in: `details`, `figure`, `highlight`, `param`, `ref`, `relref`, `youtube` |
+| Render hooks | links, images, headings, code blocks, quotes |
+| Assets | `resources.Get`, `Match`, `FromString`, `Concat`, `Copy`, `ExecuteAsTemplate`, `Fingerprint`; `Minify` for CSS and JSON; the size of an image |
+| Lists | pagination, sorting, grouping, `where` |
+| Other files | RSS feeds, sitemap, `robots.txt` with its own layout, `404.html`, pages for aliases |
+| Translations | the texts in `i18n/` for the language of the site |
+
+## What is left out
+
+- Sites in several languages.
+- Sass, JavaScript bundling, PostCSS and Tailwind.
+- Changes to images, and files from other servers.
+- Hugo modules, content adapters, `cascade` and other output formats.
+
+A template that uses a function that does not exist fails with the file, line
+and column of the call.
+
+## Differences from Hugo
+
+- Highlighted code always has classes and never colours. The class names are
+  those of Hugo, so a style sheet from `hugo gen chromastyles` works. Line
+  numbers stand in the line and never in a table.
+- A path never contains `#`. The tag `C#` has the path `/tags/c`.
+- An address in running text ends before a closing quote.
+- Tsumo names itself in `<meta name="generator">` and in feeds.
+
+## Documentation sites
+
+A file `tsumo.docs.json` turns a site into a documentation site:
+
+```json
+{
+  "siteName": "Example",
+  "strictLinks": true,
+  "search": true,
+  "mounts": [
+    {
+      "name": "Guide",
+      "source": "../project/docs",
+      "prefix": "/guide/",
+      "repoUrl": "https://github.com/example/project",
+      "repoBranch": "main",
+      "repoPath": "docs",
+      "navPath": "README.md"
+    }
+  ]
+}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `siteName` | the title of the site |
+| `homeMount` | the mount whose first page is also the home page |
+| `strictLinks` | a link to a document that does not exist is a mistake |
+| `search`, `searchFile` | write the titles and texts of all pages as JSON (`search.json`) |
+| `mounts` | the folders with documents |
+| `source` | the folder, seen from the site |
+| `prefix` | where its pages are on the site |
+| `repoUrl`, `repoBranch`, `repoPath` | where the folder is in its repository, for links to files and for editing |
+| `navPath` | the document whose lists of links are the navigation |
+
+The title of a page is the `title` of its settings, or else its first heading,
+or else the name of its file. Links between Markdown files become links
+between pages. Shortcodes are not used in mounted documents, so that they can
+show `{{ }}` as text.
+
+## Build and test
+
+Tsumo is compiled with the npm package
+[`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript).
+
+```sh
+npm install
+npm test
+```
+
+`TSONIC_JS` names another compiler, as the path of its `dist/driver.js`.
+
+`test/sites` has whole sites and the files that Hugo 0.172.4 makes from them.
+The tests compare every file. The Markdown tests are the examples of the
+CommonMark specification.
+
+| Folder | Contents |
+| --- | --- |
+| `src/markdown/` | Markdown to HTML |
+| `src/data/` | JSON, TOML and YAML |
+| `src/template/` | the template language |
+| `src/functions/` | the functions of templates |
+| `src/highlight/` | classes for code |
+| `src/assets/` | files that templates read, make and publish |
+| `src/site/` | settings, pages, layouts, links, feeds and documentation sites |
+| `native/` | the operations provided by Node, declared in `native/library.mjs` |
+| `cli/` | the commands and the server |
+| `layouts/` | the built-in shortcodes and partials |
+| `examples/` | a blog and a documentation site |
+| `test/` | tests and recorded results |
+
+## License
+
+See [LICENSE](LICENSE).

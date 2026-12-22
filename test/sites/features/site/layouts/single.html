@@ -1,0 +1,7 @@
+{{ .Title }}
+{{ .Content }}
+{{ .TableOfContents }}
+{{ range .Resources.ByType "image" }}{{ .Name }} {{ .RelPermalink }} {{ .Width }}x{{ .Height }} {{ .MediaType.Type }}{{ end }}
+{{ with .Resources.GetMatch "*.png" }}{{ .Permalink }}{{ end }}{{ with .Resources.Get "none" }}no{{ end }}
+{{ .HasShortcode "box" }} {{ .RenderString "*r* s" }} {{ .RenderString (dict "display" "block") "*r*" }}
+{{ with .Store.Get "n" }}n={{ . }}{{ end }}

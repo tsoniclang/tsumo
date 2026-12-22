@@ -1,0 +1,6 @@
+{{ with site }}{{ .Title }} {{ .BaseURL }} {{ .LanguageCode }} {{ .Copyright }} {{ .Params.color }} {{ .Params.deep.INNER }} {{ .Data.d.k }} {{ .Language.Lang }} {{ .Home.Title }}
+all={{ range .Pages }}{{ .RelPermalink }},{{ end }}
+regular={{ range .RegularPages }}{{ .Title }},{{ end }}
+sections={{ range .Sections }}{{ .Title }},{{ end }}
+tax={{ range $k, $v := .Taxonomies }}{{ $k }}:{{ range $t, $p := $v }}{{ $t }}={{ $p.Count }}{{ range $p }}{{ .Title }}/{{ end }},{{ end }};{{ end }}
+get={{ with .GetPage "/posts/a-first" }}{{ .Title }}{{ end }} {{ with .GetPage "docs" }}{{ .Title }}{{ end }} {{ with .GetPage "/none" }}x{{ end }} last={{ .Lastmod }} main={{ .MainSections }}{{ end }}

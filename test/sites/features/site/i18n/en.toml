@@ -1,0 +1,5 @@
+[hello]
+other = "Hello {{ .Name }}"
+[items]
+one = "one item"
+other = "{{ .Count }} items"

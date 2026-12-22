@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>Categories on Probe</title>
+		<link>https://example.org/sub/categories/</link>
+		<description>Recent content in Categories on Probe</description>
+		<generator>Hugo</generator>
+		<language>en-gb</language>
+		
+		
+		
+			<copyright>me</copyright>
+		
+		
+			<lastBuildDate>Thu, 01 Feb 2024 00:00:00 +0000</lastBuildDate>
+		
+			<atom:link href="https://example.org/sub/categories/index.xml" rel="self" type="application/rss+xml" />
+			<item>
+				<title>C D</title>
+				<link>https://example.org/sub/categories/c-d/</link>
+				<pubDate>Thu, 01 Feb 2024 00:00:00 +0000</pubDate>
+				<guid>https://example.org/sub/categories/c-d/</guid>
+				<description></description>
+			</item>
+	</channel>
+</rss>

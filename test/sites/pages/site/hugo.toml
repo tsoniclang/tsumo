@@ -1,0 +1,26 @@
+baseURL = "https://example.org/sub/"
+title = "Probe"
+languageCode = "en-gb"
+copyright = "me"
+enableRobotsTXT = true
+[params]
+  Color = "red"
+  [params.Deep]
+    Inner = 5
+[[menus.main]]
+  name = "Home"
+  pageRef = "/"
+  weight = 1
+[[menus.main]]
+  name = "Posts"
+  identifier = "posts"
+  pageRef = "/posts"
+  weight = 2
+[[menus.main]]
+  name = "Out"
+  url = "https://a.b/"
+  parent = "posts"
+[markup.goldmark.extensions]
+  typographer = false
+[markup.highlight]
+  codeFences = false

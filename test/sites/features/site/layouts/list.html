@@ -1,0 +1,14 @@
+{{ .Title }}
+{{ $a := resources.Get "css/a.css" }}{{ $m := $a | minify }}{{ $f := $m | fingerprint }}<link href="{{ $f.RelPermalink }}" integrity="{{ $f.Data.Integrity }}">
+{{ $m.Content }}
+{{ (resources.Get "css/t.css" | resources.ExecuteAsTemplate (printf "css/%s.css" .Kind) .).RelPermalink }}
+{{ (resources.Concat "css/all.css" (slice $a (resources.FromString "x.css" "p{}"))).Permalink }}
+{{ with resources.Get "img/i.png" }}{{ .Width }} {{ .Height }} {{ .RelPermalink }} {{ .ResourceType }}{{ end }}
+{{ with resources.GetMatch "**/i.*" }}{{ .Name }}{{ end }} {{ len (resources.Match "css/*.css") }} {{ len (resources.Match "**.{png,json}") }}
+{{ (resources.Get "d.json" | minify).Content }} {{ (resources.Get "img/i.png" | resources.Copy "img/j.png").RelPermalink }}
+{{ (resources.Get "img/i.png" | fingerprint "md5").RelPermalink }}
+{{ i18n "hello" (dict "Name" "Jo") }} {{ i18n "items" 1 }} {{ T "items" 3 }} [{{ i18n "none" }}]
+{{ $s := newScratch }}{{ $s.Set "a" 1 }}{{ $s.Add "a" 2 }}{{ $s.Get "a" }} {{ $s.SetInMap "m" "z" 1 }}{{ $s.SetInMap "m" "b" 2 }}{{ $s.GetSortedMapValues "m" }} {{ $s.Add "l" (slice 1) }}{{ $s.Add "l" 2 }}{{ $s.Get "l" }}
+{{ partialCached "c.html" 1 }} {{ partialCached "c.html" 2 }} {{ partialCached "c.html" 3 "k" }} {{ partialCached "c.html" 4 "k" }}
+{{ .Store.Set "q" 5 }}{{ .Store.Get "q" }} {{ site.Store.Add "v" 1 }}{{ hugo.Store.Get "v" }}
+{{ $p := .Paginator }}{{ range $p.Pages }}{{ .Title }} {{ end }}{{ $p.PageNumber }}/{{ $p.TotalPages }} {{ $p.URL }} {{ $p.HasPrev }} {{ $p.HasNext }} {{ with $p.Next }}{{ .URL }}{{ end }} {{ with $p.Prev }}{{ .URL }}{{ end }} {{ $p.First.URL }} {{ $p.Last.URL }} {{ $p.TotalNumberOfElements }} {{ $p.NumberOfElements }} {{ len $p.Pagers }}

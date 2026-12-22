@@ -1,0 +1,9 @@
+{{- /* An element that opens and closes. */}}
+<details
+	{{- with .Get "class" }} class="{{ . }}"{{ end }}
+	{{- with .Get "name" }} name="{{ . }}"{{ end }}
+	{{- if in (slice true "true" 1) (.Get "open") }} open{{ end }}
+	{{- with .Get "title" }} title="{{ . }}"{{ end -}}>
+	<summary>{{ or (.Get "summary") "Details" | .Page.RenderString }}</summary>
+	{{ .Inner | .Page.RenderString (dict "display" "block") -}}
+</details>

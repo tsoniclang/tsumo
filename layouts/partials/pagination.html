@@ -1,0 +1,36 @@
+{{- $page := . }}
+{{- $form := "default" }}
+{{- if reflect.IsMap . }}
+	{{- $page = .page }}
+	{{- with .format }}{{ $form = lower . }}{{ end }}
+{{- end }}
+{{- $all := eq $form "default" }}
+{{- with $page.Paginator }}
+	{{- if gt .TotalPages 1 }}
+<ul class="pagination pagination-{{ $form }}">
+		{{- $number := .PageNumber }}
+		{{- $first := .HasPrev }}
+		{{- if $first }}
+	<li class="page-item"><a href="{{ .First.URL }}" aria-label="First" class="page-link" role="button"><span aria-hidden="true">&laquo;&laquo;</span></a></li>
+	<li class="page-item"><a href="{{ .Prev.URL }}" aria-label="Previous" class="page-link" role="button"><span aria-hidden="true">&laquo;</span></a></li>
+		{{- else if $all }}
+	<li class="page-item disabled"><a aria-disabled="true" aria-label="First" class="page-link" role="button" tabindex="-1"><span aria-hidden="true">&laquo;&laquo;</span></a></li>
+	<li class="page-item disabled"><a aria-disabled="true" aria-label="Previous" class="page-link" role="button" tabindex="-1"><span aria-hidden="true">&laquo;</span></a></li>
+		{{- end }}
+		{{- range .Pagers }}
+			{{- if eq .PageNumber $number }}
+	<li class="page-item active"><a aria-current="page" aria-label="Page {{ .PageNumber }}" class="page-link" role="button">{{ .PageNumber }}</a></li>
+			{{- else }}
+	<li class="page-item"><a href="{{ .URL }}" aria-label="Page {{ .PageNumber }}" class="page-link" role="button">{{ .PageNumber }}</a></li>
+			{{- end }}
+		{{- end }}
+		{{- if .HasNext }}
+	<li class="page-item"><a href="{{ .Next.URL }}" aria-label="Next" class="page-link" role="button"><span aria-hidden="true">&raquo;</span></a></li>
+	<li class="page-item"><a href="{{ .Last.URL }}" aria-label="Last" class="page-link" role="button"><span aria-hidden="true">&raquo;&raquo;</span></a></li>
+		{{- else if $all }}
+	<li class="page-item disabled"><a aria-disabled="true" aria-label="Next" class="page-link" role="button" tabindex="-1"><span aria-hidden="true">&raquo;</span></a></li>
+	<li class="page-item disabled"><a aria-disabled="true" aria-label="Last" class="page-link" role="button" tabindex="-1"><span aria-hidden="true">&raquo;&raquo;</span></a></li>
+		{{- end }}
+</ul>
+	{{- end }}
+{{- end -}}

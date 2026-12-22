@@ -1,0 +1,10 @@
+<meta name="twitter:card" content="{{ if .Params.images }}summary_large_image{{ else }}summary{{ end }}">
+{{- with .Params.images }}
+	<meta name="twitter:image" content="{{ index . 0 | absURL }}">
+{{- end }}
+{{- with or .Title site.Title | plainify }}
+	<meta name="twitter:title" content="{{ . }}">
+{{- end }}
+{{- with or .Description .Summary site.Params.description | plainify | htmlUnescape }}
+	<meta name="twitter:description" content="{{ trim . "\n\r\t " }}">
+{{- end }}

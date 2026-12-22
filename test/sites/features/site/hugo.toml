@@ -1,0 +1,10 @@
+baseURL = "https://example.org/s/"
+title = "Three"
+languageCode = "en-us"
+disableKinds = ["taxonomy","term","rss","sitemap","404"]
+[pagination]
+pagerSize = 2
+[params]
+color = "red"
+[markup.goldmark.renderer]
+unsafe = true
