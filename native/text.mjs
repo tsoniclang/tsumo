@@ -47,3 +47,35 @@ function near(text, offset, before) {
 }
 export const isUnicodeSpace = (text, offset, before) => /[\s]/u.test(near(text, offset, before));
 export const isPunctuation = (text, offset, before) => /[\p{P}\p{S}]/u.test(near(text, offset, before));
+export const concat = (first, second) => first + second;
+export const upper = text => text.toUpperCase();
+export const percentEncode = text => Array.from(Buffer.from(text, "utf8"), byte => "%" + byte.toString(16).padStart(2, "0")).join("");
+export const compareText = (left, right) => Buffer.compare(Buffer.from(left, "utf8"), Buffer.from(right, "utf8"));
+const collator = new Intl.Collator("en");
+export const collate = (left, right) => collator.compare(left, right);
+export const integerText = value => String(value);
+export function toInteger(text) {
+    if (!/^[+-]?(0x[0-9a-f_]+|0b[01_]+|0o[0-7_]+|[0-9][0-9_]*)$/i.test(text)) return null;
+    const digits = text.replace(/^[+-]/, "").replaceAll("_", "");
+    const size = BigInt(/^0[0-7]+$/.test(digits) ? "0o" + digits.slice(1) : digits);
+    const value = text.startsWith("-") ? -size : size;
+    return BigInt.asIntN(64, value) === value ? value : null;
+}
+export const toFloat = text => /^[+-]?([0-9][0-9_]*\.?[0-9_]*|\.[0-9]+)(e[+-]?[0-9]+)?$/i.test(text) ? Number(text.replaceAll("_", "")) : null;
+// The spelling Go uses for a float: exponents have two digits.
+export function floatText(value) {
+    if (Number.isNaN(value)) return "NaN";
+    if (!Number.isFinite(value)) return value > 0 ? "+Inf" : "-Inf";
+    const size = Math.abs(value);
+    if (size !== 0 && (size < 1e-4 || size >= 1e21)) return value.toExponential().replace(/e([+-])(\d)$/, "e$10$2");
+    return Object.is(value, -0) ? "-0" : String(value);
+}
+export const byteLength = text => Buffer.byteLength(text, "utf8");
+// Rounds a tie to the even digit, as Go does. toFixed rounds it up.
+export function fixedText(value, digits) {
+    const text = value.toFixed(Math.min(digits, 100));
+    const exact = value.toFixed(Math.min(digits + 40, 100));
+    const tie = exact.length > text.length + 1 && /^50*$/.test(exact.slice(digits === 0 ? exact.indexOf(".") + 1 : text.length));
+    if (!tie || Number(text.at(-1)) % 2 === 0) return text;
+    return exact.slice(0, digits === 0 ? exact.indexOf(".") : text.length);
+}

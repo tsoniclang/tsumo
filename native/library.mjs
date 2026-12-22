@@ -31,7 +31,7 @@ export const modules = [
         .add("edit<Value>(rows: mut<List<Value>>, position: uint32): mut<Value, rows>", [read, read])
         .add("append<Value>(rows: mut<List<Value>>, item: owned<Value>): void", [write, keep])
         .add("pop<Value>(rows: mut<List<Value>>): Value", [write]),
-    new Module("text", 'import type { uint32, mut } from "tsonic/core";\n'
+    new Module("text", 'import type { uint32, int32, int64, float64, mut } from "tsonic/core";\n'
         + "export @reference class Builder { private constructor() {} }\n")
         .add("length(text: string): uint32", [read], "Never")
         .add("codeAt(text: string, offset: uint32): uint32", [read, read], "Never")
@@ -52,13 +52,45 @@ export const modules = [
         .add("put(output: mut<Builder>, part: string): void", [write, read])
         .add("lastCode(output: Builder): uint32", [read], "Never")
         .add("truncate(output: mut<Builder>, end: uint32): void", [write, read])
-        .add("finish(output: Builder): string", [read]),
+        .add("finish(output: Builder): string", [read])
+        .add("concat(first: string, second: string): string", [read, read])
+        .add("upper(text: string): string", [read])
+        .add("percentEncode(text: string): string", [read])
+        .add("byteLength(text: string): uint32", [read], "Never")
+        .add("fixedText(value: float64, digits: uint32): string", [read, read])
+        .add("compareText(left: string, right: string): int32", [read, read], "Never")
+        .add("collate(left: string, right: string): int32", [read, read], "Never")
+        .add("integerText(value: int64): string", [read])
+        .add("floatText(value: float64): string", [read])
+        .add("toInteger(text: string): int64 | null", [read], "Never")
+        .add("toFloat(text: string): float64 | null", [read], "Never"),
     new Module("index", 'import type { uint32, mut } from "tsonic/core";\n'
         + "export @reference class Index { private constructor() {} }\n")
         .add("createIndex(): Index", [])
         .add("lookup(index: Index, key: string): uint32 | null", [read, read], "Never")
         .add("insert(index: mut<Index>, key: string, value: uint32): boolean", [write, read, read]),
+    new Module("numbers", 'import type { float64 } from "tsonic/core";\n')
+        .add("floor(value: float64): float64", [read], "Never")
+        .add("ceiling(value: float64): float64", [read], "Never")
+        .add("power(value: float64, exponent: float64): float64", [read, read], "Never")
+        .add("squareRoot(value: float64): float64", [read], "Never")
+        .add("remainder(value: float64, divisor: float64): float64", [read, read], "Never"),
+    new Module("patterns", 'import type { uint32, mut } from "tsonic/core";\n'
+        + "export @reference class Pattern { private constructor() {} }\n")
+        .add("compile(expression: string): Pattern", [read])
+        .add("search(pattern: Pattern, text: string, start: uint32): boolean", [read, read, read])
+        .add("groups(pattern: Pattern): uint32", [read], "Never")
+        .add("groupStart(pattern: Pattern, group: uint32): uint32 | null", [read, read], "Never")
+        .add("groupEnd(pattern: Pattern, group: uint32): uint32 | null", [read, read], "Never")
+        .add("replacement(pattern: Pattern, text: string, template: string): string", [read, read, read]),
+    new Module("digests", "")
+        .add("digest(algorithm: string, text: string): string", [read, read])
+        .add("encodeBase64(text: string): string", [read])
+        .add("decodeBase64(text: string): string", [read]),
+    new Module("clock", 'import type { int64 } from "tsonic/core";\n')
+        .add("milliseconds(): int64", [], "Never"),
     new Module("files", "")
+        .add("report(message: string): void", [read])
         .add("readText(path: string): string", [read])
         .add("writeText(path: string, text: string): void", [read, read]),
 ];

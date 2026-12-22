@@ -1,20 +1,16 @@
-import { Error } from "tsonic/resources";
 import { isDigit, isLetter } from "../characters.js";
-import { type Builder, builder, codeAt, finish, length, numberText, put, scalar, slice, startsAt, toNumber } from "../native/text.js";
-import { putNumber } from "../numbers.js";
-import { type Data, dataFloat, dataInteger } from "./data.js";
+import { type Builder, builder, codeAt, finish, length, put, scalar, slice, startsAt, toInteger, toNumber } from "../native/text.js";
+import type { Source } from "../source.js";
 
 export class Cursor {
+    readonly source: Source;
     readonly text: string;
-    readonly name: string;
-    readonly line: uint32;
     position: uint32;
     strict: boolean;     // only the escapes of JSON
 
-    constructor(text: string, name: string, line: uint32) {
-        this.text = text;
-        this.name = name;
-        this.line = line;
+    constructor(source: Source) {
+        this.source = source;
+        this.text = source.text;
         this.position = 0;
         this.strict = false;
     }
@@ -23,26 +19,7 @@ export class Cursor {
     done(): boolean { return this.position >= length(this.text); }
     sees(part: string): boolean { return startsAt(this.text, part, this.position); }
 
-    fail(message: string): never {
-        let line = this.line;
-        let column: uint32 = 1;
-        for (let i: uint32 = 0; i < this.position && i < length(this.text); i += 1) {
-            column += 1;
-            if (codeAt(this.text, i) === 10) {
-                line += 1;
-                column = 1;
-            }
-        }
-        let output = builder();
-        put(output, this.name);
-        put(output, ":");
-        putNumber(output, line);
-        put(output, ":");
-        putNumber(output, column);
-        put(output, ": ");
-        put(output, message);
-        throw new Error(finish(output));
-    }
+    fail(message: string): never { this.source.fail(this.position, message); }
 
     take(this: mut<Cursor>, code: uint32): boolean {
         if (this.code() !== code || this.done()) return false;
@@ -163,46 +140,28 @@ function digits(text: string, start: uint32): uint32 {
     return i;
 }
 
-function radixNumber(text: string): boolean {
-    const kind = codeAt(text, 1);
-    if (codeAt(text, 0) !== 48 || (kind !== 120 && kind !== 111 && kind !== 98) || length(text) < 3) return false;
-    for (let i: uint32 = 2; i < length(text); i += 1) {
-        const code = codeAt(text, i);
-        if (kind === 98 ? code !== 48 && code !== 49 : kind === 111 ? code < 48 || code > 55
-            : !isDigit(code) && !(code >= 65 && code <= 70) && !(code >= 97 && code <= 102)) return false;
-    }
-    return true;
-}
-
-// Adds text as a number if all of it is one. JSON and TOML forbid leading zeros.
-export function addNumber(data: mut<Data>, parent: uint32, key: string, text: string): boolean {
-    if (radixNumber(text)) {
-        const value = toNumber(text);
-        data.add(parent, key, dataInteger, numberText(value), value);
-        return true;
-    }
-    const sign = codeAt(text, 0) === 45 || codeAt(text, 0) === 43 ? uint32(1) : uint32(0);
+// The number that all of a text spells, or null. JSON, TOML and YAML forbid
+// leading zeros.
+export function parseNumber(text: string): int64 | float64 | null {
+    const first = codeAt(text, 0);
+    const sign = first === 45 || first === 43 ? uint32(1) : uint32(0);
+    const mark = codeAt(text, 1);
+    if (first === 48 && (mark === 120 || mark === 111 || mark === 98)) return toInteger(text);
     let i = digits(text, sign);
-    if (i === sign || (codeAt(text, sign) === 48 && i > sign + 1)) return false;
-    let whole = true;
+    if (i === sign || (codeAt(text, sign) === 48 && i > sign + 1)) return null;
+    if (i === length(text)) return toInteger(text) ?? toNumber(text);
     if (codeAt(text, i) === 46) {
         const start = i + 1;
         i = digits(text, start);
-        if (i === start) return false;
-        whole = false;
+        if (i === start) return null;
     }
     if (codeAt(text, i) === 101 || codeAt(text, i) === 69) {
         const next = codeAt(text, i + 1);
         const start = next === 43 || next === 45 ? i + 2 : i + 1;
         i = digits(text, start);
-        if (i === start) return false;
-        whole = false;
+        if (i === start) return null;
     }
-    if (i !== length(text)) return false;
-    const value = toNumber(text);
-    if (whole) data.add(parent, key, dataInteger, codeAt(text, 0) === 43 ? slice(text, 1, length(text)) : text, value);
-    else data.add(parent, key, dataFloat, numberText(value), value);
-    return true;
+    return i === length(text) ? toNumber(text) : null;
 }
 
 export function isName(code: uint32): boolean { return isLetter(code) || isDigit(code) || code === 95 || code === 45; }

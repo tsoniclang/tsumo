@@ -1,10 +1,11 @@
-import { Error } from "tsonic/resources";
 import { isBlank, isWhite, skipBlank, trimEnd } from "../characters.js";
 import { splitLines } from "../lines.js";
-import { at, count, edit, type List } from "../native/list.js";
-import { type Builder, builder, codeAt, finish, length, put, slice, startsAt } from "../native/text.js";
-import { addNumber, Cursor } from "./cursor.js";
-import { Data, dataFloat, dataList, dataMap } from "./data.js";
+import { append, at, count, createList, edit, type List } from "../native/list.js";
+import { builder, codeAt, finish, length, put, slice, startsAt } from "../native/text.js";
+import { Source } from "../source.js";
+import { itemsOf, Table, tableOf, type Value } from "../template/value.js";
+import { parseTime } from "../time.js";
+import { Cursor, parseNumber } from "./cursor.js";
 
 // The part of YAML used by site configuration and front matter: block and
 // flow collections, all scalar styles and comments. Anchors, aliases, tags,
@@ -79,14 +80,14 @@ function single(cursor: mut<Cursor>): string {
     }
 }
 
-function addScalar(data: mut<Data>, parent: uint32, key: string, text: string): void {
-    if (text === "" || text === "~" || text === "null" || text === "Null" || text === "NULL") data.addNull(parent, key);
-    else if (text === "true" || text === "True" || text === "TRUE") data.addBoolean(parent, key, true);
-    else if (text === "false" || text === "False" || text === "FALSE") data.addBoolean(parent, key, false);
-    else if (text === ".inf" || text === "+.inf") data.add(parent, key, dataFloat, "+Inf", 1.0 / 0.0);
-    else if (text === "-.inf") data.add(parent, key, dataFloat, "-Inf", -1.0 / 0.0);
-    else if (text === ".nan") data.add(parent, key, dataFloat, "NaN", 0.0 / 0.0);
-    else if (!addNumber(data, parent, key, text)) data.addText(parent, key, text);
+function scalarOf(text: string): Value {
+    if (text === "" || text === "~" || text === "null" || text === "Null" || text === "NULL") return null;
+    if (text === "true" || text === "True" || text === "TRUE") return true;
+    if (text === "false" || text === "False" || text === "FALSE") return false;
+    if (text === ".inf" || text === "+.inf") return 1.0 / 0.0;
+    if (text === "-.inf") return -1.0 / 0.0;
+    if (text === ".nan") return 0.0 / 0.0;
+    return parseNumber(text) ?? parseTime(text) ?? text;
 }
 
 function flowSpace(cursor: mut<Cursor>): void {
@@ -111,49 +112,52 @@ function flowPlain(cursor: mut<Cursor>): string {
     return slice(cursor.text, start, end);
 }
 
-function readFlow(cursor: mut<Cursor>, data: mut<Data>, parent: uint32, key: string, depth: uint32): void {
+function readFlowList(cursor: mut<Cursor>, depth: uint32): Value {
+    let values = createList<Value>();
+    flowSpace(cursor);
+    while (!cursor.take(93)) {
+        if (cursor.code() === 44) cursor.fail("Expected a value");
+        append<Value>(values, readFlow(cursor, depth + 1));
+        flowSpace(cursor);
+        if (cursor.take(93)) break;
+        cursor.expect(44, "Expected a comma or a closing bracket");
+        flowSpace(cursor);
+    }
+    return itemsOf(move(values));
+}
+
+function flowKey(cursor: mut<Cursor>): string {
+    if (cursor.take(34)) return cursor.quoted();
+    if (cursor.take(39)) return single(cursor);
+    return flowPlain(cursor);
+}
+
+function readFlowMap(cursor: mut<Cursor>, depth: uint32): Value {
+    let table = new Table(false);
+    flowSpace(cursor);
+    while (!cursor.take(125)) {
+        const name = flowKey(cursor);
+        if (table.find(name) !== null) cursor.fail("This key is already defined");
+        flowSpace(cursor);
+        table.set(name, cursor.take(58) ? readFlow(cursor, depth + 1) : null);
+        flowSpace(cursor);
+        if (cursor.take(125)) break;
+        cursor.expect(44, "Expected a comma or a closing brace");
+        flowSpace(cursor);
+    }
+    return tableOf(move(table));
+}
+
+function readFlow(cursor: mut<Cursor>, depth: uint32): Value {
     if (depth > 500) cursor.fail("Too many nested values");
     flowSpace(cursor);
     const code = cursor.code();
     if (code === 38 || code === 42 || code === 33) cursor.fail("Anchors, aliases and tags are not supported");
-    if (cursor.take(91)) {
-        const list = data.add(parent, key, dataList, "", 0.0);
-        flowSpace(cursor);
-        while (!cursor.take(93)) {
-            readFlow(cursor, data, list, "", depth + 1);
-            flowSpace(cursor);
-            if (cursor.take(93)) return;
-            cursor.expect(44, "Expected a comma or a closing bracket");
-            flowSpace(cursor);
-        }
-    } else if (cursor.take(123)) {
-        const map = data.add(parent, key, dataMap, "", 0.0);
-        flowSpace(cursor);
-        while (!cursor.take(125)) {
-            let name = "";
-            if (cursor.take(34)) name = cursor.quoted();
-            else if (cursor.take(39)) name = single(cursor);
-            else name = flowPlain(cursor);
-            if (data.find(map, name) !== 0) cursor.fail("This key is already defined");
-            flowSpace(cursor);
-            if (cursor.take(58)) readFlow(cursor, data, map, name, depth + 1);
-            else data.addNull(map, name);
-            flowSpace(cursor);
-            if (cursor.take(125)) return;
-            cursor.expect(44, "Expected a comma or a closing brace");
-            flowSpace(cursor);
-        }
-    } else if (cursor.take(34)) {
-        const text = cursor.quoted();
-        data.addText(parent, key, text);
-    } else if (cursor.take(39)) {
-        const text = single(cursor);
-        data.addText(parent, key, text);
-    } else {
-        const text = flowPlain(cursor);
-        if (text === "" && depth !== 0 && data.at(parent).kind === dataList) cursor.fail("Expected a value");
-        addScalar(data, parent, key, text);
-    }
+    if (cursor.take(91)) return readFlowList(cursor, depth);
+    if (cursor.take(123)) return readFlowMap(cursor, depth);
+    if (cursor.take(34)) return cursor.quoted();
+    if (cursor.take(39)) return single(cursor);
+    return scalarOf(flowPlain(cursor));
 }
 
 class YamlReader {
@@ -162,18 +166,18 @@ class YamlReader {
     private readonly name: string;
     private readonly first: uint32;
 
-    constructor(text: string, name: string, first: uint32) {
-        this.lines = splitLines(text);
+    constructor(source: Source) {
+        this.lines = splitLines(source.text);
         this.row = 0;
-        this.name = name;
-        this.first = first;
+        this.name = source.name;
+        this.first = source.line;
     }
 
     private line(): string { return at(this.lines, this.row); }
     private more(): boolean { return this.row < count(this.lines); }
 
     fail(column: uint32, message: string): never {
-        let cursor = new Cursor(this.more() ? this.line() : "", this.name, this.first + this.row);
+        let cursor = new Cursor(new Source(this.name, this.more() ? this.line() : "", this.first + this.row));
         cursor.position = column;
         cursor.fail(message);
     }
@@ -271,7 +275,7 @@ class YamlReader {
         return finish(output);
     }
 
-    private readInline(this: mut<YamlReader>, data: mut<Data>, parent: uint32, key: string, start: uint32, outer: uint32, nested: boolean): void {
+    private readInline(this: mut<YamlReader>, start: uint32, outer: uint32, nested: boolean): Value {
         const line = this.line();
         const row = this.first + this.row;
         const text = slice(line, start, trimEnd(line, start));
@@ -280,43 +284,40 @@ class YamlReader {
         if (code === 37 || code === 64 || code === 96) this.fail(start, "This character cannot start a value");
         if (code === 124 || code === 62) {
             this.row += 1;
-            const content = this.blockScalar(withoutComment(text), outer, nested);
-            data.addText(parent, key, content);
-            return;
+            return this.blockScalar(withoutComment(text), outer, nested);
         }
         if (keyEnd(text, 0) !== null || isDash(text, 0)) this.fail(start, "Quote this value or put it on its own line");
         const value = this.gather(text, outer, nested);
-        if (code !== 34 && code !== 39 && code !== 91 && code !== 123) {
-            addScalar(data, parent, key, value);
-            return;
-        }
-        let cursor = new Cursor(value, this.name, row);
-        readFlow(cursor, data, parent, key, 0);
+        if (code !== 34 && code !== 39 && code !== 91 && code !== 123) return scalarOf(value);
+        let cursor = new Cursor(new Source(this.name, value, row));
+        const result = readFlow(cursor, 0);
         flowSpace(cursor);
         if (!cursor.done()) cursor.fail("Unexpected text after the value");
+        return move(result);
     }
 
     private readKey(line: string, start: uint32, end: uint32): string {
         const code = codeAt(line, start);
         if (code !== 34 && code !== 39) return slice(line, start, trimEnd(slice(line, 0, end), start));
-        let cursor = new Cursor(line, this.name, this.first + this.row);
+        let cursor = new Cursor(new Source(this.name, line, this.first + this.row));
         cursor.position = start + 1;
         return code === 34 ? cursor.quoted() : single(cursor);
     }
 
-    private readList(this: mut<YamlReader>, data: mut<Data>, list: uint32, indent: uint32, depth: uint32): void {
+    private readList(this: mut<YamlReader>, indent: uint32, depth: uint32): Value {
+        let values = createList<Value>();
         while (true) {
             const next = this.next();
-            if (next === null || next < indent) return;
+            if (next === null || next < indent) break;
             const line = this.line();
             if (next > indent) this.fail(next, "This line is indented too far");
-            if (!isDash(line, indent)) return;
+            if (!isDash(line, indent)) break;
             const start = skipBlank(line, indent + 1);
             if (start === length(line) || codeAt(line, start) === 35) {
                 this.row += 1;
                 const inner = this.next();
-                if (inner === null || inner <= indent) data.addNull(list, "");
-                else this.readBlock(data, list, "", inner, indent, true, depth + 1);
+                if (inner === null || inner <= indent) append<Value>(values, null);
+                else append<Value>(values, this.readBlock(inner, indent, true, depth + 1));
             } else if (isDash(line, start) || keyEnd(line, start) !== null) {
                 // Read the rest of this line as the first line of an inner block.
                 let output = builder();
@@ -325,44 +326,43 @@ class YamlReader {
                 const row = this.row;
                 let slot: mut<string> = edit(this.lines, row);
                 slot = finish(output);
-                this.readBlock(data, list, "", start, indent, true, depth + 1);
-            } else this.readInline(data, list, "", start, indent, true);
+                append<Value>(values, this.readBlock(start, indent, true, depth + 1));
+            } else append<Value>(values, this.readInline(start, indent, true));
         }
+        return itemsOf(move(values));
     }
 
-    private readMap(this: mut<YamlReader>, data: mut<Data>, map: uint32, indent: uint32, depth: uint32): void {
+    private readMap(this: mut<YamlReader>, indent: uint32, depth: uint32): Value {
+        let table = new Table(false);
         while (true) {
             const next = this.next();
-            if (next === null || next < indent) return;
+            if (next === null || next < indent) break;
             const line = this.line();
             if (next > indent) this.fail(next, "This line is indented too far");
             const end = keyEnd(line, indent);
             if (end === null || isDash(line, indent)) this.fail(indent, "Expected a key and a colon");
             const key = this.readKey(line, indent, end);
-            if (data.find(map, key) !== 0) this.fail(indent, "This key is already defined");
+            if (table.find(key) !== null) this.fail(indent, "This key is already defined");
             const start = skipBlank(line, end + 1);
             if (start !== length(line) && codeAt(line, start) !== 35) {
-                this.readInline(data, map, key, start, indent, true);
+                table.set(key, this.readInline(start, indent, true));
                 continue;
             }
             this.row += 1;
             const inner = this.next();
             if (inner !== null && (inner > indent || (inner === indent && isDash(this.line(), indent)))) {
-                this.readBlock(data, map, key, inner, indent, true, depth + 1);
-            } else data.addNull(map, key);
+                table.set(key, this.readBlock(inner, indent, true, depth + 1));
+            } else table.set(key, null);
         }
+        return tableOf(move(table));
     }
 
-    readBlock(this: mut<YamlReader>, data: mut<Data>, parent: uint32, key: string, indent: uint32, outer: uint32, nested: boolean, depth: uint32): void {
+    readBlock(this: mut<YamlReader>, indent: uint32, outer: uint32, nested: boolean, depth: uint32): Value {
         if (depth > 500) this.fail(indent, "Too many nested values");
         const line = this.line();
-        if (isDash(line, indent)) {
-            const list = data.add(parent, key, dataList, "", 0.0);
-            this.readList(data, list, indent, depth);
-        } else if (keyEnd(line, indent) !== null) {
-            const map = data.add(parent, key, dataMap, "", 0.0);
-            this.readMap(data, map, indent, depth);
-        } else this.readInline(data, parent, key, indent, outer, nested);
+        if (isDash(line, indent)) return this.readList(indent, depth);
+        if (keyEnd(line, indent) !== null) return this.readMap(indent, depth);
+        return this.readInline(indent, outer, nested);
     }
 
     start(this: mut<YamlReader>): void {
@@ -393,13 +393,11 @@ function closed(text: string): boolean {
     return false;
 }
 
-export function parseYaml(text: string, name: string, firstLine: uint32): Data {
-    let reader = new YamlReader(text, name, firstLine);
-    let data = new Data();
+export function parseYaml(source: Source): Value {
+    let reader = new YamlReader(source);
     reader.start();
     const indent = reader.next();
-    if (indent === null) data.addNull(0, "");
-    else reader.readBlock(data, 0, "", indent, 0, false, 0);
+    const value = indent === null ? null : reader.readBlock(indent, 0, false, 0);
     if (reader.next() !== null) reader.fail(0, "Unexpected text after the value");
-    return move(data);
+    return move(value);
 }

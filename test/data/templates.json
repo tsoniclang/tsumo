@@ -1,0 +1,189 @@
+{
+ "parts": {
+  "p.html": "P{{ . }}<b>{{ $ }}</b>",
+  "r.html": "{{ return add . 1 }}"
+ },
+ "base": "https://example.org/sub/",
+ "cases": [
+  {
+   "template": "{{ $m := dict \"b\" 1 \"a\" 2 }}{{ range $k, $v := $m }}{{ $k }}={{ $v }};{{ end }}",
+   "output": "a=2;b=1;"
+  },
+  {
+   "template": "{{ 1.0 }} {{ 3.5 }} {{ 1e21 }} {{ 1e-7 }} {{ 0x1F }} {{ -5 }} {{ 1_000 }} {{ div 7 2 }} {{ div 6 2 }} {{ div 7.0 2 }} {{ add 1 2.5 }} {{ add 1 2 3 }} {{ mul 2 3 }} {{ sub 5 7 }} {{ mod 7 3 }} {{ modBool 6 3 }}",
+   "output": "1 3.5 1e&#43;21 1e-07 31 -5 1000 3 3 3.5 3.5 6 6 -2 1 true"
+  },
+  {
+   "template": "{{ slice 1 \"a\" (slice 2) }} {{ dict \"a\" (dict \"z\" 1 \"b\" 2.5) }} {{ slice nil }} {{ dict \"x\" nil }} {{ slice }} {{ dict }}",
+   "output": "[1 a [2]] map[a:map[b:2.5 z:1]] [&lt;nil&gt;] map[x:&lt;nil&gt;] [] map[]"
+  },
+  {
+   "template": "{{ true }} {{ not true }} {{ and 1 0 2 }} {{ or 0 \"\" 3 }} {{ not 0 }} {{ and 1 2 }} {{ or 0 \"\" }}",
+   "output": "true false 0 3 true 2 "
+  },
+  {
+   "template": "<a href=\"{{ \"a b?x=1&y=<\" }}\" title=\"{{ \"a'b\\\"+\" }}\" data-x={{ \"a b\" }}>{{ \"+'\\\"<&\" }}</a><!-- gone -->",
+   "output": "<a href=\"a%20b?x=1&amp;y=%3c\" title=\"a&#39;b&#34;&#43;\" data-x=a&#32;b>&#43;&#39;&#34;&lt;&amp;</a>"
+  },
+  {
+   "template": "<a href=\"{{ \"javascript:alert(1)\" }}\">x</a><a href=\"https://x.y/{{ \"a/b c\" }}?q={{ \"a&b=c d/é\" }}#{{ \"x y\" }}\">y</a><img src={{ \"a b.png\" }} alt='{{ \"it's\" }}'>",
+   "output": "<a href=\"#ZgotmplZ\">x</a><a href=\"https://x.y/a/b%20c?q=a%26b%3dc%20d%2f%c3%a9#x%20y\">y</a><img src=a%20b.png alt='it&#39;s'>"
+  },
+  {
+   "template": "<script>var x = {{ dict \"b\" 1 \"a\" \"<\" }}, y = \"{{ \"a\\\"</b>\" }}\", z = {{ \"s'&\" }}, n = {{ 5 }}, l = {{ slice 1 \"b\" nil true 2.5 }}; // {{ \"c\" }}\n</script>",
+   "output": "<script>var x = {\"a\":\"\\u003c\",\"b\":1}, y = \"a\\u0022\\u003c\\/b\\u003e\", z = \"s'\\u0026\", n =  5 , l = [1,\"b\",null,true,2.5]; \n</script>"
+  },
+  {
+   "template": "<b onclick=\"f({{ \"a'b\" }}, {{ 3 }}, {{ dict \"a\" 1 }})\">x</b><p style=\"color: {{ \"red\" }}; width: {{ \"1px;x\" }}\">y</p><style>a { color: {{ \"#fff\" }}; b: {{ \"expression(1)\" }} }</style>",
+   "output": "<b onclick=\"f(&#34;a&#39;b&#34;,  3 , {&#34;a&#34;:1})\">x</b><p style=\"color: red; width: ZgotmplZ\">y</p><style>a { color: #fff; b: ZgotmplZ }</style>"
+  },
+  {
+   "template": "<title>{{ \"a<b>&\" }}</title><textarea>{{ \"</textarea>\" | safeHTML }}</textarea>",
+   "output": "<title>a&lt;b&gt;&amp;</title><textarea>&lt;/textarea&gt;</textarea>"
+  },
+  {
+   "template": "{{ \"<b>x</b>\" | safeHTML }} {{ \"<b>x</b>\" }} <i title=\"{{ \"<b>x & y</b>\" | safeHTML }}\">z</i> <a href=\"{{ \"javascript:x\" | safeURL }}\">q</a> <p {{ \"a=\\\"b\\\"\" | safeHTMLAttr }} {{ \"hidden\" }}>",
+   "output": "<b>x</b> &lt;b&gt;x&lt;/b&gt; <i title=\"x & y\">z</i> <a href=\"javascript:x\">q</a> <p a=\"b\" hidden>"
+  },
+  {
+   "template": "{{ \"x\" | printf \"%s-%d-%v-%q\" \"a\" 3 1.5 }} {{ printf \"%05d|%-5s|%5s|%.2f|%x|%T|%t\" 42 \"ab\" \"cd\" 3.14159 255 \"s\" true }} {{ printf \"%d%%\" 5 }}",
+   "output": "a-3-1.5-&#34;x&#34; 00042|ab   |   cd|3.14|ff|string|true 5%"
+  },
+  {
+   "template": "{{ printf \"%v %v %v\" (slice 1 2) (dict \"a\" 1) nil }} {{ humanize \"103\" }} {{ humanize \"11\" }} {{ printf \"%s\" 5 }} {{ printf \"%d\" \"x\" }} {{ printf \"%d\" }} {{ printf \"x\" 1 }} {{ printf \"%6.2f|%+d|%06.1f\" 3.14159 5 2.25 }}",
+   "output": "[1 2] map[a:1] &lt;nil&gt; 103rd 11th %!s(int=5) %!d(string=x) %!d(MISSING) x%!(EXTRA int=1)   3.14|&#43;5|0002.2"
+  },
+  {
+   "template": "{{ print 1 2 \"a\" \"b\" 3 }} {{ print \"a\" \"b\" }} {{ println 1 \"a\" }}|",
+   "output": "1 2ab3 ab 1 a\n|"
+  },
+  {
+   "template": "{{ relURL \"/a\" }} {{ relURL \"a\" }} {{ absURL \"/a\" }} {{ absURL \"a\" }} {{ relURL \"https://a.b/c\" }} {{ absURL \"\" }} {{ relURL \"/\" }} {{ relURL \"\" }} {{ relURL \"a b\" }}",
+   "output": "/a /sub/a https://example.org/a https://example.org/sub/a https://a.b/c https://example.org/sub/ / /sub/ /sub/a b"
+  },
+  {
+   "template": "{{ urlize \"Hello World! Ünï\" }} {{ urlize \"a  -- b_c.d/e\" }} {{ \"C# and C++\" | urlize }} {{ urlize \"  x--y  \" }} {{ \"a & b\" | urlize }}",
+   "output": "hello-world-%C3%BCn%C3%AF a--b_c.d/e c-and-c&#43;&#43; x--y a-b"
+  },
+  {
+   "template": "{{ title \"hello world of the rings\" }} {{ title \"the end of\" }} {{ humanize \"my-first-post\" }} {{ humanize \"a_b c\" }} {{ upper \"aé\" }} {{ lower \"AÉ\" }} {{ strings.FirstUpper \"ab c\" }}",
+   "output": "Hello World of the Rings The End Of My first post A b c AÉ aé Ab c"
+  },
+  {
+   "template": "{{ truncate 10 \"hello wide world\" }} {{ truncate 5 \"hello wide world\" }} {{ truncate 50 \"short\" }} {{ truncate 3 \"hello\" }} {{ truncate 10 \"...\" \"hello wide world\" }} {{ truncate 11 \"hello world and\" }}",
+   "output": "hello wide … hello … short hel … hello wide... hello world …"
+  },
+  {
+   "template": "{{ delimit (slice 1 2 3) \", \" \" and \" }} {{ delimit (slice \"a\") \",\" }} {{ delimit (slice) \",\" }} {{ delimit (slice \"b\" \"a\") \"\" }} {{ delimit (dict \"b\" 1 \"a\" 2) \"-\" }}",
+   "output": "1, 2 and 3 a  ba 2-1"
+  },
+  {
+   "template": "{{ len \"häl\" }} {{ len (slice 1 2) }} {{ len (dict \"a\" 1) }} {{ len \"\" }}",
+   "output": "4 2 1 0"
+  },
+  {
+   "template": "{{ lt 1 \"2\" }} {{ eq 1 1.0 }} {{ eq \"1\" 1 }} {{ eq 1 2 1 }} {{ ne 1 2 }} {{ gt \"b\" \"a\" }} {{ ge 2 2 }} {{ le 2 1 }} {{ lt \"a\" \"B\" }} {{ eq nil \"\" }} {{ eq true true }} {{ lt 1 2 3 }} {{ ne 1 1 2 }}",
+   "output": "true true false true true true true false false false true true false"
+  },
+  {
+   "template": "{{ index (slice 1 2) 5 }} {{ index (slice 1 2) 1 }} {{ index (dict \"a\" (dict \"b\" 3)) \"a\" \"b\" }} {{ index (dict \"a\" 1) \"z\" }} {{ index (slice (slice 7 8)) 0 1 }}",
+   "output": " 2 3  8"
+  },
+  {
+   "template": "{{ range $i, $x := slice \"a\" \"b\" }}{{ $i }}{{ $x }}{{ end }} {{ range slice }}x{{ else }}none{{ end }} {{ range $x := slice 1 2 3 4 }}{{ if eq $x 2 }}{{ continue }}{{ end }}{{ if eq $x 4 }}{{ break }}{{ end }}{{ $x }}{{ end }} {{ range 3 }}{{ . }}{{ end }}",
+   "output": "0a1b none 13 012"
+  },
+  {
+   "template": "{{ with 0 }}x{{ else with 5 }}{{ . }}{{ end }} {{ with $x := 7 }}{{ $x }}{{ . }}{{ end }} {{ with \"\" }}a{{ else }}b{{ end }} {{ if false }}a{{ else if true }}b{{ else }}c{{ end }} {{ if $z := 3 }}{{ $z }}{{ end }}",
+   "output": "5 77 b b 3"
+  },
+  {
+   "template": "{{ $a := 1 }}{{ $a = add $a 1 }}{{ if true }}{{ $a = 9 }}{{ $b := 2 }}{{ $a := 5 }}{{ $a }}{{ $b }}{{ end }}{{ $a }}{{ $c := $a }}{{ $c }}",
+   "output": "5299"
+  },
+  {
+   "template": "{{ seq 3 }} {{ seq 0 }} {{ seq -2 }} {{ seq 2 5 }} {{ seq 5 2 }} {{ seq 1 2 7 }} {{ seq 6 -2 0 }} {{ first 2 (seq 5) }} {{ last 2 (seq 5) }} {{ after 2 (seq 5) }} {{ after 9 (seq 5) }} {{ first 0 (seq 3) }}",
+   "output": "[1 2 3] [] [-1 -2] [2 3 4 5] [5 4 3 2] [1 3 5 7] [6 4 2 0] [1 2] [4 5] [3 4 5] [] []"
+  },
+  {
+   "template": "{{ slice 3 1 2 | sort }} {{ sort (slice \"b\" \"A\" \"c\") }} {{ sort (slice \"b\" \"A\" \"c\") \"value\" \"desc\" }} {{ sort (dict \"x\" 3 \"y\" 1) }} {{ sort (slice (dict \"n\" 2) (dict \"n\" 1)) \"n\" }} {{ sort (slice \"é\" \"f\" \"e\") }}",
+   "output": "[1 2 3] [A b c] [c b A] [3 1] [map[n:1] map[n:2]] [e é f]"
+  },
+  {
+   "template": "{{ where (slice (dict \"n\" 1 \"t\" \"a\") (dict \"n\" 2 \"t\" \"b\")) \"n\" 2 }} {{ where (slice (dict \"n\" 1) (dict \"n\" 2)) \"n\" \">\" 1 }} {{ where (slice (dict \"n\" 1) (dict \"m\" 2)) \"n\" \"!=\" 1 }} {{ where (slice (dict \"n\" 1) (dict \"n\" 2)) \"n\" \"in\" (slice 2 3) }} {{ where (slice (dict \"n\" 1) (dict \"m\" 2)) \"n\" nil }} {{ where (slice (dict \"a\" (dict \"b\" 1))) \"a.b\" 1 }} {{ where (slice (dict \"n\" 1)) \"n\" \"not in\" (slice 1) }} {{ where (slice (dict \"n\" (slice 1 2))) \"n\" \"intersect\" (slice 2) }}",
+   "output": "[map[n:2 t:b]] [map[n:2]] [map[m:2]] [map[n:2]] [map[m:2]] [map[a:map[b:1]]] [] [map[n:[1 2]]]"
+  },
+  {
+   "template": "{{ union (slice 1 2) (slice 2 3) }} {{ intersect (slice 1 2 3) (slice 3 2) }} {{ uniq (slice 1 2 1) }} {{ complement (slice 1) (slice 1 2 3) }} {{ collections.Reverse (slice 1 2) }} {{ append 3 (slice 1 2) }} {{ slice 1 | append 2 3 }} {{ append (slice 3 4) (slice 1) }} {{ in (slice 1 2) 2 }} {{ in \"abc\" \"b\" }} {{ in (slice \"a\") \"b\" }}",
+   "output": "[1 2 3] [2 3] [1 2] [2 3] [2 1] [1 2 3] [1 2 3] [1 3 4] true true false"
+  },
+  {
+   "template": "{{ merge (dict \"a\" 1 \"b\" (dict \"c\" 1)) (dict \"b\" (dict \"d\" 2)) }} {{ isset (dict \"a\" 1) \"a\" }} {{ isset (slice 1) 3 }} {{ cond true 1 2 }} {{ default 5 0 }} {{ default 5 \"\" }} {{ default 5 false }} {{ default \"x\" \"y\" }} {{ \"\" | default \"q\" }} {{ default 5 nil }}",
+   "output": "map[a:1 b:map[c:1 d:2]] true false 1 5 5 false y q 5"
+  },
+  {
+   "template": "{{ replace \"a-b-c\" \"-\" \"+\" }} {{ replace \"a-b-c\" \"-\" \"+\" 1 }} {{ split \"a,b,c\" \",\" }} {{ split \"abc\" \"\" }} {{ trim \"--a--\" \"-\" }} {{ strings.TrimLeft \"-\" \"--a--\" }} {{ strings.TrimRight \"-\" \"--a--\" }} {{ strings.TrimSpace \"  a \" }}| {{ strings.TrimPrefix \"a\" \"abc\" }} {{ strings.TrimSuffix \"c\" \"abc\" }} {{ hasPrefix \"abc\" \"ab\" }} {{ strings.HasSuffix \"abc\" \"x\" }} {{ strings.Contains \"abc\" \"bc\" }} {{ strings.ContainsAny \"abc\" \"xc\" }} {{ strings.Repeat 3 \"ab\" }} {{ strings.Count \"a\" \"banana\" }}",
+   "output": "a&#43;b&#43;c a&#43;b-c [a b c] [a b c] a a-- --a a| bc ab true false true true ababab 3"
+  },
+  {
+   "template": "{{ substr \"abcdef\" 1 3 }} {{ substr \"abcdef\" -2 }} {{ substr \"abcdef\" 1 -1 }} {{ substr \"abc\" 5 }} {{ slicestr \"abcdef\" 1 3 }} {{ slicestr \"abc\" 1 }} {{ countrunes \"a b é\" }} {{ countwords \"a b  c\" }} {{ strings.RuneCount \"é a\" }} {{ chomp \"a\\n\\n\" }}|",
+   "output": "bcd ef bcde  bc bc 3 3 3 a|"
+  },
+  {
+   "template": "{{ findRE \"[a-c]+\" \"abxcay\" }} {{ findRE \"a\" \"aaa\" 2 }} {{ replaceRE \"(a)(b)\" \"$2$1\" \"abab\" }} {{ replaceRE \"a\" \"x\" \"aaa\" 2 }} {{ findRESubmatch \"a(b?)\" \"abac\" }} {{ replaceRE \"^\" \">\" \"ab\" }} {{ replaceRE \"(?i)A\" \"z\" \"aAb\" }} {{ \"xay\" | replaceRE \"(?P<n>a)\" \"[${n}]\" }}",
+   "output": "[ab ca] [a a] baba xxa [[ab b] [a ]] &gt;ab zzb x[a]y"
+  },
+  {
+   "template": "{{ jsonify (dict \"b\" 1 \"a\" (slice 1.5 \"<x>\" nil true)) }} {{ jsonify \"é\\n\" }} {{ jsonify 3.0 }} {{ dict \"a\" 1 | jsonify (dict \"indent\" \"  \") }}",
+   "output": "{\"a\":[1.5,\"\\u003cx\\u003e\",null,true],\"b\":1} \"é\\n\" 3 {\n  \"a\": 1\n}"
+  },
+  {
+   "template": "{{ md5 \"a\" }} {{ sha1 \"a\" }} {{ sha256 \"a\" }} {{ base64Encode \"aé\" }} {{ base64Decode \"YcOp\" }} {{ htmlEscape \"<a&'\\\"\" }} {{ htmlUnescape \"&lt;a&amp;&eacute;\" }} {{ plainify \"<b>x</b> &amp; y\" }} {{ markdownify \"a **b**\" }} {{ markdownify \"a\\n\\nb\" }}",
+   "output": "0cc175b9c0f1b6a831c399e269772661 86f7e437faa5a7fce15d1ddcb9eaeaea377667b8 ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb YcOp aé &amp;lt;a&amp;amp;&amp;#39;&amp;#34; &lt;a&amp;é x &amp;amp; y a <strong>b</strong> <p>a</p>\n<p>b</p>\n"
+  },
+  {
+   "template": "{{ math.Ceil 1.2 }} {{ math.Floor -1.2 }} {{ math.Round 1.5 }} {{ math.Round -1.5 }} {{ math.Max 1 2.5 }} {{ math.Min 1 2 }} {{ math.Sqrt 81 }} {{ math.Pow 2 3 }} {{ math.Abs -2 }} {{ pow 2 0.5 }}",
+   "output": "2 -2 2 -2 2.5 1 9 8 2 1.4142135623730951"
+  },
+  {
+   "template": "{{ dateFormat \"Jan 2, 2006\" \"2024-03-05\" }} {{ dateFormat \"Monday 02 January 06 15:04:05 MST\" \"2024-02-29T23:04:05Z\" }} {{ time.Format \"2006-01-02T15:04:05-07:00\" \"2024-12-31T10:00:00+05:30\" }} {{ (time \"2024-01-02\").Year }} {{ (time \"2024-01-02\").Weekday }} {{ (time \"2024-01-02T03:04:05Z\").Unix }} {{ (time \"2024-01-02\").AddDate 0 1 30 }} {{ (time \"2024-03-05\").Format \"3:04 PM _2 002 Mon\" }} {{ (time \"2024-01-02\").Month }} {{ time \"2024-01-02\" }} {{ (time \"2024-01-02\").Before (time \"2024-01-03\") }} {{ (time \"2024-06-30\").YearDay }} {{ time.Format \":date_long\" \"2024-01-02\" }}",
+   "output": "Mar 5, 2024 Thursday 29 February 24 23:04:05 UTC 2024-12-31T10:00:00&#43;05:30 2024 Tuesday 1704164645 2024-03-03 00:00:00 &#43;0000 UTC 12:00 AM  5 065 Tue January 2024-01-02 00:00:00 &#43;0000 UTC true 182 January 2, 2024"
+  },
+  {
+   "template": "{{ int \"42\" }} {{ int 3.9 }} {{ float \"1.5\" }} {{ string 5 }} {{ add \"a\" \"b\" }} {{ int \"0x10\" }}",
+   "output": "42 3 1.5 5 ab 16"
+  },
+  {
+   "template": "{{- /* gone */ -}}   x   {{- 5 -}}   y {{ (dict \"a\" (dict \"b\" 4)).a.b }} {{ $d := dict \"k\" (slice 1 2) }}{{ len $d.k }}",
+   "output": "x5y 4 2"
+  },
+  {
+   "template": "{{ template \"t\" 5 }}{{ define \"t\" }}[{{ . }}{{ $ }}]{{ end }} {{ block \"u\" 6 }}<{{ . }}>{{ end }} {{ partial \"p.html\" 7 }} {{ partial \"r.html\" 8 }} {{ partial \"p\" }}",
+   "output": "[55] &lt;6> P7<b>7</b> 9 P<b></b>"
+  },
+  {
+   "template": "{{ \"a\\tb\\u00e9\\x41\" }} {{ `raw \\n \"x\"` }} {{ print (print \"a\" | upper) }} {{ (\"ab\" | upper) | lower }} {{ $f := \"x\" }}{{ $f | printf \"%s%s\" \"y\" }}",
+   "output": "a\tbéA raw \\n &#34;x&#34; A ab yx"
+  },
+  {
+   "template": "{{ range $i, $e := dict \"z\" 1 \"y\" 2 }}{{ if $i }}{{ $i }}{{ $e }}{{ end }}{{ end }} {{ reflect.IsMap (dict) }} {{ reflect.IsSlice (slice) }} {{ cond (eq 1 1) \"y\" \"n\" }}",
+   "output": "y2z1 true true y"
+  },
+  {
+   "template": "a < b <3 {{ 1 }} <script>a /* c */ d // e\n</script>",
+   "output": "a &lt; b &lt;3 1 <script>a   d \n</script>"
+  },
+  {
+   "template": "{{ (time \"2024-01-02\").Month | printf \"%02d\" }} {{ eq (time \"2024-01-02\").Month 1 }} {{ add (time \"2024-01-02\").Month 1 }} {{ absURL \"a b\" }} {{ absURL \"é?x=1#y\" }} {{ relURL \"é\" }} {{ urlize \"x -- y -z- \" }}",
+   "output": "01 true 2 https://example.org/sub/a%20b https://example.org/sub/%C3%A9?x=1#y /sub/é x--y-z-"
+  },
+  {
+   "template": "<p{{ if true }} class=\"a\"{{ end }}>{{ if true }}<b>{{ end }}x</b></p><input {{ if true }}checked{{ end }} value=\"{{ 1 }}\">",
+   "output": "<p class=\"a\"><b>x</b></p><input checked value=\"1\">"
+  },
+  {
+   "template": "<a href=\"{{ \"/x/\" }}{{ \"y z\" }}\">k</a><a href='{{ \"a'b\" }}'>l</a><a href=\"{{ \"?a=b&c=d\" }}&e={{ \"f&g\" }}\">m</a><a HREF=\"{{ \"x y\" }}\">n</a>",
+   "output": "<a href=\"/x/y%20z\">k</a><a href='a%27b'>l</a><a href=\"?a=b&amp;c=d&e=f&amp;g\">m</a><a HREF=\"x%20y\">n</a>"
+  }
+ ]
+}

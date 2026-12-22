@@ -21,14 +21,14 @@
   "format": "toml",
   "text": "x.y.z = 1\nx.y.w = 2\n\"a b\".c = 3\n",
   "value": {
-   "x": {
-    "y": {
-     "z": 1,
-     "w": 2
-    }
-   },
    "a b": {
     "c": 3
+   },
+   "x": {
+    "y": {
+     "w": 2,
+     "z": 1
+    }
    }
   }
  },
@@ -62,9 +62,9 @@
   "text": "a = 1979-05-27T07:32:00Z\nb = 1979-05-27 07:32:00\nc = 07:32:00\nd = 1979-05-27\n",
   "value": {
    "a": "1979-05-27T07:32:00Z",
-   "b": "1979-05-27 07:32:00",
+   "b": "1979-05-27T07:32:00Z",
    "c": "07:32:00",
-   "d": "1979-05-27"
+   "d": "1979-05-27T00:00:00Z"
   }
  },
  {
@@ -117,7 +117,7 @@
  {
   "format": "toml",
   "text": "a = {b=1}\n[a.c]\n",
-  "error": "a:2:4: This table is already complete"
+  "error": "a:2:4: This key already has a value which is not an open table"
  },
  {
   "format": "toml",
@@ -299,10 +299,10 @@
   "format": "yaml",
   "text": "url: http://x.y/z#a\nt: 12:30\nn: a#b\nm: a #b\n",
   "value": {
-   "url": "http://x.y/z#a",
-   "t": "12:30",
+   "m": "a",
    "n": "a#b",
-   "m": "a"
+   "t": "12:30",
+   "url": "http://x.y/z#a"
   }
  },
  {
@@ -447,12 +447,12 @@
   "format": "yaml",
   "text": "title: \"Hello: world\"\ntags: [a, b]\ndate: 2024-01-02\n",
   "value": {
-   "title": "Hello: world",
+   "date": "2024-01-02T00:00:00Z",
    "tags": [
     "a",
     "b"
    ],
-   "date": "2024-01-02"
+   "title": "Hello: world"
   }
  },
  {

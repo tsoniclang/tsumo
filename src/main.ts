@@ -1,8 +1,14 @@
-import { jsonText, parseJson } from "./data/json.js";
+import type { Shared } from "tsonic/resources";
+import { parseJson } from "./data/json.js";
 import { parseToml } from "./data/toml.js";
 import { parseYaml } from "./data/yaml.js";
+import { standardOperations } from "./functions/standard.js";
 import { renderMarkdown } from "./html.js";
 import { readText, writeText } from "./native/files.js";
+import { Source } from "./source.js";
+import { jsonOf, show } from "./template/show.js";
+import { Templates, View } from "./template/templates.js";
+import { type Table, type Value } from "./template/value.js";
 
 export { renderMarkdown } from "./html.js";
 
@@ -10,8 +16,24 @@ export function build(source: string, target: string): void {
     writeText(target, renderMarkdown(readText(source)));
 }
 
+function parseData(format: string, source: Source): Value {
+    if (format === "yaml") return parseYaml(source);
+    return format === "toml" ? parseToml(source) : parseJson(source);
+}
+
 export function convertData(format: string, text: string, name: string): string {
-    if (format === "yaml") return jsonText(parseYaml(text, name, 1));
-    if (format === "toml") return jsonText(parseToml(text, name));
-    return jsonText(parseJson(text, name));
+    return jsonOf(parseData(format, new Source(name, text, 1)));
+}
+
+// Renders one of the files in a JSON object of names and texts.
+export function renderTemplate(files: string, page: string, base: string, data: string, address: string): string {
+    const value = parseJson(new Source("data", data, 1));
+    let templates = new Templates(standardOperations(), copy(value), address);
+    const sources = parseJson(new Source("files", files, 1));
+    if (is<Shared<Table>>(sources)) {
+        for (let i: uint32 = 0; i < sources.value.size(); i += 1) {
+            templates.add(new Source(sources.value.name(i), show(sources.value.value(i)), 1));
+        }
+    }
+    return show(templates.render(new View(templates.find(page) ?? 0, templates.find(base) ?? 0), move(value)));
 }

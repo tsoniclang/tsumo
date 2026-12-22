@@ -7,3 +7,4 @@ export function writeText(path, text) {
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, text);
 }
+export const report = message => { process.stderr.write(message + "\n"); };
