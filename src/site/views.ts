@@ -566,7 +566,7 @@ class SiteView implements Subject {
             const after = prefix.start.next() ?? prefix.end;
             put(table, "Name", mount.name);
             put(table, "UrlPrefix", siteAddress(library, prefix.slice(after)));
-            put(table, "Nav", mount.navigation);
+            put(table, "Nav", copy(mount.nav));
             values.add(tableOf(move(table)));
         }
         return itemsOf(move(values));
