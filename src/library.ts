@@ -1,7 +1,7 @@
-// Owns the public entry points: data conversion, template rendering, archetypes and site builds.
+// Functions for the tests: data, templates, Markdown, archetypes and whole sites.
 import { Assets } from "./assets/library";
 import { parseJson } from "./data/json";
-import { folded, parseData } from "./data/read";
+import { flagIn, folded, parseData, textIn } from "./data/read";
 import { standardOperations } from "./functions/standard";
 import { buildSite as build } from "./site/build";
 import { Style } from "./markdown/writer";
@@ -48,5 +48,14 @@ export function buildSite(options: string, now: float64): uint32 {
     const source = new Source("options", options, 1);
     const read = folded(parseJson(source));
     if (!is<Shared<Table>>(read)) source.fail(source.text.start, "The options have to be an object");
-    return build(new Request(read.value, int64(now)));
+    const table: borrow<Table> = read.value;
+    let request = new Request(textIn(table, "source"), textIn(table, "target"), textIn(table, "standard"), int64(now));
+    request.base = textIn(table, "base");
+    request.themes = textIn(table, "themes");
+    const environment = textIn(table, "environment");
+    if (environment !== "") request.environment = environment;
+    request.server = flagIn(table, "server");
+    request.drafts = flagIn(table, "drafts");
+    request.future = flagIn(table, "future");
+    return build(request);
 }

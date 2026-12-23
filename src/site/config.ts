@@ -33,27 +33,26 @@ function disabledIn(table: Table): string[] {
 export class Request {
     readonly source: string;
     readonly target: string;
-    readonly base: string;          // empty to use the one of the site
-    readonly themes: string;
     readonly standard: string;      // the folder of the layouts that come with Tsumo
-    readonly environment: string;
-    readonly server: boolean;       // made to be looked at while it is written
-    readonly drafts: boolean;
-    readonly future: boolean;
     readonly now: int64;            // in seconds since 1970
+    base: string;                   // empty to use the one of the site
+    themes: string;                 // empty for the folder themes of the site
+    environment: string;
+    server: boolean;                // made to be looked at while it is written
+    drafts: boolean;
+    future: boolean;
 
-    constructor(options: Table, now: int64) {
-        this.source = textIn(options, "source");
-        this.target = textIn(options, "target");
-        this.standard = textIn(options, "standard");
-        this.base = textIn(options, "base");
-        this.themes = textIn(options, "themes");
-        const environment = textIn(options, "environment");
-        this.environment = environment === "" ? "production" : environment;
-        this.server = flagIn(options, "server");
-        this.drafts = flagIn(options, "drafts");
-        this.future = flagIn(options, "future");
+    constructor(source: string, target: string, standard: string, now: int64) {
+        this.source = source;
+        this.target = target;
+        this.standard = standard;
         this.now = now;
+        this.base = "";
+        this.themes = "";
+        this.environment = "production";
+        this.server = false;
+        this.drafts = false;
+        this.future = false;
     }
 }
 

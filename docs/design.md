@@ -107,12 +107,14 @@ The command is written in Tsonic too. `cli/` and the JSON between it and the sit
 
 | Function | |
 | --- | --- |
-| `listen(host: string, port: uint32, ready: owned<() => void>, answer: owned<(method: string, address: string) => Reply>, failed: owned<(message: string) => void>): void` | serves. `answer` is called for every request except the one for changes, which `web.mjs` answers itself. |
-| `follow(folder: string, changed: owned<(path: string) => void>): void` | calls `changed` with a path below the folder |
+| `listen(host: string, port: uint32, ready: owned<() => void>, failed: owned<(message: string) => void>, asked: owned<(request: uint32, method: string, address: string) => void>): void` | serves. `asked` is called for every request except the one for changes, which `web.mjs` answers itself. |
+| `sendText(request: uint32, status: uint32, kind: string, text: string): void` | answers a request with a text. `kind` is the content type. |
+| `sendFile(request: uint32, status: uint32, kind: string, path: string): void` | answers a request with the bytes of a file |
 | `announce(): void` | tells every open page that there is a new site |
+| `follow(folder: string, changed: owned<(path: string) => void>): void` | calls `changed` with a path below the folder, with `/` between its parts |
 | `later(milliseconds: uint32, action: owned<() => void>): void` | runs the action once. A later call replaces one that has not run. |
 
-`Reply` is a class with `status: uint32`, `type: string`, `file: string` and `text: string`. With a `file` the platform sends the bytes of that file, and otherwise the text. `web.mjs` contains no rule of Tsumo: which file, which type and the line that reloads a page are decided in `serve.ts`.
+Only texts, numbers and functions go through this border, so every platform can offer it. `web.mjs` knows no rule of Tsumo: which file, which type, which methods and the line that reloads a page are decided in `serve.ts`. For `HEAD` it leaves out the content.
 
 **What stays.** Commands, options, messages, exit status and the order of the checks are those of the command before. The tests in `test/cli.test.mjs` do not change, apart from the path of the program.
 
