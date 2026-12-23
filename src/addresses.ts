@@ -1,8 +1,6 @@
-import { find, length } from "./native/text.js";
-
 // The position where the query or the fragment of an address starts.
-export function pathEnd(address: string): uint32 {
-    const query = find(address, "?", 0) ?? length(address);
-    const fragment = find(address, "#", 0) ?? length(address);
+export function pathEnd(address: string): Position {
+    const query = address.find("?") ?? address.end;
+    const fragment = address.find("#") ?? address.end;
     return query < fragment ? query : fragment;
 }
