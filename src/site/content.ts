@@ -13,7 +13,7 @@ import { emptyFront, Page, readFront } from "./page";
 
 // A name in the tree of pages: lower case, with a hyphen for a blank.
 function pageKey(path: string): string {
-    return "/" + replaceText(path, " ", "-").lower();
+    return "/" + replaceText(path, " ", "-", -1).lower();
 }
 
 // The plural of an English word, as Hugo names sections without a title.

@@ -52,7 +52,7 @@ function mountFrom(settings: Table, source: string): Mount {
 
 // `get-started` becomes `Get Started`.
 function titleOf(name: string): string {
-    const words = split(replaceText(replaceText(name, "_", "-"), ".", "-"), "-");
+    const words = split(name.replaceAll(/_/, "-").replaceAll(/\./, "-"), "-");
     let parts: string[] = [];
     let first = true;
     for (let i: uint32 = 0; i < words.count; i += 1) {
@@ -168,7 +168,7 @@ function addHome(library: mut<Library>, chosen: string): void {
     if (library.find("/") !== null) return;
     let from: uint32 | null = null;
     for (let i: uint32 = 0; i < library.mounts.count; i += 1) {
-        const mount = library.mounts[i];
+        const mount: borrow<Mount> = library.mounts[i];
         const matches = mount.name.lower() === chosen.lower()
             || mount.prefix.lower() === withoutSlashes(chosen).lower();
         if (matches) from = library.find(pathIn(mount, ""));
@@ -197,7 +197,7 @@ export function readDocuments(library: mut<Library>, request: Request, settings:
     }
     const reader = new Reader(request);
     for (let i: uint32 = 0; i < mounts.value.values.count; i += 1) {
-        const entry = mounts.value.values[i];
+        const entry = copy(mounts.value.values[i]);
         if (!is<Shared<Table>>(entry)) {
             throw new Error(documentsFile + ": every mount has to be a table");
         }
@@ -287,7 +287,7 @@ function listNavigation(library: Library, mount: Mount, folder: string, value: V
     }
     if (!is<Shared<Items>>(value)) return itemsOf(move(items));
     for (let i: uint32 = 0; i < value.value.values.count; i += 1) {
-        const entry = value.value.values[i];
+        const entry = copy(value.value.values[i]);
         if (!is<Shared<Table>>(entry)) continue;
         const children = listNavigation(library, mount, folder, entry.value.get("children"));
         const section = is<Shared<Items>>(children) && children.value.values.count !== 0;
@@ -304,7 +304,7 @@ function listNavigation(library: Library, mount: Mount, folder: string, value: V
 
 export function readNavigation(library: mut<Library>, source: string): void {
     for (let i: uint32 = 0; i < library.mounts.count; i += 1) {
-        const mount = library.mounts[i];
+        const mount: borrow<Mount> = library.mounts[i];
         const path = joinPath(joinPath(source, mount.folder), mount.navigation);
         const folder = folderOf(mount.navigation);
         if (!isFile(path)) continue;

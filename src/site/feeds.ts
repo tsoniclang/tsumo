@@ -40,9 +40,10 @@ function wholeAddresses(library: Library, html: string): string {
         }
     }
     return replaceText(
-        replaceText(html, ' src="/', ' src="' + root),
+        replaceText(html, ' src="/', ' src="' + root, -1),
         ' href="/',
-        ' href="' + root
+        ' href="' + root,
+        -1
     );
 }
 

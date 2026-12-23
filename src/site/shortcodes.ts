@@ -85,7 +85,7 @@ class Reader {
         while (end.after(quote) === null) {
             if (end === text.end) this.source.fail(this.position, "This text has no closing quote");
             let here = end;
-            if (quote === "\"" && here.code === "\\".code) {
+            if (quote === "\"" && (here.code ?? uint32(0)) === "\\".code) {
                 const afterSlash = here.next();
                 if (afterSlash !== null && afterSlash !== text.end) here = afterSlash;
             }
@@ -186,9 +186,9 @@ function marksOf(source: Source): Mark[] {
         if (start === null) return move(marks);
         const afterOpen = start.after("{{");
         if (afterOpen === null) continue;
-        const markdown = afterOpen.code === "%".code;
+        const markdown = (afterOpen.code ?? uint32(0)) === "%".code;
         position = afterOpen;
-        if (!markdown && afterOpen.code !== "<".code) continue;
+        if (!markdown && (afterOpen.code ?? uint32(0)) !== "<".code) continue;
         const contentStart = afterOpen.next();
         if (contentStart === null) source.fail(start, "This shortcode has no end");
         const end = markdown ? "%}}" : ">}}";

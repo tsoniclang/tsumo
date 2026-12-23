@@ -170,7 +170,7 @@ function distinct(sources: Shared<Items>[], keep: (value: Value) => boolean): Va
     for (let i: uint32 = 0; i < sources.count; i += 1) {
         const source: borrow<Shared<Items>> = sources[i];
         for (let j: uint32 = 0; j < source.value.values.count; j += 1) {
-            const value = source.value.values[j];
+            const value: borrow<Value> = source.value.values[j];
             if (keep(value) && !has(result, value)) result.add(copy(value));
         }
     }

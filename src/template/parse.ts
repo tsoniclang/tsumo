@@ -84,7 +84,7 @@ class Parser {
     private ending: Ending;
 
     constructor(source: Source, operations: Operations, start: Place) {
-        this.start = move(start);
+        this.start = start;
         this.operations = operations;
         this.cursor = new Cursor(source);
         this.definitions = [];

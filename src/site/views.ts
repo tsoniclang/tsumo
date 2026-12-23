@@ -228,9 +228,7 @@ class PageView implements Subject {
         const page = this.book.page(this.id);
         let table = new Table(false);
         if (page.kind === "term" || page.kind === "taxonomy") {
-            const taxonomies = this.library().config.taxonomies;
-            for (let i: uint32 = 0; i < taxonomies.count; i += 1) {
-                const taxonomy = taxonomies[i];
+            for (const taxonomy of this.library().config.taxonomies) {
                 if (taxonomy.many !== page.section) continue;
                 put(table, "Singular", taxonomy.one);
                 put(table, "Plural", taxonomy.many);
@@ -520,9 +518,8 @@ class SiteView implements Subject {
     private taxonomies(): Value {
         const library: borrow<Library> = this.book.library.value;
         let table = new Table(true);
-        const taxonomies = library.config.taxonomies;
-        for (let i: uint32 = 0; i < taxonomies.count; i += 1) {
-            const many = taxonomies[i].many;
+        for (const taxonomy of library.config.taxonomies) {
+            const many = taxonomy.many;
             let terms = new Table(true);
             for (let id: uint32 = 0; id < library.size(); id += 1) {
                 const page = library.page(id);
