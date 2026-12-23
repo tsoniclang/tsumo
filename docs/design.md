@@ -89,11 +89,11 @@ Twenty-one files import each other in a circle: the templates, their functions, 
 
 ## 6. The command
 
-The command is written in Tsonic too. `cli/` and the JSON between it and the site builder go away: the command makes a `Request` with typed inputs.
+The command is written in Tsonic too. It makes a `Request` with typed inputs, without JSON between it and the site builder. `tsonic-js build` writes the program to `out/js`, and `test/build.mjs` builds the functions of `library.ts` as a library of its own in `.temp/engine`.
 
     src/
       main.ts                 `main`: runs the command, prints a mistake, and sets the exit status
-      library.ts              functions for the tests: data, templates, Markdown, archetypes and whole sites
+      library.ts              functions for the tests: data, templates, Markdown and whole sites
       command/
         arguments.ts          reads the command line into `Arguments`, and the text of the help
         build.ts              the checks of the folders, the build beside the old site, and the exchange at the end

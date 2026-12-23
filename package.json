@@ -13,19 +13,22 @@
     "node": ">=26"
   },
   "bin": {
-    "tsumo": "cli/tsumo.mjs"
+    "tsumo": "out/js/start.mjs"
   },
   "files": [
-    "cli",
-    "dist",
+    "out/js",
     "layouts"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "tsonic-js build",
     "prepack": "npm run build",
-    "test": "npm run build && node --test \"test/*.test.mjs\""
+    "test": "npm run build && node test/build.mjs && node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
-    "@tsonic/javascript": "0.2.0"
+    "@tsonic/javascript": "0.3.0"
+  },
+  "dependencies": {
+    "@tsonic/globals-js": "0.1.0",
+    "@tsonic/node-js": "0.1.0"
   }
 }

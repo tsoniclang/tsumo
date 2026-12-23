@@ -47,7 +47,7 @@ export function buildTime(): int64 {
 }
 
 export function layoutsFolder(): string {
-    return join(dirname(realpathSync(argv()[1])), "..", "layouts");
+    return join(dirname(realpathSync(argv()[1])), "..", "..", "layouts");
 }
 
 export function requestFrom(given: Arguments, server: boolean): Request {

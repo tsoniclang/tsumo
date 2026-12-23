@@ -1,4 +1,4 @@
-// Functions for the tests: data, templates, Markdown, archetypes and whole sites.
+// Functions for the tests: data, templates, Markdown and whole sites.
 import { Assets } from "./assets/library";
 import { parseJson } from "./data/json";
 import { flagIn, folded, parseData, textIn } from "./data/read";
