@@ -1,54 +1,74 @@
-import { isWhite, skipWhite } from "../characters.js";
-import { builder, codeAt, find, finish, lastCode, length, put, slice, startsAt } from "../native/text.js";
+// Minified CSS and JSON texts.
+import { isWhite, skipWhite } from "../characters";
+import { Output } from "../output";
 
-function quotedEnd(text: string, start: uint32): uint32 {
-    let i = start + 1;
-    while (i < length(text) && codeAt(text, i) !== codeAt(text, start)) {
-        const step: uint32 = codeAt(text, i) === 92 ? 2 : 1;
-        i += step;
-    }
-    return i + 1 > length(text) ? length(text) : i + 1;
+function opens(code: uint32): boolean {
+    return code === 0 || code === 10 || code === 123 || code === 125
+        || code === 59 || code === 44 || code === 58 || code === 62;
 }
 
-function opens(code: uint32): boolean { return code === 0 || code === 10 || code === 123 || code === 125 || code === 59 || code === 44 || code === 58 || code === 62; }
-function closes(code: uint32): boolean { return code === 0 || code === 62 || code === 123 || code === 125 || code === 59 || code === 44; }
+function closes(code: uint32): boolean {
+    return code === 0 || code === 62 || code === 123 || code === 125
+        || code === 59 || code === 44;
+}
 
-// Removes comments and the space that a style sheet does not need.
+function quotedEnd(text: string, start: Position): Position {
+    const quote = start.code;
+    if (quote === null) return text.end;
+    let at = start.next() ?? text.end;
+    while (at < text.end) {
+        const code = at.code;
+        if (code === null) return text.end;
+        if (code === quote) break;
+        at = at.next() ?? text.end;
+        if (code === 92) at = at.next() ?? text.end;
+    }
+    return at.next() ?? text.end;
+}
+
 export function smallCss(text: string): string {
-    let output = builder();
-    let i: uint32 = 0;
+    let output = new Output();
+    let at = text.start;
     let space = false;
-    while (i < length(text)) {
-        const code = codeAt(text, i);
-        if (startsAt(text, "/*", i)) {
-            i = (find(text, "*/", i + 2) ?? length(text) - 2) + 2;
+    while (at < text.end) {
+        const code = at.code;
+        if (code === null) break;
+        const afterComment = at.after("/*");
+        if (afterComment !== null) {
+            const close = text.find("*/", afterComment);
+            at = close === null ? text.end : (close.after("*/") ?? text.end);
             continue;
         }
         if (isWhite(code)) {
             space = true;
-            i += 1;
+            at = at.next() ?? text.end;
             continue;
         }
-        if (space && !opens(lastCode(output)) && !closes(code)) put(output, " ");
+        if (space && !opens(output.lastCode() ?? 0) && !closes(code)) output.put(" ");
         space = false;
-        if (code === 59 && codeAt(text, skipWhite(text, i + 1)) === 125) {
-            i += 1;
-            continue;
+        if (code === 59) {
+            const next = at.next() ?? text.end;
+            if (skipWhite(next).after("}") !== null) {
+                at = next;
+                continue;
+            }
         }
-        const end = code === 34 || code === 39 ? quotedEnd(text, i) : i + 1;
-        put(output, slice(text, i, end));
-        i = end;
+        const end = code === 34 || code === 39 ? quotedEnd(text, at) : (at.next() ?? text.end);
+        output.put(text.slice(at, end));
+        at = end;
     }
-    return finish(output);
+    return output.finish();
 }
 
 export function smallJson(text: string): string {
-    let output = builder();
-    let i: uint32 = 0;
-    while (i < length(text)) {
-        const end = codeAt(text, i) === 34 ? quotedEnd(text, i) : i + 1;
-        if (!isWhite(codeAt(text, i))) put(output, slice(text, i, end));
-        i = end;
+    let output = new Output();
+    let at = text.start;
+    while (at < text.end) {
+        const code = at.code;
+        if (code === null) break;
+        const end = code === 34 ? quotedEnd(text, at) : (at.next() ?? text.end);
+        if (!isWhite(code)) output.put(text.slice(at, end));
+        at = end;
     }
-    return finish(output);
+    return output.finish();
 }
