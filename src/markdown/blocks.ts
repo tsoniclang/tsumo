@@ -1,7 +1,8 @@
-import { type Builder, builder } from "../native/text.js";
-import type { Marker } from "./starts.js";
+// The kinds of Markdown blocks and the links between them.
+import { Output } from "../output";
+import { Marker } from "./starts";
 
-// What a block is. The text of a block and its place in the tree are in Block.
+// The text of a block and its place in the tree are in Block.
 export class Whole {}
 export class Quote {}
 export class ListBlock {
@@ -59,7 +60,8 @@ export class Markup {
 export class Rule {}
 export class Grid {}
 export class Nothing {}
-export type Content = Whole | Quote | ListBlock | Item | Note | Terms | Term | Meaning | Paragraph | Heading | Fenced | Indented | Markup | Rule | Grid | Nothing;
+export type Content = Whole | Quote | ListBlock | Item | Note | Terms | Term | Meaning | Paragraph
+    | Heading | Fenced | Indented | Markup | Rule | Grid | Nothing;
 
 // Blocks refer to each other by position. Zero is the document, which is
 // never a child, so a zero link means that there is no such block.
@@ -71,7 +73,7 @@ export class Block {
     next: uint32;
     open: boolean;
     endsBlank: boolean;
-    text: Builder;
+    text: Output;
     readonly line: uint32;
 
     constructor(content: owned<Content>, parent: uint32, line: uint32) {
@@ -82,7 +84,7 @@ export class Block {
         this.next = 0;
         this.open = true;
         this.endsBlank = false;
-        this.text = builder();
+        this.text = new Output();
         this.line = line;
     }
 }

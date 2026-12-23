@@ -1,13 +1,13 @@
-import { countWords, plainText } from "../plain.js";
-
 // What the text of one page became.
+import { countWords, plainText } from "../plain";
+
 export class Rendered implements Copyable {
     readonly html: string;
     readonly summary: string;
     readonly plain: string;
-    readonly contents: string;      // the table of contents
+    readonly contents: string;
     readonly words: uint32;
-    readonly shortened: boolean;    // the summary is not the whole text
+    readonly shortened: boolean;
 
     constructor(html: string, summary: string, contents: string, shortened: boolean) {
         this.html = html;

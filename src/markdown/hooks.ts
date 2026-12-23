@@ -1,5 +1,4 @@
-// The parts of a document that a site can write in its own way. A result of
-// null means that the part is written as usual.
+// The parts of a document that a site can write itself; null means the usual output.
 
 export class LinkPart {
     readonly address: string;

@@ -1,64 +1,86 @@
-import { isBlank, skipBlank, trimEnd } from "../characters.js";
-import { append, count, createList, type List } from "../native/list.js";
-import { builder, codeAt, finish, length, put, slice } from "../native/text.js";
+// Rows and delimiters of Markdown tables.
+import { isBlank, skipBlank, trimEnd } from "../characters";
 
-// Splits one row at the pipes which are not escaped. An escaped pipe loses
-// its backslash here, also inside a code span.
-export function cells(row: string): List<string> {
-    let result = createList<string>();
-    let i = skipBlank(row, 0);
-    const end = trimEnd(row, i);
-    if (codeAt(row, i) === 124) i += 1;
-    let start = i;
-    let cell = builder();
-    while (i < end) {
-        const code = codeAt(row, i);
-        if (code === 92 && codeAt(row, i + 1) === 124) {
-            put(cell, slice(row, start, i));
-            start = i + 1;
-            i += 2;
-        } else if (code === 124) {
-            put(cell, slice(row, start, i));
-            append(result, trimmed(finish(cell)));
-            cell = builder();
-            i += 1;
-            start = i;
-        } else i += 1;
+const pipeCode = "|".code;
+const backslashCode = "\\".code;
+const colonCode = ":".code;
+const dashCode = "-".code;
+
+function trimmed(text: string): string {
+    const start = skipBlank(text.start);
+    return text.slice(start, trimEnd(text, start));
+}
+
+// An escaped pipe loses its backslash here, also inside a code span.
+export function cells(row: string): string[] {
+    let result: string[] = [];
+    let at = skipBlank(row.start);
+    const end = trimEnd(row, at);
+    const first = at.code;
+    if (first !== null && first === pipeCode) {
+        const next = at.next();
+        if (next !== null) at = next;
+    }
+    let start = at;
+    let parts: string[] = [];
+    while (at < end) {
+        const code = at.code;
+        const next = at.next();
+        if (code === null || next === null) break;
+        const nextCode = next.code;
+        if (code === backslashCode && nextCode !== null && nextCode === pipeCode) {
+            parts.add(row.slice(start, at));
+            start = next;
+            const after = next.next();
+            if (after === null) break;
+            at = after;
+        } else if (code === pipeCode) {
+            parts.add(row.slice(start, at));
+            result.add(trimmed(parts.join("")));
+            parts.clear();
+            at = next;
+            start = at;
+        } else {
+            at = next;
+        }
     }
     if (start < end) {
-        put(cell, slice(row, start, end));
-        append(result, trimmed(finish(cell)));
+        parts.add(row.slice(start, end));
+        result.add(trimmed(parts.join("")));
     }
     return move(result);
 }
 
-function trimmed(text: string): string {
-    const start = skipBlank(text, 0);
-    return slice(text, start, trimEnd(text, start));
+export function cellCount(row: string): uint32 {
+    return cells(row).count;
 }
 
-export function cellCount(row: string): uint32 { return count(cells(row)); }
-
-export function isDelimiterRow(line: string, start: uint32): boolean {
+export function isDelimiterRow(line: string, start: Position): boolean {
     let dashes = false;
     let pipes = false;
-    let i = start;
-    while (i < length(line)) {
-        const code = codeAt(line, i);
-        if (code === 124 || code === 58) pipes = true;
-        if (code === 45) dashes = true;
-        else if (code === 58) {
-            const edge = codeAt(line, i + 1);
-            if (edge !== 45 && (i === start || codeAt(line, i - 1) !== 45)) return false;
-        } else if (code !== 124 && !isBlank(code)) return false;
-        i += 1;
+    let at = start;
+    while (at < line.end) {
+        const code = at.code;
+        const next = at.next();
+        if (code === null || next === null) break;
+        if (code === pipeCode || code === colonCode) pipes = true;
+        if (code === dashCode) dashes = true;
+        else if (code === colonCode) {
+            const edge = next.code;
+            if (edge === null || edge !== dashCode) {
+                const previous = at.previous();
+                if (at === start || previous === null) return false;
+                const before = previous.code;
+                if (before === null || before !== dashCode) return false;
+            }
+        } else if (code !== pipeCode && !isBlank(code)) return false;
+        at = next;
     }
     return dashes && pipes;
 }
 
-// The side that a cell of the second row names, or nothing.
 export function alignment(cell: string): string {
-    const left = codeAt(cell, 0) === 58;
-    const right = codeAt(cell, length(cell) - 1) === 58;
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
     return left && right ? "center" : left ? "left" : right ? "right" : "";
 }

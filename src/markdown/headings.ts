@@ -1,35 +1,58 @@
-import { isDigit, isLetter, isWhite, trimEnd } from "../characters.js";
-import { builder, codeAt, find, finish, isPunctuation, isUnicodeSpace, length, lower, put, slice, startsAt } from "../native/text.js";
+// Heading ids and explicit heading names.
+
+import { isDigit, isLetter, isPunctuation, isSpace, isWhite, trimEnd } from "../characters";
 
 // The name of a heading in an address: its letters and digits in lower case,
 // with a hyphen for every space.
 export function headingId(text: string): string {
-    let output = builder();
-    for (let i: uint32 = 0; i < length(text); i += 1) {
-        const code = codeAt(text, i);
-        if (isWhite(code) || isUnicodeSpace(text, i, false)) put(output, "-");
-        else if (isLetter(code) || isDigit(code) || code === 45 || code === 95) put(output, slice(text, i, i + 1));
-        else if (code > 127 && (code < 0xd800 || code > 0xdfff) && !isPunctuation(text, i, false)) put(output, slice(text, i, i + 1));
+    let parts: string[] = [];
+    let at = text.start;
+    while (at < text.end) {
+        const code = at.code;
+        if (code === null) break;
+        const next = at.next();
+        if (next === null) break;
+        if (isWhite(code) || isSpace(code)) {
+            parts.add("-");
+        } else if (isLetter(code) || isDigit(code) || code === "-".code || code === "_".code
+            || (code > 127 && !isPunctuation(code))) {
+            parts.add(text.slice(at, next));
+        }
+        at = next;
     }
-    const id = lower(finish(output));
+    const id = parts.join("").lower();
     return id === "" ? "heading" : id;
 }
 
-// The text without `{#name}` at its end, and that name.
+// The text without a trailing `{#name}`, and that name.
 export class NamedHeading {
     readonly text: string;
     readonly name: string;
-    constructor(text: string, name: string) { this.text = text; this.name = name; }
+    constructor(text: string, name: string) {
+        this.text = text;
+        this.name = name;
+    }
 }
 
 export function readHeading(text: string): NamedHeading {
-    const end = trimEnd(text, 0);
-    if (end > 3 && codeAt(text, end - 1) === 125) {
-        let start = end - 1;
-        while (start > 0 && codeAt(text, start) !== 123) start -= 1;
-        if (startsAt(text, "{#", start) && start !== 0) {
-            const name = slice(text, start + 2, end - 1);
-            if (find(name, " ", 0) === null) return new NamedHeading(slice(text, 0, start), name);
+    const end = trimEnd(text, text.start);
+    const close = end.previous();
+    if (close !== null) {
+        const closeCode = close.code;
+        if (closeCode !== null && closeCode === "}".code) {
+            let start = close;
+            while (start > text.start) {
+                const code = start.code;
+                if (code === null || code === "{".code) break;
+                const before = start.previous();
+                if (before === null) break;
+                start = before;
+            }
+            const bodyStart = start.after("{#");
+            if (bodyStart !== null && start !== text.start) {
+                const name = text.slice(bodyStart, close);
+                if (name.find(" ") === null) return new NamedHeading(text.slice(text.start, start), name);
+            }
         }
     }
     return new NamedHeading(text, "");

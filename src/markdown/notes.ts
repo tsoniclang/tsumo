@@ -1,68 +1,80 @@
-import { isWhite } from "../characters.js";
-import { createIndex, type Index, insert, lookup } from "../native/index.js";
-import { append, at, count, createList, edit, type List } from "../native/list.js";
-import { codeAt, foldLabel, length } from "../native/text.js";
+// Footnote labels, their definitions, and the notes a text refers to.
+import { isWhite } from "../characters";
+import { foldLabel } from "./references";
 
 export function isNoteLabel(label: string): boolean {
-    for (let i: uint32 = 0; i < length(label); i += 1) {
-        const code = codeAt(label, i);
-        if (isWhite(code) || code === 91 || code === 93) return false;
+    for (const code of label) {
+        if (isWhite(code) || code === "[".code || code === "]".code) return false;
     }
-    return label !== "";
+    return !label.isEmpty;
 }
 
 // The footnotes that a document has.
 export class Notes {
     readonly enabled: boolean;
-    private index: Index;
-    private blocks: List<uint32>;       // where the text of each note is
+    private index: Map<string, uint32>;
+    private blocks: uint32[];
 
     constructor(enabled: boolean) {
         this.enabled = enabled;
-        this.index = createIndex();
-        this.blocks = createList<uint32>();
+        this.index = new Map<string, uint32>();
+        this.blocks = [];
     }
 
     define(this: mut<Notes>, label: string, block: uint32): boolean {
-        if (!insert(this.index, foldLabel(label), count(this.blocks))) return false;
-        append<uint32>(this.blocks, block);
+        const key = foldLabel(label);
+        if (this.index.has(key)) return false;
+        const position = this.blocks.count;
+        this.index.set(key, position);
+        this.blocks.add(block);
         return true;
     }
 
-    find(label: string): uint32 | null { return this.enabled ? lookup(this.index, foldLabel(label)) : null; }
-    block(note: uint32): uint32 { return at(this.blocks, note); }
+    find(label: string): uint32 | null {
+        return this.enabled ? this.index.get(foldLabel(label)) : null;
+    }
+
+    block(note: uint32): uint32 {
+        return this.blocks[note];
+    }
 }
 
-// The footnotes that a text refers to. They get their numbers in the order
-// of their first references. A note without one is not shown.
+// The footnotes that a text refers to, numbered by their first reference.
 export class NoteUses {
-    private uses: List<uint32>;
-    shown: List<uint32>;
+    private uses: uint32[];
+    shown: uint32[];
 
     constructor() {
-        this.uses = createList<uint32>();
-        this.shown = createList<uint32>();
+        this.uses = [];
+        this.shown = [];
     }
 
     private place(note: uint32): uint32 | null {
-        for (let i: uint32 = 0; i < count(this.shown); i += 1) if (at(this.shown, i) === note) return i;
+        for (let i: uint32 = 0; i < this.shown.count; i += 1) {
+            if (this.shown[i] === note) return i;
+        }
         return null;
     }
 
-    number(note: uint32): uint32 { return (this.place(note) ?? 0) + 1; }
-    references(note: uint32): uint32 { return at(this.uses, this.place(note) ?? 0); }
+    number(note: uint32): uint32 {
+        const place = this.place(note);
+        return (place ?? 0) + 1;
+    }
 
-    // Counts one more reference and returns how many there were before.
+    references(note: uint32): uint32 {
+        const place = this.place(note) ?? 0;
+        return this.uses[place];
+    }
+
     refer(this: mut<NoteUses>, note: uint32): uint32 {
         const place = this.place(note);
         if (place === null) {
-            append<uint32>(this.shown, note);
-            append<uint32>(this.uses, 1);
+            this.shown.add(note);
+            this.uses.add(1);
             return 0;
         }
-        const before: uint32 = at(this.uses, place);
-        let uses: mut<uint32> = edit(this.uses, place);
-        uses = before + 1;
+        const before = this.uses[place];
+        this.uses[place] = before + 1;
         return before;
     }
 }

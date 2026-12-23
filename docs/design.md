@@ -34,6 +34,7 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
       highlight/              colours for code
       markdown/               Markdown to HTML
         entities.ts           the names of characters in HTML
+        inline.ts             the tree of a line of text; inlines.ts reads it
       site/                   pages, menus, layouts, output
       template/               templates: reading and running
     layouts/                  the layouts that every site has

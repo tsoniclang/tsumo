@@ -1,52 +1,67 @@
-import { isDigit, isLetter, isWhite, skipBlank } from "../characters.js";
-import { builder, codeAt, find, finish, length, lower, put, slice, startsAt } from "../native/text.js";
-import { scanElement } from "./scan.js";
-
 // Blocks of raw HTML have one of seven forms, numbered as in CommonMark.
-const htmlNames: string = " address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table tbody td tfoot th thead title tr track ul ";
+import { isDigit, isLetter, isWhite, skipBlank } from "../characters";
+import { scanElement } from "./scan";
 
-function htmlName(line: string, start: uint32): string {
-    let end = start;
-    while (isLetter(codeAt(line, end)) || isDigit(codeAt(line, end))) end += 1;
-    return lower(slice(line, start, end));
+const htmlNames: string =
+    " address article aside base basefont blockquote body caption center col colgroup dd details dialog " +
+    "dir div dl dt fieldset figcaption figure footer form frame frameset h1 h2 h3 h4 h5 h6 head header hr " +
+    "html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section " +
+    "summary table tbody td tfoot th thead title tr track ul ";
+
+function nameEnd(start: Position): Position {
+    let at = start;
+    while (true) {
+        const code = at.code;
+        if (code === null) return at;
+        if (!isLetter(code) && !isDigit(code)) return at;
+        const next = at.next();
+        if (next === null) return at;
+        at = next;
+    }
 }
 
 function named(names: string, name: string): boolean {
-    let part = builder();
-    put(part, " ");
-    put(part, name);
-    put(part, " ");
-    return name !== "" && find(names, finish(part), 0) !== null;
+    return name !== "" && names.contains(" " + name + " ");
 }
 
-export function htmlKind(line: string, start: uint32, interrupts: boolean): uint32 {
-    if (codeAt(line, start) !== 60) return 0;
-    if (startsAt(line, "<!--", start)) return 2;
-    if (startsAt(line, "<?", start)) return 3;
-    if (startsAt(line, "<![CDATA[", start)) return 5;
-    if (startsAt(line, "<!", start) && isLetter(codeAt(line, start + 2))) return 4;
-    const closing = codeAt(line, start + 1) === 47;
-    const nameStart = closing ? start + 2 : start + 1;
-    const name = htmlName(line, nameStart);
-    const next = nameStart + length(name);
-    const code = codeAt(line, next);
-    const ends = next === length(line) || isWhite(code) || code === 62;
+export function htmlKind(line: string, start: Position, interrupts: boolean): uint32 {
+    const first = start.code;
+    if (first === null) return 0;
+    if (first !== 60) return 0;
+    if (start.after("<!--") !== null) return 2;
+    if (start.after("<?") !== null) return 3;
+    if (start.after("<![CDATA[") !== null) return 5;
+    const bang = start.after("<!");
+    if (bang !== null) {
+        const code = bang.code;
+        if (code !== null && isLetter(code)) return 4;
+    }
+    const after = start.next();
+    if (after === null) return 0;
+    const afterCode = after.code;
+    const closing = afterCode !== null && afterCode === 47;
+    const nameStart = closing ? after.next() : after;
+    if (nameStart === null) return 0;
+    const nameStop = nameEnd(nameStart);
+    const name = line.slice(nameStart, nameStop).lower();
+    const code = nameStop.code;
+    const ends = nameStop === line.end || (code !== null && (isWhite(code) || code === 62));
     if (!closing && ends && named(" script pre style textarea ", name)) return 1;
-    if ((ends || startsAt(line, "/>", next)) && named(htmlNames, name)) return 6;
+    if ((ends || nameStop.after("/>") !== null) && named(htmlNames, name)) return 6;
     if (interrupts) return 0;
     const end = scanElement(line, start);
     if (end === null) return 0;
-    return skipBlank(line, end) === length(line) ? 7 : 0;
+    return skipBlank(end) === line.end ? 7 : 0;
 }
 
 export function htmlEnds(kind: uint32, line: string): boolean {
     if (kind === 1) {
-        const text = lower(line);
-        return find(text, "</script>", 0) !== null || find(text, "</pre>", 0) !== null
-            || find(text, "</style>", 0) !== null || find(text, "</textarea>", 0) !== null;
+        const text = line.lower();
+        return text.contains("</script>") || text.contains("</pre>")
+            || text.contains("</style>") || text.contains("</textarea>");
     }
-    if (kind === 2) return find(line, "-->", 0) !== null;
-    if (kind === 3) return find(line, "?>", 0) !== null;
-    if (kind === 4) return find(line, ">", 0) !== null;
-    return kind === 5 && find(line, "]]>", 0) !== null;
+    if (kind === 2) return line.contains("-->");
+    if (kind === 3) return line.contains("?>");
+    if (kind === 4) return line.contains(">");
+    return kind === 5 && line.contains("]]>");
 }

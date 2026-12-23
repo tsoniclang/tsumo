@@ -1,43 +1,101 @@
-import { isBlank, isDigit, isLetter, isMark, isWhite, skipWhite } from "../characters.js";
-import { builder, codeAt, find, finish, length, namedEntity, put, scalar, slice, startsAt } from "../native/text.js";
-
 // Each scan function returns the end of the construct at start, or null.
+import { isBlank, isDigit, isLetter, isMark, isWhite, skipWhite } from "../characters";
+import { namedEntity } from "./entities";
 
-export function scanLabel(text: string, start: uint32): uint32 | null {
-    if (codeAt(text, start) !== 91) return null;
+function forward(at: Position, count: uint32): Position | null {
+    let pos = at;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const next = pos.next();
+        if (next === null) return null;
+        pos = next;
+    }
+    return pos;
+}
+
+function isEscape(at: Position): boolean {
+    const code = at.code;
+    if (code === null || code !== 92) return false;
+    const next = at.next();
+    if (next === null) return false;
+    const nextCode = next.code;
+    return nextCode !== null && isMark(nextCode);
+}
+
+function after(text: string, part: string, start: Position): Position | null {
+    const found = text.find(part, start);
+    if (found === null) return null;
+    return found.after(part);
+}
+
+function scalar(code: uint32): string {
+    if (code === 0) return "\uFFFD";
+    return string.fromCode(code) ?? "\uFFFD";
+}
+
+export function scanLabel(start: Position): Position | null {
+    const first = start.code;
+    if (first === null || first !== 91) return null;
     let content = false;
-    for (let i = start + 1; i < length(text) && i - start <= 1000; i += 1) {
-        const code = codeAt(text, i);
+    let at = start.next();
+    if (at === null) return null;
+    let offset: uint32 = 1;
+    while (offset <= 1000) {
+        const code = at.code;
+        if (code === null) break;
         if (code === 91) return null;
         if (code === 93) {
-            if (content) return i + 1;
+            if (content) return at.next();
             return null;
         }
         if (!isWhite(code)) content = true;
-        if (code === 92 && isMark(codeAt(text, i + 1))) i += 1;
+        if (isEscape(at)) {
+            const moved = forward(at, 2);
+            if (moved === null) break;
+            at = moved;
+            offset += 2;
+            continue;
+        }
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+        offset += 1;
     }
     return null;
 }
 
-export function scanDestination(text: string, start: uint32): uint32 | null {
-    const end = length(text);
-    let i = start;
-    if (codeAt(text, start) === 60) {
-        i += 1;
-        while (i < end) {
-            const code = codeAt(text, i);
-            if (code === 62) return i + 1;
-            if (code === 60 || code === 10) return null;
-            i = code === 92 && isMark(codeAt(text, i + 1)) ? i + 2 : i + 1;
+function scanAngleDestination(start: Position): Position | null {
+    let at = start.next();
+    if (at === null) return null;
+    while (true) {
+        const code = at.code;
+        if (code === null) return null;
+        if (code === 62) return at.next();
+        if (code === 60 || code === 10) return null;
+        if (isEscape(at)) {
+            const moved = forward(at, 2);
+            if (moved === null) return null;
+            at = moved;
+        } else {
+            const moved = at.next();
+            if (moved === null) return null;
+            at = moved;
         }
-        return null;
     }
+}
+
+export function scanDestination(start: Position): Position | null {
+    const first = start.code;
+    if (first !== null && first === 60) return scanAngleDestination(start);
     let depth: uint32 = 0;
-    while (i < end) {
-        const code = codeAt(text, i);
+    let at = start;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
         if (code <= 32 || code === 127) break;
-        if (code === 92 && isMark(codeAt(text, i + 1))) {
-            i += 2;
+        if (isEscape(at)) {
+            const moved = forward(at, 2);
+            if (moved === null) return null;
+            at = moved;
             continue;
         }
         if (code === 40) depth += 1;
@@ -46,29 +104,47 @@ export function scanDestination(text: string, start: uint32): uint32 | null {
             if (depth === 0) break;
             depth -= 1;
         }
-        i += 1;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
     }
     if (depth !== 0) return null;
-    return i;
+    return at;
 }
 
-export function destination(text: string, start: uint32, end: uint32): string {
-    if (codeAt(text, start) === 60) return unescape(slice(text, start + 1, end - 1));
-    return unescape(slice(text, start, end));
-}
-
-export function scanTitle(text: string, start: uint32): uint32 | null {
-    const open = codeAt(text, start);
-    if (open !== 34 && open !== 39 && open !== 40) return null;
-    const close: uint32 = open === 40 ? 41 : open;
-    let i = start + 1;
-    while (i < length(text)) {
-        const code = codeAt(text, i);
-        if (code === close) return i + 1;
-        if (code === 40 && open === 40) return null;
-        i = code === 92 && isMark(codeAt(text, i + 1)) ? i + 2 : i + 1;
+export function destination(text: string, start: Position, end: Position): string {
+    const first = start.code;
+    if (first !== null && first === 60) {
+        const from = start.next();
+        if (from === null) return "";
+        const to = end.previous();
+        if (to === null) return "";
+        return unescape(text.slice(from, to));
     }
-    return null;
+    return unescape(text.slice(start, end));
+}
+
+export function scanTitle(start: Position): Position | null {
+    const open = start.code;
+    if (open === null || (open !== 34 && open !== 39 && open !== 40)) return null;
+    const close: uint32 = open === 40 ? 41 : open;
+    let at = start.next();
+    if (at === null) return null;
+    while (true) {
+        const code = at.code;
+        if (code === null) return null;
+        if (code === close) return at.next();
+        if (code === 40 && open === 40) return null;
+        if (isEscape(at)) {
+            const moved = forward(at, 2);
+            if (moved === null) return null;
+            at = moved;
+        } else {
+            const moved = at.next();
+            if (moved === null) return null;
+            at = moved;
+        }
+    }
 }
 
 function digitValue(code: uint32, hex: boolean): uint32 | null {
@@ -79,128 +155,247 @@ function digitValue(code: uint32, hex: boolean): uint32 | null {
     return null;
 }
 
-function numericEnd(text: string, start: uint32): uint32 | null {
-    const mark = codeAt(text, start + 2);
-    const hex = mark === 120 || mark === 88;
-    const first = hex ? start + 3 : start + 2;
-    let i = first;
-    while (digitValue(codeAt(text, i), hex) !== null) i += 1;
-    if (i === first || i - first > (hex ? uint32(6) : uint32(7)) || codeAt(text, i) !== 59) return null;
-    return i + 1;
+function numericEnd(start: Position): Position | null {
+    const markPos = forward(start, 2);
+    if (markPos === null) return null;
+    const mark = markPos.code;
+    const hex = mark !== null && (mark === 120 || mark === 88);
+    let first = markPos;
+    if (hex) {
+        const afterMark = forward(start, 3);
+        if (afterMark === null) return null;
+        first = afterMark;
+    }
+    const limit: uint32 = hex ? 6 : 7;
+    let at = first;
+    let count: uint32 = 0;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
+        if (digitValue(code, hex) === null) break;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+        count += 1;
+    }
+    if (count === 0 || count > limit) return null;
+    const code = at.code;
+    if (code === null || code !== 59) return null;
+    return at.next();
 }
 
-export function scanEntity(text: string, start: uint32): uint32 | null {
-    if (codeAt(text, start) !== 38) return null;
-    if (codeAt(text, start + 1) === 35) return numericEnd(text, start);
-    let i = start + 1;
-    while (isLetter(codeAt(text, i)) || isDigit(codeAt(text, i))) i += 1;
-    if (i === start + 1 || codeAt(text, i) !== 59) return null;
-    if (namedEntity(slice(text, start + 1, i)) === null) return null;
-    return i + 1;
+export function scanEntity(text: string, start: Position): Position | null {
+    const first = start.code;
+    if (first === null || first !== 38) return null;
+    const next = start.next();
+    if (next === null) return null;
+    const nextCode = next.code;
+    if (nextCode !== null && nextCode === 35) return numericEnd(start);
+    let at = next;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
+        if (!isLetter(code) && !isDigit(code)) break;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+    }
+    if (at === next) return null;
+    const code = at.code;
+    if (code === null || code !== 59) return null;
+    if (namedEntity(text.slice(next, at)) === null) return null;
+    return at.next();
 }
 
-export function entityText(text: string, start: uint32, end: uint32): string {
-    if (codeAt(text, start + 1) !== 35) return namedEntity(slice(text, start + 1, end - 1)) ?? "";
-    const mark = codeAt(text, start + 2);
-    const hex = mark === 120 || mark === 88;
+export function entityText(text: string, start: Position, end: Position): string {
+    const body = start.next();
+    if (body === null) return "";
+    const last = end.previous();
+    if (last === null) return "";
+    const bodyCode = body.code;
+    if (bodyCode === null || bodyCode !== 35) return namedEntity(text.slice(body, last)) ?? "";
+    const markPos = forward(start, 2);
+    if (markPos === null) return "";
+    const mark = markPos.code;
+    const hex = mark !== null && (mark === 120 || mark === 88);
+    let first = markPos;
+    if (hex) {
+        const afterMark = forward(start, 3);
+        if (afterMark === null) return "";
+        first = afterMark;
+    }
+    const base: uint32 = hex ? 16 : 10;
     let value: uint32 = 0;
-    for (let i = hex ? start + 3 : start + 2; i < end - 1; i += 1) {
-        value = value * (hex ? uint32(16) : uint32(10)) + (digitValue(codeAt(text, i), hex) ?? 0);
+    let at = first;
+    while (at < last) {
+        const code = at.code;
+        if (code === null) break;
+        const digit: uint32 = digitValue(code, hex) ?? 0;
+        value = value * base + digit;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
     }
     return scalar(value);
 }
 
 export function unescape(text: string): string {
-    let output = builder();
-    let start: uint32 = 0;
-    let i: uint32 = 0;
-    while (i < length(text)) {
-        const code = codeAt(text, i);
-        if (code === 92 && isMark(codeAt(text, i + 1))) {
-            put(output, slice(text, start, i));
-            start = i + 1;
-            i += 2;
-            continue;
-        }
-        const entity = scanEntity(text, i);
-        if (entity !== null) {
-            put(output, slice(text, start, i));
-            put(output, entityText(text, i, entity));
-            start = entity;
-            i = entity;
-            continue;
-        }
-        i += 1;
-    }
-    put(output, slice(text, start, length(text)));
-    return finish(output);
-}
-
-function after(text: string, part: string, start: uint32): uint32 | null {
-    const found = find(text, part, start);
-    if (found === null) return null;
-    return found + length(part);
-}
-
-function scanAttribute(text: string, start: uint32): uint32 | null {
-    const first = codeAt(text, start);
-    if (!isLetter(first) && first !== 95 && first !== 58) return null;
-    let i = start + 1;
-    while (isLetter(codeAt(text, i)) || isDigit(codeAt(text, i)) || codeAt(text, i) === 95 || codeAt(text, i) === 58
-        || codeAt(text, i) === 45 || codeAt(text, i) === 46) i += 1;
-    const equals = skipWhite(text, i);
-    if (codeAt(text, equals) !== 61) return i;
-    i = skipWhite(text, equals + 1);
-    const quote = codeAt(text, i);
-    if (quote === 34) return after(text, "\"", i + 1);
-    if (quote === 39) return after(text, "'", i + 1);
-    const value = i;
-    while (i < length(text)) {
-        const code = codeAt(text, i);
-        if (isWhite(code) || code === 34 || code === 39 || code === 61 || code === 60 || code === 62 || code === 96) break;
-        i += 1;
-    }
-    if (i === value) return null;
-    return i;
-}
-
-export function scanElement(text: string, start: uint32): uint32 | null {
-    const closing = codeAt(text, start + 1) === 47;
-    let i = closing ? start + 2 : start + 1;
-    if (!isLetter(codeAt(text, i))) return null;
-    while (isLetter(codeAt(text, i)) || isDigit(codeAt(text, i)) || codeAt(text, i) === 45) i += 1;
+    let parts: string[] = [];
+    let start = text.start;
+    let at = text.start;
     while (true) {
-        const next = skipWhite(text, i);
-        const code = codeAt(text, next);
-        if (code === 62) return next + 1;
-        if (closing) return null;
-        if (code === 47) {
-            if (codeAt(text, next + 1) === 62) return next + 2;
-            return null;
+        const code = at.code;
+        if (code === null) break;
+        if (isEscape(at)) {
+            parts.add(text.slice(start, at));
+            const escaped = at.next();
+            if (escaped === null) break;
+            const moved = forward(at, 2);
+            if (moved === null) break;
+            start = escaped;
+            at = moved;
+            continue;
         }
-        if (next === i) return null;
-        const attribute = scanAttribute(text, next);
-        if (attribute === null) return null;
-        i = attribute;
+        const entity = scanEntity(text, at);
+        if (entity !== null) {
+            parts.add(text.slice(start, at));
+            parts.add(entityText(text, at, entity));
+            start = entity;
+            at = entity;
+            continue;
+        }
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
     }
+    parts.add(text.slice(start, text.end));
+    return parts.join("");
 }
 
-export function scanTag(text: string, start: uint32): uint32 | null {
-    const next = codeAt(text, start + 1);
-    if (next === 63) return after(text, "?>", start + 2);
-    if (next !== 33) return scanElement(text, start);
-    if (startsAt(text, "<!-->", start)) return start + 5;
-    if (startsAt(text, "<!--->", start)) return start + 6;
-    if (startsAt(text, "<!--", start)) return after(text, "-->", start + 4);
-    if (startsAt(text, "<![CDATA[", start)) return after(text, "]]>", start + 9);
-    if (isLetter(codeAt(text, start + 2))) return after(text, ">", start + 2);
+function quotedValue(text: string, quote: string, at: Position): Position | null {
+    const inside = at.next();
+    if (inside === null) return null;
+    return after(text, quote, inside);
+}
+
+function scanAttribute(text: string, start: Position): Position | null {
+    const first = start.code;
+    if (first === null || (!isLetter(first) && first !== 95 && first !== 58)) return null;
+    let at = start.next();
+    if (at === null) return null;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
+        if (!isLetter(code) && !isDigit(code) && code !== 95 && code !== 58
+            && code !== 45 && code !== 46) break;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+    }
+    const equals = skipWhite(at);
+    const equalsCode = equals.code;
+    if (equalsCode === null || equalsCode !== 61) return at;
+    const afterEquals = equals.next();
+    if (afterEquals === null) return null;
+    const valueStart = skipWhite(afterEquals);
+    const quote = valueStart.code;
+    if (quote !== null && quote === 34) return quotedValue(text, '"', valueStart);
+    if (quote !== null && quote === 39) return quotedValue(text, "'", valueStart);
+    const value = valueStart;
+    at = valueStart;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
+        if (isWhite(code) || code === 34 || code === 39 || code === 61
+            || code === 60 || code === 62 || code === 96) break;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+    }
+    if (at === value) return null;
+    return at;
+}
+
+function slashEnd(next: Position): Position | null {
+    const afterSlash = next.next();
+    if (afterSlash === null) return null;
+    const code = afterSlash.code;
+    if (code !== null && code === 62) return afterSlash.next();
     return null;
 }
 
-export function lineEnd(text: string, start: uint32): uint32 | null {
-    let i = start;
-    while (isBlank(codeAt(text, i))) i += 1;
-    if (i === length(text)) return i;
-    if (codeAt(text, i) === 10) return i + 1;
+export function scanElement(text: string, start: Position): Position | null {
+    const afterStart = start.next();
+    if (afterStart === null) return null;
+    const afterCode = afterStart.code;
+    const closing = afterCode !== null && afterCode === 47;
+    let at = afterStart;
+    if (closing) {
+        const afterSlash = forward(start, 2);
+        if (afterSlash === null) return null;
+        at = afterSlash;
+    }
+    const first = at.code;
+    if (first === null || !isLetter(first)) return null;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
+        if (!isLetter(code) && !isDigit(code) && code !== 45) break;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+    }
+    while (true) {
+        const next = skipWhite(at);
+        const code = next.code;
+        if (code !== null && code === 62) return next.next();
+        if (closing) return null;
+        if (code !== null && code === 47) return slashEnd(next);
+        if (next === at) return null;
+        const attribute = scanAttribute(text, next);
+        if (attribute === null) return null;
+        at = attribute;
+    }
+}
+
+export function scanTag(text: string, start: Position): Position | null {
+    const afterStart = start.next();
+    if (afterStart === null) return null;
+    const next = afterStart.code;
+    if (next !== null && next === 63) {
+        const from = forward(start, 2);
+        if (from === null) return null;
+        return after(text, "?>", from);
+    }
+    if (next === null) return scanElement(text, start);
+    if (next !== 33) return scanElement(text, start);
+    const comment = start.after("<!-->");
+    if (comment !== null) return comment;
+    const comment2 = start.after("<!--->");
+    if (comment2 !== null) return comment2;
+    const openComment = start.after("<!--");
+    if (openComment !== null) return after(text, "-->", openComment);
+    const openCdata = start.after("<![CDATA[");
+    if (openCdata !== null) return after(text, "]]>", openCdata);
+    const from = forward(start, 2);
+    if (from === null) return null;
+    const code = from.code;
+    if (code !== null && isLetter(code)) return after(text, ">", from);
+    return null;
+}
+
+export function lineEnd(start: Position): Position | null {
+    let at = start;
+    while (true) {
+        const code = at.code;
+        if (code === null) break;
+        if (!isBlank(code)) break;
+        const moved = at.next();
+        if (moved === null) break;
+        at = moved;
+    }
+    const code = at.code;
+    if (code === null) return at;
+    if (code === 10) return at.next();
     return null;
 }

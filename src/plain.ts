@@ -1,75 +1,87 @@
-import { isWhite, skipWhite, trimEnd } from "./characters.js";
-import { builder, codeAt, find, finish, length, put, slice, startsAt } from "./native/text.js";
+// HTML as plain text, without links, word counts and first paragraphs.
+import { isWhite, skipWhite, trimEnd } from "./characters";
 
-// HTML without its elements. The end of a paragraph becomes a new line, and
-// a run of space becomes its first character.
 export function plainText(text: string): string {
-    if (find(text, "<", 0) === null && find(text, ">", 0) === null) return text;
-    let output = builder();
+    if (text.find("<") === null && text.find(">") === null) return text;
+    let parts: string[] = [];
     let space = false;
-    let i: uint32 = 0;
-    while (i < length(text)) {
-        const code = codeAt(text, i);
-        const line = startsAt(text, "</p>", i) || startsAt(text, "<br>", i) || startsAt(text, "<br />", i);
-        if (code === 60) {
-            const close = find(text, ">", i);
+    let at = text.start;
+    while (at < text.end) {
+        const code = at.code;
+        if (code === null) break;
+        const current = at;
+        const open = code === "<".code;
+        let line = false;
+        if (open) {
+            line = at.after("</p>") !== null || at.after("<br>") !== null
+                || at.after("<br />") !== null;
+            const close = text.find(">", at);
             if (close === null) break;
-            i = close + 1;
-        } else i += 1;
+            at = close.next() ?? text.end;
+        } else {
+            at = at.next() ?? text.end;
+        }
         const white = line || isWhite(code);
-        if (white && !space) put(output, line ? "\n" : " ");
-        if (!white && code !== 60 && code !== 62) put(output, slice(text, i - 1, i));
-        if (white || code !== 60) space = white;
+        if (white && !space) parts.add(line ? "\n" : " ");
+        if (!white && !open && code !== ">".code) parts.add(text.slice(current, at));
+        if (white || !open) space = white;
     }
-    return finish(output);
+    return parts.join("");
 }
 
-// HTML without its links. Their text stays.
 export function withoutLinks(html: string): string {
-    if (find(html, "<a ", 0) === null) return html;
-    let output = builder();
-    let start: uint32 = 0;
+    if (html.find("<a ") === null) return html;
+    let parts: string[] = [];
+    let start = html.start;
     while (true) {
-        const open = find(html, "<a ", start);
-        const close = find(html, "</a>", start);
-        const next = open === null ? close : close === null || open < close ? open : close;
+        const open = html.find("<a ", start);
+        const close = html.find("</a>", start);
+        let next: Position | null = open;
+        if (next === null) next = close;
+        else if (close !== null && close < next) next = close;
         if (next === null) break;
-        put(output, slice(html, start, next));
-        start = (find(html, ">", next) ?? length(html) - 1) + 1;
+        parts.add(html.slice(start, next));
+        const gt = html.find(">", next);
+        start = gt === null ? html.end : gt.next() ?? html.end;
     }
-    put(output, slice(html, start, length(html)));
-    return finish(output);
+    parts.add(html.slice(start));
+    return parts.join("");
 }
 
 export function countWords(text: string): uint32 {
     let words: uint32 = 0;
-    let i = skipWhite(text, 0);
-    while (i < length(text)) {
+    let at = skipWhite(text.start);
+    while (at < text.end) {
         words += 1;
-        while (i < length(text) && !isWhite(codeAt(text, i))) i += 1;
-        i = skipWhite(text, i);
+        while (at < text.end) {
+            const code = at.code;
+            if (code === null || isWhite(code)) break;
+            at = at.next() ?? text.end;
+        }
+        at = skipWhite(at);
     }
     return words;
 }
 
 export function trimmed(text: string): string {
-    const start = skipWhite(text, 0);
-    return start === length(text) ? "" : slice(text, start, trimEnd(text, start));
+    const start = skipWhite(text.start);
+    return start === text.end ? "" : text.slice(start, trimEnd(text, start));
 }
 
-// The first paragraphs of an HTML text that together have enough words.
 export function firstParagraphs(html: string, enough: uint32): string {
     let words: uint32 = 0;
-    let position: uint32 = 0;
-    let end: uint32 = 0;
+    let position = html.start;
+    let end: Position | null = null;
     while (words < enough) {
-        const open = find(html, "<p", position);
+        const open = html.find("<p", position);
         if (open === null) break;
-        const close = find(html, "</p>", open);
+        const close = html.find("</p>", open);
         if (close === null) break;
-        words += countWords(plainText(slice(html, open, close)));
-        end = close + 4;
-        position = end;
+        words += countWords(plainText(html.slice(open, close)));
+        const after = close.after("</p>") ?? html.end;
+        end = after;
+        position = after;
     }
-    return trimmed(end === 0 || words < enough ? html : slice(html, 0, end));
+    if (end === null || words < enough) return trimmed(html);
+    return trimmed(html.slice(html.start, end));
 }

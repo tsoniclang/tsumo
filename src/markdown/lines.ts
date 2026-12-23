@@ -1,15 +1,23 @@
-import { append, createList, type List } from "../native/list.js";
-import { codeAt, find, length, slice } from "../native/text.js";
+// Splits a text into its lines without the line ends.
 
-export function splitLines(text: string): List<string> {
-    let lines = createList<string>();
-    const end = length(text);
-    let start: uint32 = 0;
+export function splitLines(text: string): string[] {
+    let lines: string[] = [];
+    const end = text.end;
+    let start = text.start;
     while (start < end) {
-        const next = find(text, "\n", start) ?? end;
-        const stop = next > start && codeAt(text, next - 1) === 13 ? next - 1 : next;
-        append(lines, slice(text, start, stop));
-        start = next + 1;
+        const next = text.find("\n", start) ?? end;
+        let stop = next;
+        if (next > start) {
+            const before = next.previous();
+            if (before !== null) {
+                const code = before.code;
+                if (code !== null && code === "\r".code) stop = before;
+            }
+        }
+        lines.add(text.slice(start, stop));
+        const after = next.next();
+        if (after === null) break;
+        start = after;
     }
     return move(lines);
 }

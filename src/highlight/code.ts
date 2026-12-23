@@ -1,18 +1,97 @@
-import { isDigit, isLetter, isWhite } from "../characters.js";
-import { builder, codeAt, find, finish, length, lower, put, slice, startsAt } from "../native/text.js";
-import { annotation, attribute, builtin, className, comment, constant, directive, functionName, keyword, type Kind, type Lines, mark, number, operator,
-    type Painter, plain, tagName, text, typeName, variable } from "./painter.js";
+// Paints code of word-based languages, HTML and XML.
+import { isDigit, isLetter, isWhite } from "../characters";
+import {
+    annotation,
+    attribute,
+    builtin,
+    className,
+    comment,
+    constant,
+    directive,
+    functionName,
+    keyword,
+    type Kind,
+    type Lines,
+    mark,
+    number,
+    operator,
+    type Painter,
+    plain,
+    tagName,
+    text,
+    typeName,
+    variable
+} from "./painter";
 
-// Words are written with a space on both sides of each.
-function has(words: string, word: string): boolean {
-    let part = builder();
-    put(part, " ");
-    put(part, word);
-    put(part, " ");
-    return find(words, finish(part), 0) !== null;
+function advance(at: Position, count: uint32): Position {
+    let current = at;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const next = current.next();
+        if (next === null) break;
+        current = next;
+    }
+    return current;
 }
 
-function isWord(code: uint32): boolean { return isLetter(code) || isDigit(code) || code === 95 || code > 127; }
+function isWord(code: uint32): boolean {
+    return isLetter(code) || isDigit(code) || code === '_'.code || code > '\x7f'.code;
+}
+
+function wordEnd(from: Position): Position {
+    let at = from;
+    while (true) {
+        const code = at.code;
+        if (code === null || !isWord(code)) return at;
+        at = advance(at, 1);
+    }
+}
+
+function numberEnd(from: Position): Position {
+    let at = from;
+    while (true) {
+        const code = at.code;
+        if (code === null) return at;
+        if (isWord(code)) {
+            at = advance(at, 1);
+            continue;
+        }
+        if (at.after('.') === null) return at;
+        const next = at.next();
+        if (next === null) return at;
+        const nextCode = next.code;
+        if (nextCode === null || !isDigit(nextCode)) return at;
+        at = advance(at, 1);
+    }
+}
+
+function annotationEnd(from: Position): Position {
+    let at = from;
+    while (true) {
+        const code = at.code;
+        if (code === null) return at;
+        if (!isWord(code) && code !== '-'.code) return at;
+        at = advance(at, 1);
+    }
+}
+
+function variableEnd(source: string, from: Position): Position {
+    let at = from;
+    if (at.after('{') !== null) {
+        const close = source.find('}', at);
+        at = advance(close ?? at, 1);
+    }
+    return wordEnd(at);
+}
+
+function markupWordEnd(from: Position): Position {
+    let at = from;
+    while (true) {
+        const code = at.code;
+        if (code === null) return at;
+        if (!isWord(code) && code !== '-'.code && code !== ':'.code) return at;
+        at = advance(at, 1);
+    }
+}
 
 // How a language that is made of words, texts and signs is written.
 export class Code {
@@ -28,8 +107,8 @@ export class Code {
     readonly capitals: boolean;     // words with a capital are names of types
     readonly folded: boolean;       // case does not matter
 
-    constructor(line: string, open: string, close: string, quotes: string, long: string, keywords: string, types: string,
-        constants: string, builtins: string, capitals: boolean, folded: boolean) {
+    constructor(line: string, open: string, close: string, quotes: string, long: string,
+        keywords: string, types: string, constants: string, builtins: string, capitals: boolean, folded: boolean) {
         this.line = line;
         this.open = open;
         this.close = close;
@@ -44,74 +123,88 @@ export class Code {
     }
 
     private kindOf(word: string, next: uint32): Kind {
-        const name = this.folded ? lower(word) : word;
-        if (has(this.keywords, name)) return keyword;
-        if (has(this.constants, name)) return constant;
-        if (has(this.types, name)) return typeName;
-        if (has(this.builtins, name)) return builtin;
-        const first = codeAt(word, 0);
-        if (this.capitals && first >= 65 && first <= 90) return className;
-        return next === 40 ? functionName : plain;
+        const name = this.folded ? word.lower() : word;
+        if (this.keywords.contains(' ' + name + ' ')) return keyword;
+        if (this.constants.contains(' ' + name + ' ')) return constant;
+        if (this.types.contains(' ' + name + ' ')) return typeName;
+        if (this.builtins.contains(' ' + name + ' ')) return builtin;
+        const first = word.start.code;
+        if (this.capitals && first !== null && first >= 'A'.code && first <= 'Z'.code) return className;
+        return next === '('.code ? functionName : plain;
     }
 
-    private quotedEnd(source: string, start: uint32): uint32 {
-        const quote = slice(source, start, start + 1);
-        const triple = slice(source, start, start + 3 > length(source) ? length(source) : start + 3);
-        const many = triple === "\"\"\"" || triple === "'''";
-        const end = many ? triple : quote;
-        const lines = many || find(this.long, quote, 0) !== null;
-        let i = start + length(end);
-        while (i < length(source) && !startsAt(source, end, i)) {
-            if (!lines && codeAt(source, i) === 10) return i;
-            const step: uint32 = codeAt(source, i) === 92 ? 2 : 1;
-            i += step;
+    private quotedEnd(source: string, start: Position): Position {
+        const afterFirst = advance(start, 1);
+        const quote = source.slice(start, afterFirst);
+        const many = start.after('\x22\x22\x22') !== null || start.after('\x27\x27\x27') !== null;
+        const end = many ? quote + quote + quote : quote;
+        const lines = many || this.long.contains(quote);
+        let at = advance(start, end.characterCount);
+        while (at < source.end && at.after(end) === null) {
+            const code = at.code ?? 0;
+            if (!lines && code === '\n'.code) return at;
+            const step: uint32 = code === '\\'.code ? 2 : 1;
+            at = advance(at, step);
         }
-        const stop = i + length(end);
-        return stop > length(source) ? length(source) : stop;
+        return at.after(end) ?? source.end;
     }
 
     // Where the comment ends that starts at a position, or null if none does.
-    private commentEnd(source: string, start: uint32): uint32 | null {
-        const spaced = this.line !== "#" || start === 0 || isWhite(codeAt(source, start - 1));
-        if (this.line !== "" && spaced && startsAt(source, this.line, start)) return find(source, "\n", start) ?? length(source);
-        if (this.open === "" || !startsAt(source, this.open, start)) return null;
-        const close = find(source, this.close, start + length(this.open));
-        return close === null ? length(source) : close + length(this.close);
+    private commentEnd(source: string, start: Position): Position | null {
+        let spaced = this.line !== '#';
+        if (!spaced) {
+            const before = start.previous();
+            if (before === null) {
+                spaced = true;
+            } else {
+                const code = before.code;
+                spaced = code !== null && isWhite(code);
+            }
+        }
+        if (this.line !== '' && spaced && start.after(this.line) !== null) {
+            return source.find('\n', start) ?? source.end;
+        }
+        if (this.open === '') return null;
+        const afterOpen = start.after(this.open);
+        if (afterOpen === null) return null;
+        const close = source.find(this.close, afterOpen);
+        if (close === null) return source.end;
+        return close.after(this.close) ?? source.end;
     }
 
     paint<Chosen extends Lines>(source: string, painter: mut<Painter<Chosen>>): void {
-        let i: uint32 = 0;
-        while (i < length(source)) {
-            const code = codeAt(source, i);
-            const start = i;
-            const noted = this.commentEnd(source, i);
+        let at = source.start;
+        while (at < source.end) {
+            const code = at.code ?? 0;
+            const afterOne = advance(at, 1);
+            const nextCode = afterOne.code ?? 0;
+            const start = at;
+            const noted = this.commentEnd(source, at);
             let kind = plain;
             if (noted !== null) {
-                i = noted;
+                at = noted;
                 kind = comment;
-            } else if (find(this.quotes, slice(source, i, i + 1), 0) !== null) {
-                i = this.quotedEnd(source, i);
+            } else if (this.quotes.contains(source.slice(start, afterOne))) {
+                at = this.quotedEnd(source, start);
                 kind = text;
             } else if (isDigit(code)) {
-                while (isWord(codeAt(source, i)) || (codeAt(source, i) === 46 && isDigit(codeAt(source, i + 1)))) i += 1;
+                at = numberEnd(at);
                 kind = number;
             } else if (isWord(code)) {
-                while (isWord(codeAt(source, i))) i += 1;
-                kind = this.kindOf(slice(source, start, i), codeAt(source, i));
-            } else if (code === 64 && isLetter(codeAt(source, i + 1))) {
-                i += 1;
-                while (isWord(codeAt(source, i)) || codeAt(source, i) === 45) i += 1;
+                at = wordEnd(at);
+                kind = this.kindOf(source.slice(start, at), at.code ?? 0);
+            } else if (code === '@'.code && isLetter(nextCode)) {
+                at = annotationEnd(afterOne);
                 kind = annotation;
-            } else if (code === 36 && (isWord(codeAt(source, i + 1)) || codeAt(source, i + 1) === 123)) {
-                i += 1;
-                if (codeAt(source, i) === 123) i = (find(source, "}", i) ?? i) + 1;
-                while (isWord(codeAt(source, i))) i += 1;
+            } else if (code === '$'.code && (isWord(nextCode) || nextCode === '{'.code)) {
+                at = variableEnd(source, afterOne);
                 kind = variable;
             } else {
-                i += 1;
-                kind = isWhite(code) ? plain : find("(){}[];,.", slice(source, start, i), 0) !== null ? mark : operator;
+                at = afterOne;
+                const part = source.slice(start, at);
+                kind = isWhite(code) ? plain : '(){}[];,.'.contains(part) ? mark : operator;
             }
-            painter.paint(kind, slice(source, start, i));
+            painter.paint(kind, source.slice(start, at));
         }
     }
 }
@@ -119,46 +212,56 @@ export class Code {
 // HTML and XML.
 export class Elements {
     paint<Chosen extends Lines>(source: string, painter: mut<Painter<Chosen>>): void {
-        let i: uint32 = 0;
-        while (i < length(source)) {
-            const start = i;
-            const next = codeAt(source, i + 1);
-            if (startsAt(source, "<!--", i)) {
-                const close = find(source, "-->", i);
-                i = close === null ? length(source) : close + 3;
-                painter.paint(comment, slice(source, start, i));
-            } else if (codeAt(source, i) === 60 && (next === 33 || next === 63)) {
-                i = (find(source, ">", i) ?? length(source) - 1) + 1;
-                painter.paint(directive, slice(source, start, i));
-            } else if (codeAt(source, i) === 60 && (isLetter(next) || next === 47)) i = this.tag<Chosen>(source, i, painter);
-            else {
-                i = find(source, "<", i + 1) ?? length(source);
-                painter.paint(plain, slice(source, start, i));
+        let at = source.start;
+        while (at < source.end) {
+            const start = at;
+            const code = at.code ?? 0;
+            const afterOne = advance(at, 1);
+            const nextCode = afterOne.code ?? 0;
+            if (at.after('<!--') !== null) {
+                const close = source.find('-->', at);
+                at = close === null ? source.end : advance(close, 3);
+                painter.paint(comment, source.slice(start, at));
+            } else if (code === '<'.code && (nextCode === '!'.code || nextCode === '?'.code)) {
+                const close = source.find('>', at);
+                at = close === null ? source.end : advance(close, 1);
+                painter.paint(directive, source.slice(start, at));
+            } else if (code === '<'.code && (isLetter(nextCode) || nextCode === '/'.code)) {
+                at = this.tag<Chosen>(source, at, painter);
+            } else {
+                at = source.find('<', afterOne) ?? source.end;
+                painter.paint(plain, source.slice(start, at));
             }
         }
     }
 
-    private tag<Chosen extends Lines>(source: string, start: uint32, painter: mut<Painter<Chosen>>): uint32 {
-        let i = start + (codeAt(source, start + 1) === 47 ? uint32(2) : uint32(1));
-        painter.paint(mark, slice(source, start, i));
+    private tag<Chosen extends Lines>(source: string, start: Position, painter: mut<Painter<Chosen>>): Position {
+        const afterMark = advance(start, 1);
+        const slash = afterMark.after('/') !== null;
+        let at = slash ? advance(afterMark, 1) : afterMark;
+        painter.paint(mark, source.slice(start, at));
         let first = true;
-        while (i < length(source) && codeAt(source, i) !== 62) {
-            const from = i;
-            const code = codeAt(source, i);
-            if (code === 34 || code === 39) {
-                i = (find(source, slice(source, i, i + 1), i + 1) ?? length(source) - 1) + 1;
-                painter.paint(text, slice(source, from, i));
-            } else if (isWord(code) || code === 58) {
-                while (isWord(codeAt(source, i)) || codeAt(source, i) === 45 || codeAt(source, i) === 58) i += 1;
-                painter.paint(first ? tagName : attribute, slice(source, from, i));
+        while (at < source.end && at.after('>') === null) {
+            const from = at;
+            const code = at.code ?? 0;
+            if (code === '\x22'.code || code === '\x27'.code) {
+                const afterQuote = advance(from, 1);
+                const quote = source.slice(from, afterQuote);
+                const close = source.find(quote, afterQuote);
+                at = close === null ? source.end : advance(close, 1);
+                painter.paint(text, source.slice(from, at));
+            } else if (isWord(code) || code === ':'.code) {
+                at = markupWordEnd(at);
+                painter.paint(first ? tagName : attribute, source.slice(from, at));
                 first = false;
             } else {
-                i += 1;
-                painter.paint(code === 61 ? operator : isWhite(code) ? plain : mark, slice(source, from, i));
+                at = advance(at, 1);
+                painter.paint(code === '='.code ? operator : isWhite(code) ? plain : mark, source.slice(from, at));
             }
         }
-        if (i < length(source)) i += 1;
-        painter.paint(mark, slice(source, i - 1, i));
-        return i;
+        if (at < source.end) at = advance(at, 1);
+        const last = at.previous();
+        if (last !== null) painter.paint(mark, source.slice(last, at));
+        return at;
     }
 }
