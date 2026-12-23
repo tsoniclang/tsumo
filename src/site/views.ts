@@ -4,12 +4,13 @@ import { Resource, Stored } from "../assets/resource";
 import { textIn } from "../data/read";
 import { absoluteAddress } from "../functions/address";
 import { withoutParagraph } from "../functions/markup";
-import { endingOf, firstName, folderOf, follow, joinPath, lastName, split, withoutEnding } from "../paths";
+import { endingOf, firstName, folderOf, joinPath, lastName, withoutEnding } from "../paths";
 import { Source } from "../source";
 import type { Arguments } from "../template/run";
 import { show } from "../template/show";
 import { storeValue } from "../template/store";
 import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../template/value";
+import { pageAt, settingOf } from "./finding";
 import type { Library, MenuEntry } from "./library";
 import { fileAddress, siteAddress } from "./links";
 import type { Page } from "./page";
@@ -50,46 +51,6 @@ function regular(page: Page): boolean { return page.kind === "page"; }
 function listed(page: Page): boolean { return page.kind === "page" || page.kind === "section"; }
 function every(page: Page): boolean { return true; }
 
-// Finds a setting by a path such as `author.name`.
-export function settingOf(table: Table, path: string): Value {
-    const direct = table.get(path);
-    if (direct !== null) return move(direct);
-    const names = split(path, ".");
-    let value = table.get(names[0]);
-    for (let i: uint32 = 1; i < names.count; i += 1) {
-        if (!is<Shared<Table>>(value)) return null;
-        const next = value.value.get(names[i]);
-        value = move(next);
-    }
-    return move(value);
-}
-
-function findPage(book: Book, path: string, from: string): Value {
-    const library: borrow<Library> = book.library.value;
-    const plain = endingOf(path) === "md" ? withoutEnding(path) : path;
-    if (codeSlash(plain)) {
-        const full = plain.characterCount > 1 ? "/" + (follow("", plain) ?? "") : "/";
-        return optionalPage(book, library.find(full));
-    }
-    const near = library.find("/" + (follow(from, plain) ?? ""))
-        ?? library.find("/" + (follow(folderOf(from), plain) ?? ""))
-        ?? library.find("/" + (follow("", plain) ?? ""));
-    return optionalPage(book, near ?? onlyNamed(library, plain));
-}
-
-// The page with a name, if no other page in the site has the same one.
-function onlyNamed(library: Library, name: string): uint32 | null {
-    let found: uint32 | null = null;
-    for (let id: uint32 = 0; id < library.size(); id += 1) {
-        if (lastName(library.page(id).path) !== name.lower()) continue;
-        if (found !== null) return null;
-        found = id;
-    }
-    return found;
-}
-
-function codeSlash(path: string): boolean { return path.startsWith("/"); }
-
 // Names a value that has a fixed set of members.
 function put(table: mut<Table>, name: string, value: owned<Value>): void { table.set(name, move(value)); }
 
@@ -123,7 +84,7 @@ class PageView implements Subject {
         const relative = page.path.slice(page.path.start.next() ?? page.path.end);
         const target = end === address.start
             ? pageValue(this.book, this.id)
-            : findPage(this.book, address.slice(address.start, end), relative);
+            : optionalPage(this.book, pageAt(this.library(), address.slice(address.start, end), relative));
         if (!is<Shared<Subject>>(target)) input.fail("there is no page " + address);
         const place = target.value.member(absolute ? "Permalink" : "RelPermalink", input);
         return show(place) + address.slice(end);
@@ -351,7 +312,7 @@ class PageView implements Subject {
         if (name === "Categories") return this.names("categories");
         if (name === "GetPage") {
             const path = page.path.slice(page.path.start.next() ?? page.path.end);
-            return findPage(this.book, input.text(0), path);
+            return optionalPage(this.book, pageAt(this.library(), input.text(0), path));
         }
         if (name === "Resources") return this.resources();
         if (name === "Data") return this.data();
@@ -594,7 +555,7 @@ class SiteView implements Subject {
         if (name === "Language") return languageOf(library);
         if (name === "Languages") return itemsOf([]);
         if (name === "Lastmod" || name === "LastChange") return library.page(home).changed;
-        if (name === "GetPage") return findPage(this.book, input.text(0), "");
+        if (name === "GetPage") return optionalPage(this.book, pageAt(library, input.text(0), ""));
         if (name === "Mounts") return this.mounts();
         if (name === "Store") return storeValue(1);
         if (name === "IsServer") return false;
