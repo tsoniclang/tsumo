@@ -1,7 +1,7 @@
 // Equality and ordering of template values, and the comparisons that templates can call.
 import type { Resource } from "../assets/resource";
 import { readFloat } from "../numbers";
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import { asFloat } from "../template/run";
 import type { Arguments } from "../template/run";
 import { show } from "../template/show";
@@ -99,13 +99,13 @@ function choose(input: mut<Arguments>): Value {
 }
 
 export function addCompare(operations: mut<Operations>, many: uint32): void {
-    operations.add("eq compare.Eq", 2, many, isEqual);
-    operations.add("ne compare.Ne", 2, many, (input: mut<Arguments>): Value => all(input, isDifferent));
-    operations.add("lt compare.Lt", 2, many, (input: mut<Arguments>): Value => all(input, isLess));
-    operations.add("le compare.Le", 2, many, (input: mut<Arguments>): Value => all(input, isAtMost));
-    operations.add("gt compare.Gt", 2, many, (input: mut<Arguments>): Value => all(input, isGreater));
-    operations.add("ge compare.Ge", 2, many, (input: mut<Arguments>): Value => all(input, isAtLeast));
-    operations.add("not", 1, 1, notValue);
-    operations.add("cond compare.Conditional", 3, 3, choose);
-    operations.add("default compare.Default", 1, 2, isDefault);
+    operations.entries.add(new Entry("eq compare.Eq", 2, many, isEqual));
+    operations.entries.add(new Entry("ne compare.Ne", 2, many, (input: mut<Arguments>): Value => all(input, isDifferent)));
+    operations.entries.add(new Entry("lt compare.Lt", 2, many, (input: mut<Arguments>): Value => all(input, isLess)));
+    operations.entries.add(new Entry("le compare.Le", 2, many, (input: mut<Arguments>): Value => all(input, isAtMost)));
+    operations.entries.add(new Entry("gt compare.Gt", 2, many, (input: mut<Arguments>): Value => all(input, isGreater)));
+    operations.entries.add(new Entry("ge compare.Ge", 2, many, (input: mut<Arguments>): Value => all(input, isAtLeast)));
+    operations.entries.add(new Entry("not", 1, 1, notValue));
+    operations.entries.add(new Entry("cond compare.Conditional", 3, 3, choose));
+    operations.entries.add(new Entry("default compare.Default", 1, 2, isDefault));
 }

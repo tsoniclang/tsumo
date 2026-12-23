@@ -3,7 +3,7 @@ import { pathEnd } from "../addresses";
 import { isFile, readText } from "../files";
 import { endingOf, endsWith, folderOf, follow, joinPath, lastName, withoutEnding } from "../paths";
 import { encodeAddress } from "../template/escape";
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import type { Arguments } from "../template/run";
 import { show } from "../template/show";
 import { Table, tableOf, type Value } from "../template/value";
@@ -129,17 +129,17 @@ function readFile(input: mut<Arguments>): Value {
 }
 
 export function addPaths(operations: mut<Operations>, many: uint32): void {
-    operations.add("path.Join", 1, many, (input: mut<Arguments>): Value => joined(input));
-    operations.add("path.Clean", 1, 1, (input: mut<Arguments>): Value => cleaned(input.text(0)));
-    operations.add("path.Base", 1, 1, (input: mut<Arguments>): Value => lastName(input.text(0)));
-    operations.add("path.BaseName", 1, 1,
-        (input: mut<Arguments>): Value => withoutEnding(lastName(input.text(0))));
-    operations.add("path.Dir", 1, 1, (input: mut<Arguments>): Value => folder(input.text(0)));
-    operations.add("path.Ext", 1, 1, (input: mut<Arguments>): Value => ending(input.text(0)));
-    operations.add("urls.JoinPath", 1, many, joinedAddress);
-    operations.add("urls.Parse", 1, 1, parsed);
-    operations.add("querify collections.Querify", 1, many, query);
-    operations.add("readFile os.ReadFile", 1, 1, readFile);
-    operations.add("fileExists os.FileExists", 1, 1,
-        (input: mut<Arguments>): Value => isFile(fileOf(input)));
+    operations.entries.add(new Entry("path.Join", 1, many, (input: mut<Arguments>): Value => joined(input)));
+    operations.entries.add(new Entry("path.Clean", 1, 1, (input: mut<Arguments>): Value => cleaned(input.text(0))));
+    operations.entries.add(new Entry("path.Base", 1, 1, (input: mut<Arguments>): Value => lastName(input.text(0))));
+    operations.entries.add(new Entry("path.BaseName", 1, 1,
+        (input: mut<Arguments>): Value => withoutEnding(lastName(input.text(0)))));
+    operations.entries.add(new Entry("path.Dir", 1, 1, (input: mut<Arguments>): Value => folder(input.text(0))));
+    operations.entries.add(new Entry("path.Ext", 1, 1, (input: mut<Arguments>): Value => ending(input.text(0))));
+    operations.entries.add(new Entry("urls.JoinPath", 1, many, joinedAddress));
+    operations.entries.add(new Entry("urls.Parse", 1, 1, parsed));
+    operations.entries.add(new Entry("querify collections.Querify", 1, many, query));
+    operations.entries.add(new Entry("readFile os.ReadFile", 1, 1, readFile));
+    operations.entries.add(new Entry("fileExists os.FileExists", 1, 1,
+        (input: mut<Arguments>): Value => isFile(fileOf(input))));
 }

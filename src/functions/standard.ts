@@ -1,6 +1,6 @@
 // Owns the standard template operations and the site's partial, reference and translation functions.
 import { report } from "../files";
-import { many, Operations } from "../template/operations";
+import { Entry, many, Operations } from "../template/operations";
 import { Arguments } from "../template/run";
 import { jsonOf, show } from "../template/show";
 import { storeValue } from "../template/store";
@@ -14,7 +14,8 @@ import { addMath } from "./math";
 import { addData } from "./data";
 import { addPaths } from "./paths";
 import { addResources } from "./resources";
-import { addText, format } from "./text";
+import { addText } from "./text";
+import { format } from "./format";
 import { addTime } from "./time";
 
 function partial(input: mut<Arguments>): Value {
@@ -78,20 +79,21 @@ export function standardOperations(): Operations {
     addResources(operations);
     addPaths(operations, many);
     addData(operations);
-    operations.add("warnf fmt.Warnf", 1, many, (input: mut<Arguments>): Value => {
+    operations.entries.add(new Entry("warnf fmt.Warnf", 1, many, (input: mut<Arguments>): Value => {
         report(format(input));
         return "";
-    });
-    operations.add("partial partials.Include", 1, 2, partial);
-    operations.add("partialCached partials.IncludeCached", 2, many, keptPartial);
-    operations.add("templates.Exists", 1, 1,
-        (input: mut<Arguments>): Value => input.templates.find(input.text(0)) !== null);
-    operations.add("newScratch collections.NewScratch", 0, 0,
-        (input: mut<Arguments>): Value => storeValue(input.state.addStore()));
-    operations.add("ref urls.Ref", 2, 2, (input: mut<Arguments>): Value => ask(input, "Ref"));
-    operations.add("relref urls.RelRef", 2, 2, (input: mut<Arguments>): Value => ask(input, "RelRef"));
-    operations.add("i18n T lang.Translate", 1, 2, translation);
-    operations.add("site", 0, 0, (input: mut<Arguments>): Value => copy(input.templates.site));
-    operations.add("hugo", 0, 0, (input: mut<Arguments>): Value => copy(input.templates.program));
+    }));
+    operations.entries.add(new Entry("partial partials.Include", 1, 2, partial));
+    operations.entries.add(new Entry("partialCached partials.IncludeCached", 2, many, keptPartial));
+    operations.entries.add(new Entry("templates.Exists", 1, 1,
+        (input: mut<Arguments>): Value => input.templates.find(input.text(0)) !== null));
+    operations.entries.add(new Entry("newScratch collections.NewScratch", 0, 0,
+        (input: mut<Arguments>): Value => storeValue(input.state.addStore())));
+    operations.entries.add(new Entry("ref urls.Ref", 2, 2, (input: mut<Arguments>): Value => ask(input, "Ref")));
+    operations.entries.add(new Entry("relref urls.RelRef", 2, 2, (input: mut<Arguments>): Value => ask(input, "RelRef")));
+    operations.entries.add(new Entry("i18n T lang.Translate", 1, 2, translation));
+    operations.entries.add(new Entry("site", 0, 0, (input: mut<Arguments>): Value => copy(input.templates.site)));
+    operations.entries.add(new Entry("hugo", 0, 0, (input: mut<Arguments>): Value => copy(input.templates.program)));
+    operations.indexNames();
     return move(operations);
 }

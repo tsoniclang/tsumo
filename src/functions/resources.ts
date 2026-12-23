@@ -9,7 +9,7 @@ import { bytesOfHex, encodeBase64 } from "../encoding";
 import { Output } from "../output";
 import { endingOf } from "../paths";
 import { Source } from "../source";
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import { parseTemplate } from "../template/parse";
 import { Outside } from "../template/place";
 import type { Arguments } from "../template/run";
@@ -131,15 +131,15 @@ function executed(input: mut<Arguments>): Value {
 }
 
 export function addResources(operations: mut<Operations>): void {
-    operations.add("resources.Get", 1, 1, get);
-    operations.add("resources.Match", 1, 1, match);
-    operations.add("resources.GetMatch", 1, 1, firstMatch);
-    operations.add("resources.FromString", 2, 2, (input: mut<Arguments>): Value => {
+    operations.entries.add(new Entry("resources.Get", 1, 1, get));
+    operations.entries.add(new Entry("resources.Match", 1, 1, match));
+    operations.entries.add(new Entry("resources.GetMatch", 1, 1, firstMatch));
+    operations.entries.add(new Entry("resources.FromString", 2, 2, (input: mut<Arguments>): Value => {
         return made(input.text(0), input.text(1));
-    });
-    operations.add("resources.Concat", 2, 2, joined);
-    operations.add("resources.Copy", 2, 2, renamed);
-    operations.add("resources.ExecuteAsTemplate", 3, 3, executed);
-    operations.add("fingerprint resources.Fingerprint", 1, 2, fingerprint);
-    operations.add("minify resources.Minify", 1, 1, minify);
+    }));
+    operations.entries.add(new Entry("resources.Concat", 2, 2, joined));
+    operations.entries.add(new Entry("resources.Copy", 2, 2, renamed));
+    operations.entries.add(new Entry("resources.ExecuteAsTemplate", 3, 3, executed));
+    operations.entries.add(new Entry("fingerprint resources.Fingerprint", 1, 2, fingerprint));
+    operations.entries.add(new Entry("minify resources.Minify", 1, 1, minify));
 }

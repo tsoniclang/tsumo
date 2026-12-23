@@ -1,5 +1,5 @@
 // The time functions that templates can call.
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import type { Arguments } from "../template/run";
 import { Named } from "../template/value";
 import type { Value } from "../template/value";
@@ -50,10 +50,10 @@ export function momentMember(time: Moment, name: string, input: mut<Arguments>):
 }
 
 export function addTime(operations: mut<Operations>): void {
-    operations.add("now time.Now", 0, 0, (input: mut<Arguments>): Value => new Moment(input.templates.now, 0, 0));
-    operations.add("time time.AsTime", 1, 2, (input: mut<Arguments>): Value => timeAt(input, 0));
-    operations.add("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => {
+    operations.entries.add(new Entry("now time.Now", 0, 0, (input: mut<Arguments>): Value => new Moment(input.templates.now, 0, 0)));
+    operations.entries.add(new Entry("time time.AsTime", 1, 2, (input: mut<Arguments>): Value => timeAt(input, 0)));
+    operations.entries.add(new Entry("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => {
         const moment = timeAt(input, 1);
         return moment.format(layoutOf(input.text(0)));
-    });
+    }));
 }

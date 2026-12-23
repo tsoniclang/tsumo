@@ -9,7 +9,7 @@ import { unescape } from "../markdown/scan";
 import { renderDocument, type Style as TextStyle } from "../markdown/writer";
 import { plainText } from "../plain";
 import { escapeText } from "../template/escape";
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import type { Arguments } from "../template/run";
 import { show } from "../template/show";
 import { Attribute, Html, Safe, Script, Style, type Table, Url, type Value } from "../template/value";
@@ -47,30 +47,30 @@ function decodedBase64(text: string): string {
 }
 
 export function addMarkup(operations: mut<Operations>): void {
-    operations.add("safeHTML safe.HTML", 1, 1, (input: mut<Arguments>): Value => new Safe<Html>(input.text(0)));
-    operations.add("safeURL safe.URL", 1, 1, (input: mut<Arguments>): Value => new Safe<Url>(input.text(0)));
-    operations.add("safeJS safe.JS safeJSStr safe.JSStr", 1, 1,
-        (input: mut<Arguments>): Value => new Safe<Script>(input.text(0)));
-    operations.add("safeCSS safe.CSS", 1, 1, (input: mut<Arguments>): Value => new Safe<Style>(input.text(0)));
-    operations.add("safeHTMLAttr safe.HTMLAttr", 1, 1,
-        (input: mut<Arguments>): Value => new Safe<Attribute>(input.text(0)));
-    operations.add("htmlEscape transform.HTMLEscape", 1, 1,
-        (input: mut<Arguments>): Value => escapeText(input.text(0)));
-    operations.add("htmlUnescape transform.HTMLUnescape", 1, 1,
-        (input: mut<Arguments>): Value => unescape(input.text(0)));
-    operations.add("plainify transform.Plainify", 1, 1,
-        (input: mut<Arguments>): Value => plainText(input.text(0)));
-    operations.add("markdownify transform.Markdownify", 1, 1,
+    operations.entries.add(new Entry("safeHTML safe.HTML", 1, 1, (input: mut<Arguments>): Value => new Safe<Html>(input.text(0))));
+    operations.entries.add(new Entry("safeURL safe.URL", 1, 1, (input: mut<Arguments>): Value => new Safe<Url>(input.text(0))));
+    operations.entries.add(new Entry("safeJS safe.JS safeJSStr safe.JSStr", 1, 1,
+        (input: mut<Arguments>): Value => new Safe<Script>(input.text(0))));
+    operations.entries.add(new Entry("safeCSS safe.CSS", 1, 1, (input: mut<Arguments>): Value => new Safe<Style>(input.text(0))));
+    operations.entries.add(new Entry("safeHTMLAttr safe.HTMLAttr", 1, 1,
+        (input: mut<Arguments>): Value => new Safe<Attribute>(input.text(0))));
+    operations.entries.add(new Entry("htmlEscape transform.HTMLEscape", 1, 1,
+        (input: mut<Arguments>): Value => escapeText(input.text(0))));
+    operations.entries.add(new Entry("htmlUnescape transform.HTMLUnescape", 1, 1,
+        (input: mut<Arguments>): Value => unescape(input.text(0))));
+    operations.entries.add(new Entry("plainify transform.Plainify", 1, 1,
+        (input: mut<Arguments>): Value => plainText(input.text(0))));
+    operations.entries.add(new Entry("markdownify transform.Markdownify", 1, 1,
         (input: mut<Arguments>): Value => new Safe<Html>(
-            renderInline(input.text(0), input.templates.style)));
-    operations.add("highlight transform.Highlight", 2, 3, highlighted);
-    operations.add("transform.CanHighlight", 1, 1,
-        (input: mut<Arguments>): Value => languageOf(input.text(0)) !== null);
-    operations.add("md5 crypto.MD5", 1, 1, (input: mut<Arguments>): Value => digest("md5", input.text(0)));
-    operations.add("sha1 crypto.SHA1", 1, 1, (input: mut<Arguments>): Value => digest("sha1", input.text(0)));
-    operations.add("sha256 crypto.SHA256", 1, 1, (input: mut<Arguments>): Value => digest("sha256", input.text(0)));
-    operations.add("base64Encode encoding.Base64Encode", 1, 1,
-        (input: mut<Arguments>): Value => encodeBase64(input.text(0).toBytes()));
-    operations.add("base64Decode encoding.Base64Decode", 1, 1,
-        (input: mut<Arguments>): Value => decodedBase64(input.text(0)));
+            renderInline(input.text(0), input.templates.style))));
+    operations.entries.add(new Entry("highlight transform.Highlight", 2, 3, highlighted));
+    operations.entries.add(new Entry("transform.CanHighlight", 1, 1,
+        (input: mut<Arguments>): Value => languageOf(input.text(0)) !== null));
+    operations.entries.add(new Entry("md5 crypto.MD5", 1, 1, (input: mut<Arguments>): Value => digest("md5", input.text(0))));
+    operations.entries.add(new Entry("sha1 crypto.SHA1", 1, 1, (input: mut<Arguments>): Value => digest("sha1", input.text(0))));
+    operations.entries.add(new Entry("sha256 crypto.SHA256", 1, 1, (input: mut<Arguments>): Value => digest("sha256", input.text(0))));
+    operations.entries.add(new Entry("base64Encode encoding.Base64Encode", 1, 1,
+        (input: mut<Arguments>): Value => encodeBase64(input.text(0).toBytes())));
+    operations.entries.add(new Entry("base64Decode encoding.Base64Decode", 1, 1,
+        (input: mut<Arguments>): Value => decodedBase64(input.text(0))));
 }

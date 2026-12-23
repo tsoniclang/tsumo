@@ -3,7 +3,7 @@ import type { Resource } from "../assets/resource";
 import { skipWhite } from "../characters";
 import { formatOf, parseData } from "../data/read";
 import { Source } from "../source";
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import type { Arguments } from "../template/run";
 import type { Value } from "../template/value";
 
@@ -33,5 +33,5 @@ function unmarshal(input: mut<Arguments>): Value {
 }
 
 export function addData(operations: mut<Operations>): void {
-    operations.add("unmarshal transform.Unmarshal", 1, 2, unmarshal);
+    operations.entries.add(new Entry("unmarshal transform.Unmarshal", 1, 2, unmarshal));
 }

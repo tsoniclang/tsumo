@@ -1,6 +1,6 @@
 // The collection functions that templates can call.
 import { compareNames, sortedPositions } from "../order";
-import type { Operations } from "../template/operations";
+import { Entry, type Operations } from "../template/operations";
 import { Arguments } from "../template/run";
 import { show } from "../template/show";
 import { Items, itemsOf, Table, tableOf } from "../template/value";
@@ -374,26 +374,26 @@ function merge(input: mut<Arguments>): Value {
 }
 
 export function addCollections(operations: mut<Operations>, many: uint32): void {
-    operations.add("slice collections.Slice", 0, many, all);
-    operations.add("dict collections.Dictionary", 0, many, table);
-    operations.add("index collections.Index", 1, many, index);
-    operations.add("len", 1, 1, size);
-    operations.add("isset collections.IsSet", 2, 2, isSet);
-    operations.add("in collections.In", 2, 2, inside);
-    operations.add("first collections.First", 2, 2, first);
-    operations.add("last collections.Last", 2, 2, last);
-    operations.add("after collections.After", 2, 2, after);
-    operations.add("append collections.Append", 2, many, extended);
-    operations.add("union collections.Union", 2, 2, union);
-    operations.add("intersect collections.Intersect", 2, 2, intersection);
-    operations.add("uniq collections.Uniq", 1, 1, unique);
-    operations.add("complement collections.Complement", 2, many, complement);
-    operations.add("collections.Reverse", 1, 1, reversed);
-    operations.add("seq collections.Seq", 1, 3, sequence);
-    operations.add("sort collections.Sort", 1, 3, sort);
-    operations.add("where collections.Where", 3, 4, where);
-    operations.add("delimit collections.Delimit", 2, 3, delimit);
-    operations.add("merge collections.Merge", 1, many, merge);
-    operations.add("reflect.IsMap", 1, 1, (input: mut<Arguments>): Value => is<Shared<Table>>(input.at(0)));
-    operations.add("reflect.IsSlice", 1, 1, (input: mut<Arguments>): Value => is<Shared<Items>>(input.at(0)));
+    operations.entries.add(new Entry("slice collections.Slice", 0, many, all));
+    operations.entries.add(new Entry("dict collections.Dictionary", 0, many, table));
+    operations.entries.add(new Entry("index collections.Index", 1, many, index));
+    operations.entries.add(new Entry("len", 1, 1, size));
+    operations.entries.add(new Entry("isset collections.IsSet", 2, 2, isSet));
+    operations.entries.add(new Entry("in collections.In", 2, 2, inside));
+    operations.entries.add(new Entry("first collections.First", 2, 2, first));
+    operations.entries.add(new Entry("last collections.Last", 2, 2, last));
+    operations.entries.add(new Entry("after collections.After", 2, 2, after));
+    operations.entries.add(new Entry("append collections.Append", 2, many, extended));
+    operations.entries.add(new Entry("union collections.Union", 2, 2, union));
+    operations.entries.add(new Entry("intersect collections.Intersect", 2, 2, intersection));
+    operations.entries.add(new Entry("uniq collections.Uniq", 1, 1, unique));
+    operations.entries.add(new Entry("complement collections.Complement", 2, many, complement));
+    operations.entries.add(new Entry("collections.Reverse", 1, 1, reversed));
+    operations.entries.add(new Entry("seq collections.Seq", 1, 3, sequence));
+    operations.entries.add(new Entry("sort collections.Sort", 1, 3, sort));
+    operations.entries.add(new Entry("where collections.Where", 3, 4, where));
+    operations.entries.add(new Entry("delimit collections.Delimit", 2, 3, delimit));
+    operations.entries.add(new Entry("merge collections.Merge", 1, many, merge));
+    operations.entries.add(new Entry("reflect.IsMap", 1, 1, (input: mut<Arguments>): Value => is<Shared<Table>>(input.at(0))));
+    operations.entries.add(new Entry("reflect.IsSlice", 1, 1, (input: mut<Arguments>): Value => is<Shared<Items>>(input.at(0))));
 }

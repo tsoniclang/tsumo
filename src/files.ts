@@ -30,7 +30,7 @@ function collect(folder: string, prefix: string, files: mut<string[]>): void {
 }
 
 function makeParent(path: string): void {
-    const options = new MakeDirectoryOptions();
+    let options = new MakeDirectoryOptions();
     options.recursive = true;
     mkdirSync(dirname(path), options);
 }

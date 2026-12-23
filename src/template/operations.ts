@@ -4,12 +4,15 @@ import type { Value } from "./value";
 
 export type Operation = (input: mut<Arguments>) => Value;
 
-class Entry {
+// Something that templates can call. The names are separated by spaces.
+export class Entry {
+    readonly names: string;
     readonly least: uint32;
     readonly most: uint32;
     readonly operation: origins<Operation, operation>;
 
-    constructor(least: uint32, most: uint32, operation: owned<Operation>) {
+    constructor(names: string, least: uint32, most: uint32, operation: owned<Operation>) {
+        this.names = copy(names);
         this.least = least;
         this.most = most;
         this.operation = move(operation);
@@ -20,19 +23,19 @@ export const many: uint32 = 0xffff_ffff;
 
 export class Operations {
     private index: Map<string, uint32>;
-    private entries: Entry[];
+    entries: Entry[];
 
     constructor() {
         this.index = new Map<string, uint32>();
         this.entries = [];
     }
 
-    // Names are separated by spaces.
-    add(this: mut<Operations>, names: string, least: uint32, most: uint32, operation: owned<Operation>): void {
-        const id = this.entries.count;
-        this.entries.add(new Entry(least, most, move(operation)));
-        for (const name of names.split(" ")) {
-            if (!this.index.has(name)) this.index.set(name, id);
+    // Makes the names of all entries known, after the last one was added.
+    indexNames(this: mut<Operations>): void {
+        for (let id: uint32 = 0; id < this.entries.count; id += 1) {
+            for (const name of this.entries[id].names.split(" ")) {
+                if (!this.index.has(name)) this.index.set(name, id);
+            }
         }
     }
 
