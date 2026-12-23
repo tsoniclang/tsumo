@@ -10,7 +10,7 @@ import type { Rendered } from "./rendered";
 const feedTime: string = 'Mon, 02 Jan 2006 15:04:05 -0700';
 
 export function permalink(library: Library, address: string): string {
-    return absoluteAddress(siteAddress(library, address), library.config.base);
+    return absoluteAddress(library.config.base, siteAddress(library, address));
 }
 
 function element(output: mut<string[]>, indent: string, name: string, text: string): void {
@@ -111,7 +111,7 @@ export function redirectTo(library: Library, page: Page): string {
     output.add(address);
     output.add('</title>\n\t\t<link rel="canonical" href="');
     output.add(address);
-    output.add('">\n\t\t<meta charset="utf-8">\n\t\t<meta http-equiv="refresh" content="0; url="');
+    output.add('">\n\t\t<meta charset="utf-8">\n\t\t<meta http-equiv="refresh" content="0; url=');
     output.add(address);
     output.add('">\n\t</head>\n</html>\n');
     return output.join('');

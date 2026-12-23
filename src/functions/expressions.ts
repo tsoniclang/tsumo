@@ -113,7 +113,7 @@ export function findAll(input: mut<Arguments>, whole: boolean): Value {
             results.add(match.text);
         } else {
             let parts: Value[] = [];
-            for (let i: uint32 = 0; i < groupCount; i += 1) {
+            for (let i: uint32 = 0; i <= groupCount; i += 1) {
                 const from = match.groupStart(i);
                 const end = match.groupEnd(i);
                 parts.add(from === null || end === null ? "" : text.slice(from, end));
