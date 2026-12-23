@@ -14,6 +14,7 @@ it serves the preview and follows changes.
 Tsumo needs Node 26 or later.
 
 ```sh
+npm install --global tsumo
 tsumo new site my-site
 cd my-site
 tsumo new posts/first.md
