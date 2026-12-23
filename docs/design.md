@@ -86,3 +86,39 @@ Twenty-one files import each other in a circle: the templates, their functions, 
 - `name(position)`, `value(position)`, `find(name)` and `order()` of a table do not exist any more. A loop goes over `names()` and asks `value(name)`.
 - A place inside of a template or a data file is a `Position` of the text of its `Source`. A node of a template keeps the `Position` where it begins.
 - An input `mut<Arguments>` stays as it is.
+
+## 6. The command
+
+The command is written in Tsonic too. `cli/` and the JSON between it and the site builder go away: the command makes a `Request` with typed inputs.
+
+    src/
+      main.ts                 `main`: runs the command, prints a mistake, and sets the exit status
+      library.ts              functions for the tests: data, templates, Markdown, archetypes and whole sites
+      command/
+        arguments.ts          reads the command line into `Arguments`, and the text of the help
+        build.ts              the checks of the folders, the build beside the old site, and the exchange at the end
+        create.ts             `new site` and `new PATH.md`
+        serve.ts              the preview: the file for an address, its type, when a change starts a build
+        web.ts                declares what the preview needs from the platform
+        web.mjs               the same for JavaScript, with `node:http` and `fs.watch`
+        web.rules.json        how `web.mjs` calls the functions that it gets
+
+**The platform.** `node-js` has no `http` and no `watch`, and it does not get them for one program. `web.ts` declares two functions, and `web.mjs` beside it implements them. .NET and Mojo get a file of their own beside it later. Nothing else in Tsumo has code of a platform.
+
+| Function | |
+| --- | --- |
+| `listen(host: string, port: uint32, ready: owned<() => void>, answer: owned<(method: string, address: string) => Reply>, failed: owned<(message: string) => void>): void` | serves. `answer` is called for every request except the one for changes, which `web.mjs` answers itself. |
+| `follow(folder: string, changed: owned<(path: string) => void>): void` | calls `changed` with a path below the folder |
+| `announce(): void` | tells every open page that there is a new site |
+| `later(milliseconds: uint32, action: owned<() => void>): void` | runs the action once. A later call replaces one that has not run. |
+
+`Reply` is a class with `status: uint32`, `type: string`, `file: string` and `text: string`. With a `file` the platform sends the bytes of that file, and otherwise the text. `web.mjs` contains no rule of Tsumo: which file, which type and the line that reloads a page are decided in `serve.ts`.
+
+**What stays.** Commands, options, messages, exit status and the order of the checks are those of the command before. The tests in `test/cli.test.mjs` do not change, apart from the path of the program.
+
+- A build is written into a new folder beside the destination and takes its place at the end. If it fails, the last good site stays, and the new folder is removed.
+- The destination cannot contain the source or be one of its folders. Paths are compared as real paths.
+- The preview answers only with files below the destination.
+- A change starts a build 60 milliseconds after the last change. Builds do not overlap.
+- `SOURCE_DATE_EPOCH` fixes the time of a build.
+- `TSUMO_TRACE` goes away: an error has a message, and the language has no text of the stack.
