@@ -1,27 +1,24 @@
-import type { Shared } from "tsonic/resources";
-import { matchesName } from "../assets/library.js";
-import type { Resource } from "../assets/resource.js";
-import { append, at, count, createList, edit, type List } from "../native/list.js";
-import { concat, length, lower, slice } from "../native/text.js";
-import { sortedPositions } from "../order.js";
-import type { Arguments } from "../template/run.js";
-import { show } from "../template/show.js";
-import { type Items, itemsOf, type Subject, Table, tableOf, truth, type Value } from "../template/value.js";
-import { Moment } from "../time.js";
-import { along } from "./collections.js";
-import { order } from "./compare.js";
+// Template methods of lists of pages, such as `.Pages.ByTitle.Reverse`.
+import { matchesName } from "../assets/library";
+import type { Resource } from "../assets/resource";
+import { sortedPositions } from "../order";
+import type { Arguments } from "../template/run";
+import { show } from "../template/show";
+import { itemsOf, Table, tableOf, truth } from "../template/value";
+import type { Items, Subject, Value } from "../template/value";
+import type { Moment } from "../time";
+import { along } from "./collections";
+import { order } from "./compare";
 
-// The methods of a list of pages, such as `.Pages.ByTitle.Reverse`.
-
-function turned(items: List<Value>): Value {
-    let result = createList<Value>();
-    for (let i = count(items); i > 0; i -= 1) append<Value>(result, copy(at(items, i - 1)));
+function turned(items: Value[]): Value {
+    let result: Value[] = [];
+    for (let i = items.count; i > 0; i -= 1) result.add(copy(items[i - 1]));
     return itemsOf(move(result));
 }
 
-function keysOf(items: List<Value>, path: string, input: mut<Arguments>): List<Value> {
-    let keys = createList<Value>();
-    for (let i: uint32 = 0; i < count(items); i += 1) append<Value>(keys, along(at(items, i), path, input));
+function keysOf(items: Value[], path: string, input: mut<Arguments>): Value[] {
+    let keys: Value[] = [];
+    for (let i: uint32 = 0; i < items.count; i += 1) keys.add(along(items[i], path, input));
     return move(keys);
 }
 
@@ -31,57 +28,60 @@ function weightBefore(first: Value, second: Value): boolean {
     return !truth(second) || order(first, second) < 0;
 }
 
-function sorted(items: List<Value>, path: string, input: mut<Arguments>): Value {
+function sorted(items: Value[], path: string, input: mut<Arguments>): Value {
     const keys = keysOf(items, path, input);
     const weights = path === "Weight";
-    const positions = sortedPositions(count(keys), (first: uint32, second: uint32): boolean =>
-        weights ? weightBefore(at(keys, first), at(keys, second)) : order(at(keys, first), at(keys, second)) < 0);
-    let result = createList<Value>();
-    for (let i: uint32 = 0; i < count(positions); i += 1) append<Value>(result, copy(at(items, at(positions, i))));
+    const positions = sortedPositions(keys.count, (first: uint32, second: uint32): boolean =>
+        weights ? weightBefore(keys[first], keys[second])
+            : order(keys[first], keys[second]) < 0);
+    let result: Value[] = [];
+    for (let i: uint32 = 0; i < positions.count; i += 1) {
+        result.add(copy(items[positions[i]]));
+    }
     return itemsOf(move(result));
 }
 
 class Group {
     readonly key: Value;
-    readonly name: string;
-    pages: List<Value>;
+    pages: Value[];
 
-    constructor(key: owned<Value>, name: string) {
+    constructor(key: owned<Value>) {
         this.key = move(key);
-        this.name = name;
-        this.pages = createList<Value>();
+        this.pages = [];
     }
 }
 
-function groupsOf(items: List<Value>, keys: List<Value>, descending: boolean, sort: boolean): Value {
-    let names = new Table(false);
-    let groups = createList<Group>();
-    for (let i: uint32 = 0; i < count(items); i += 1) {
-        const name = show(at(keys, i));
+function groupsOf(items: Value[], keys: Value[], descending: boolean, sort: boolean): Value {
+    let names = new Map<string, uint32>();
+    let groups: Group[] = [];
+    for (let i: uint32 = 0; i < items.count; i += 1) {
+        const name = show(keys[i]);
         const known = names.get(name);
-        let position = count(groups);
-        if (is<int64>(known)) position = uint32(known);
-        else {
-            names.set(name, int64(position));
-            append<Group>(groups, new Group(copy(at(keys, i)), name));
+        let position = groups.count;
+        if (known !== null) {
+            position = known;
+        } else {
+            names.set(name, position);
+            groups.add(new Group(copy(keys[i])));
         }
-        let group: mut<Group> = edit(groups, position);
-        append<Value>(group.pages, copy(at(items, i)));
+        groups[position].pages.add(copy(items[i]));
     }
-    const positions = sortedPositions(count(groups), (first: uint32, second: uint32): boolean => {
+    const positions = sortedPositions(groups.count, (first: uint32, second: uint32): boolean => {
         if (!sort) return first < second;
-        const difference = order(at(groups, first).key, at(groups, second).key);
+        const difference = order(groups[first].key, groups[second].key);
         return descending ? difference > 0 : difference < 0;
     });
-    let result = createList<Value>();
-    for (let i: uint32 = 0; i < count(positions); i += 1) {
-        const group = at(groups, at(positions, i));
+    let result: Value[] = [];
+    for (let i: uint32 = 0; i < positions.count; i += 1) {
+        const group: borrow<Group> = groups[positions[i]];
         let table = new Table(false);
         table.set("Key", copy(group.key));
-        let pages = createList<Value>();
-        for (let j: uint32 = 0; j < count(group.pages); j += 1) append<Value>(pages, copy(at(group.pages, j)));
+        let pages: Value[] = [];
+        for (let j: uint32 = 0; j < group.pages.count; j += 1) {
+            pages.add(copy(group.pages[j]));
+        }
         table.set("Pages", itemsOf(move(pages)));
-        append<Value>(result, tableOf(move(table)));
+        result.add(tableOf(move(table)));
     }
     return itemsOf(move(result));
 }
@@ -93,74 +93,82 @@ function descends(input: mut<Arguments>, position: uint32, usual: boolean): bool
 }
 
 // Pages in groups by date, with the newest group first.
-function byDate(items: List<Value>, path: string, input: mut<Arguments>): Value {
+function byDate(items: Value[], path: string, input: mut<Arguments>): Value {
     const layout = input.text(0);
     const dates = sorted(items, path, input);
     if (!is<Shared<Items>>(dates)) return null;
     const descending = descends(input, 1, true);
     const pages = descending ? turned(dates.value.values) : copy(dates);
     if (!is<Shared<Items>>(pages)) return null;
-    let keys = createList<Value>();
-    for (let i: uint32 = 0; i < count(pages.value.values); i += 1) {
-        const date = along(at(pages.value.values, i), path, input);
-        append<Value>(keys, is<Moment>(date) ? date.format(layout) : "");
+    let keys: Value[] = [];
+    for (let i: uint32 = 0; i < pages.value.values.count; i += 1) {
+        const date = along(pages.value.values[i], path, input);
+        keys.add(is<Moment>(date) ? date.format(layout) : "");
     }
     return groupsOf(pages.value.values, keys, false, false);
 }
 
-function neighbour(items: List<Value>, input: mut<Arguments>, later: boolean): Value {
+function neighbour(items: Value[], input: mut<Arguments>, later: boolean): Value {
     const wanted = input.at(0);
     const label = is<Shared<Subject>>(wanted) ? wanted.value.label() : "";
-    for (let i: uint32 = 0; i < count(items); i += 1) {
-        const item = at(items, i);
+    for (let i: uint32 = 0; i < items.count; i += 1) {
+        const item: borrow<Value> = items[i];
         if (!is<Shared<Subject>>(item) || item.value.label() !== label) continue;
-        if (later) return i + 1 < count(items) ? copy(at(items, i + 1)) : null;
-        return i > 0 ? copy(at(items, i - 1)) : null;
+        if (later) return i + 1 < items.count ? copy(items[i + 1]) : null;
+        return i > 0 ? copy(items[i - 1]) : null;
     }
     return null;
 }
 
 // The files of a page that fit a test, or the first one.
-function resourcesIn(items: List<Value>, name: string, wanted: string, input: Arguments): Value {
-    let values = createList<Value>();
-    for (let i: uint32 = 0; i < count(items); i += 1) {
-        const item = at(items, i);
+function resourcesIn(items: Value[], name: string, wanted: string, input: Arguments): Value {
+    let values: Value[] = [];
+    for (let i: uint32 = 0; i < items.count; i += 1) {
+        const item: borrow<Value> = items[i];
         if (!is<Shared<Resource>>(item)) input.fail("this is not a list of resources");
-        const fits = name === "ByType" ? item.value.kind() === wanted : name === "Get" ? lower(item.value.name) === lower(wanted)
+        const fits = name === "ByType" ? item.value.kind() === wanted
+            : name === "Get" ? item.value.name.lower() === wanted.lower()
             : matchesName(wanted, item.value.name);
         if (fits && (name === "Get" || name === "GetMatch")) return copy(item);
-        if (fits) append<Value>(values, copy(item));
+        if (fits) values.add(copy(item));
     }
     return name === "Get" || name === "GetMatch" ? null : itemsOf(move(values));
 }
 
 export function listMember(list: Items, name: string, input: mut<Arguments>): Value {
-    const items: borrow<List<Value>> = list.values;
-    if (name === "Len" || name === "Count") return int64(count(items));
-    if (name === "Get" || name === "GetMatch" || name === "Match" || name === "ByType") return resourcesIn(items, name, input.text(0), input);
+    const items: borrow<Value[]> = list.values;
+    if (name === "Len" || name === "Count") return int64(items.count);
+    if (name === "Get" || name === "GetMatch" || name === "Match" || name === "ByType") {
+        return resourcesIn(items, name, input.text(0), input);
+    }
     if (name === "Reverse") return turned(items);
     if (name === "Pages") {
-        let all = createList<Value>();
-        for (let i: uint32 = 0; i < count(items); i += 1) append<Value>(all, copy(at(items, i)));
+        let all: Value[] = [];
+        for (let i: uint32 = 0; i < items.count; i += 1) all.add(copy(items[i]));
         return itemsOf(move(all));
     }
     if (name === "Limit") {
         const most = input.size32(0);
-        let few = createList<Value>();
-        for (let i: uint32 = 0; i < count(items) && i < most; i += 1) append<Value>(few, copy(at(items, i)));
+        let few: Value[] = [];
+        for (let i: uint32 = 0; i < items.count && i < most; i += 1) few.add(copy(items[i]));
         return itemsOf(move(few));
     }
     if (name === "Next") return neighbour(items, input, false);
     if (name === "Prev") return neighbour(items, input, true);
-    if (name === "ByParam") return sorted(items, concat("Params.", input.text(0)), input);
+    if (name === "ByParam") return sorted(items, "Params." + input.text(0), input);
     if (name === "ByLastmod") return sorted(items, "Lastmod", input);
-    if (name === "ByTitle" || name === "ByLinkTitle" || name === "ByDate" || name === "ByWeight" || name === "ByPublishDate") {
-        return sorted(items, slice(name, 2, length(name)), input);
+    if (name === "ByTitle" || name === "ByLinkTitle" || name === "ByDate"
+        || name === "ByWeight" || name === "ByPublishDate") {
+        const from = name.start.after("By") ?? name.start;
+        return sorted(items, name.slice(from), input);
     }
     if (name === "GroupByDate") return byDate(items, "Date", input);
     if (name === "GroupByPublishDate") return byDate(items, "PublishDate", input);
     if (name === "GroupByLastmod") return byDate(items, "Lastmod", input);
-    if (name === "GroupBy") return groupsOf(items, keysOf(items, input.text(0), input), descends(input, 1, false), true);
-    if (name === "GroupByParam") return groupsOf(items, keysOf(items, concat("Params.", input.text(0)), input), descends(input, 1, false), true);
+    if (name === "GroupBy" || name === "GroupByParam") {
+        const path = name === "GroupByParam" ? "Params." + input.text(0) : input.text(0);
+        const keys = keysOf(items, path, input);
+        return groupsOf(items, keys, descends(input, 1, false), true);
+    }
     input.unknown("slice");
 }

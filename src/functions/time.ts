@@ -1,7 +1,9 @@
-import type { Operations } from "../template/operations.js";
-import type { Arguments } from "../template/run.js";
-import { Named, type Value } from "../template/value.js";
-import { dayName, Moment, monthName, parseTime } from "../time.js";
+// The time functions that templates can call.
+import type { Operations } from "../template/operations";
+import type { Arguments } from "../template/run";
+import { Named } from "../template/value";
+import type { Value } from "../template/value";
+import { dayName, Moment, monthName, parseTime } from "../time";
 
 function timeAt(input: mut<Arguments>, index: uint32): Moment {
     const value = input.at(index);
@@ -50,5 +52,8 @@ export function momentMember(time: Moment, name: string, input: mut<Arguments>):
 export function addTime(operations: mut<Operations>): void {
     operations.add("now time.Now", 0, 0, (input: mut<Arguments>): Value => new Moment(input.templates.now, 0, 0));
     operations.add("time time.AsTime", 1, 2, (input: mut<Arguments>): Value => timeAt(input, 0));
-    operations.add("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => timeAt(input, 1).format(layoutOf(input.text(0))));
+    operations.add("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => {
+        const moment = timeAt(input, 1);
+        return moment.format(layoutOf(input.text(0)));
+    });
 }

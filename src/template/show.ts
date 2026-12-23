@@ -1,120 +1,162 @@
-import type { Shared } from "tsonic/resources";
-import type { Resource } from "../assets/resource.js";
-import { at, count } from "../native/list.js";
-import { type Builder, builder, codeAt, finish, floatText, integerText, length, numberText, put, slice } from "../native/text.js";
-import { Moment } from "../time.js";
-import { type Items, Named, type SafeText, safeText, type Table, type Value } from "./value.js";
+// Template values as text, quoted text and JSON.
+import type { Resource } from "../assets/resource";
+import { writeFloat } from "../numbers";
+import { Moment } from "../time";
+import { type Items, Named, type SafeText, safeText, type Table, type Value } from "./value";
 
-// Writes a value the way `print` does.
-export function putValue(output: mut<Builder>, value: Value): void {
-    if (value === null) put(output, "<nil>");
-    else if (is<boolean>(value)) put(output, value ? "true" : "false");
-    else if (is<int64>(value)) put(output, integerText(value));
-    else if (is<float64>(value)) put(output, floatText(value));
-    else if (is<string>(value)) put(output, value);
-    else if (is<SafeText>(value)) put(output, safeText(value));
-    else if (is<Named>(value)) put(output, value.name);
-    else if (is<Moment>(value)) put(output, value.toText());
-    else if (is<Shared<Items>>(value)) {
-        put(output, "[");
-        for (let i: uint32 = 0; i < count(value.value.values); i += 1) {
-            if (i !== 0) put(output, " ");
-            putValue(output, at(value.value.values, i));
-        }
-        put(output, "]");
-    } else if (is<Shared<Table>>(value)) {
-        put(output, "map[");
-        const order = value.value.order();
-        for (let i: uint32 = 0; i < count(order); i += 1) {
-            if (i !== 0) put(output, " ");
-            put(output, value.value.name(at(order, i)));
-            put(output, ":");
-            putValue(output, value.value.value(at(order, i)));
-        }
-        put(output, "]");
-    } else if (is<Shared<Resource>>(value)) put(output, value.value.name);
-    else put(output, value.value.label());
+const quote: string = string.fromCode(34) ?? "";
+const slash: string = string.fromCode(92) ?? "";
+
+function putItems(output: mut<string[]>, items: Items): void {
+    output.add("[");
+    let first = true;
+    for (const item of items.values) {
+        if (!first) output.add(" ");
+        first = false;
+        putValue(output, item);
+    }
+    output.add("]");
 }
 
-// The text of a value in the output of a template. An absent value has none.
+function putTable(output: mut<string[]>, table: Table): void {
+    output.add("map[");
+    let first = true;
+    for (const name of table.names()) {
+        if (!first) output.add(" ");
+        first = false;
+        output.add(name);
+        output.add(":");
+        putValue(output, table.value(name));
+    }
+    output.add("]");
+}
+
+export function putValue(output: mut<string[]>, value: Value): void {
+    if (value === null) output.add("<nil>");
+    else if (is<boolean>(value)) output.add(value ? "true" : "false");
+    else if (is<int64>(value)) output.add(`${value}`);
+    else if (is<float64>(value)) output.add(writeFloat(value));
+    else if (is<string>(value)) output.add(value);
+    else if (is<SafeText>(value)) output.add(safeText(value));
+    else if (is<Named>(value)) output.add(value.name);
+    else if (is<Moment>(value)) output.add(value.toText());
+    else if (is<Shared<Items>>(value)) putItems(output, value.value);
+    else if (is<Shared<Table>>(value)) putTable(output, value.value);
+    else if (is<Shared<Resource>>(value)) output.add(value.value.name);
+    else output.add(value.value.label());
+}
+
 export function show(value: Value): string {
     if (value === null) return "";
     if (is<string>(value)) return value;
-    let output = builder();
+    let output: string[] = [];
     putValue(output, value);
-    return finish(output);
+    return output.join("");
 }
 
-function hexDigit(value: uint32): string { return slice("0123456789abcdef", value, value + 1); }
+function hexDigit(value: uint32): string {
+    const base: uint32 = value < 10 ? 48 : 87;
+    return string.fromCode(base + value) ?? "";
+}
 
-// Also escapes the characters that could end a script element.
-export function putQuoted(output: mut<Builder>, text: string): void {
-    put(output, "\"");
-    let start: uint32 = 0;
-    for (let i: uint32 = 0; i < length(text); i += 1) {
-        const code = codeAt(text, i);
-        const plain = code >= 32 && code !== 34 && code !== 92 && code !== 38 && code !== 60 && code !== 62
-            && code !== 0x2028 && code !== 0x2029;
-        if (plain) continue;
-        put(output, slice(text, start, i));
-        start = i + 1;
-        if (code === 34) put(output, "\\\"");
-        else if (code === 92) put(output, "\\\\");
-        else if (code === 10) put(output, "\\n");
-        else if (code === 13) put(output, "\\r");
-        else if (code === 9) put(output, "\\t");
-        else if (code > 0xff) put(output, code === 0x2028 ? "\\u2028" : "\\u2029");
-        else {
-            put(output, "\\u00");
-            put(output, hexDigit(code / 16));
-            put(output, hexDigit(code % 16));
+function isPlainCode(code: uint32): boolean {
+    return code >= 32 && code !== 34 && code !== 92 && code !== 38
+        && code !== 60 && code !== 62 && code !== 0x2028 && code !== 0x2029;
+}
+
+function escapeCode(code: uint32): string {
+    if (code === 34) return slash + quote;
+    if (code === 92) return slash + slash;
+    if (code === 10) return slash + "n";
+    if (code === 13) return slash + "r";
+    if (code === 9) return slash + "t";
+    if (code === 0x2028) return slash + "u2028";
+    if (code === 0x2029) return slash + "u2029";
+    return slash + "u00" + hexDigit(code / 16) + hexDigit(code % 16);
+}
+
+export function putQuoted(output: mut<string[]>, text: string): void {
+    output.add(quote);
+    let start = text.start;
+    let at = start;
+    while (at < text.end) {
+        const code = at.code;
+        if (code === null) break;
+        const next = at.next();
+        if (next === null) break;
+        if (!isPlainCode(code)) {
+            output.add(text.slice(start, at));
+            output.add(escapeCode(code));
+            start = next;
         }
+        at = next;
     }
-    put(output, slice(text, start, length(text)));
-    put(output, "\"");
+    output.add(text.slice(start, text.end));
+    output.add(quote);
 }
 
-function newLine(output: mut<Builder>, prefix: string, indent: string, depth: uint32): void {
-    if (length(indent) === 0 && length(prefix) === 0) return;
-    put(output, "\n");
-    put(output, prefix);
-    for (let i: uint32 = 0; i < depth; i += 1) put(output, indent);
+function newLine(output: mut<string[]>, prefix: string, indent: string, depth: uint32): void {
+    if (indent.isEmpty && prefix.isEmpty) return;
+    output.add("\n");
+    output.add(prefix);
+    for (let i: uint32 = 0; i < depth; i += 1) output.add(indent);
 }
 
-export function putJson(output: mut<Builder>, value: Value, prefix: string, indent: string, depth: uint32): void {
-    if (value === null) put(output, "null");
-    else if (is<boolean>(value)) put(output, value ? "true" : "false");
-    else if (is<int64>(value)) put(output, integerText(value));
-    else if (is<Named>(value)) put(output, integerText(value.number));
-    else if (is<float64>(value)) put(output, value - value === 0.0 ? numberText(value) : "null");
-    else if (is<Shared<Items>>(value)) {
-        const size = count(value.value.values);
-        put(output, "[");
-        for (let i: uint32 = 0; i < size; i += 1) {
-            if (i !== 0) put(output, ",");
-            newLine(output, prefix, indent, depth + 1);
-            putJson(output, at(value.value.values, i), prefix, indent, depth + 1);
-        }
-        if (size !== 0) newLine(output, prefix, indent, depth);
-        put(output, "]");
-    } else if (is<Shared<Table>>(value)) {
-        const order = value.value.order();
-        put(output, "{");
-        for (let i: uint32 = 0; i < count(order); i += 1) {
-            if (i !== 0) put(output, ",");
-            newLine(output, prefix, indent, depth + 1);
-            putQuoted(output, value.value.name(at(order, i)));
-            put(output, length(indent) === 0 && length(prefix) === 0 ? ":" : ": ");
-            putJson(output, value.value.value(at(order, i)), prefix, indent, depth + 1);
-        }
-        if (count(order) !== 0) newLine(output, prefix, indent, depth);
-        put(output, "}");
-    } else if (is<Moment>(value)) putQuoted(output, value.format("2006-01-02T15:04:05Z07:00"));
+function putJsonItems(
+    output: mut<string[]>,
+    items: Items,
+    prefix: string,
+    indent: string,
+    depth: uint32
+): void {
+    const size = items.values.count;
+    output.add("[");
+    for (let i: uint32 = 0; i < size; i += 1) {
+        if (i !== 0) output.add(",");
+        newLine(output, prefix, indent, depth + 1);
+        putJson(output, items.values[i], prefix, indent, depth + 1);
+    }
+    if (size !== 0) newLine(output, prefix, indent, depth);
+    output.add("]");
+}
+
+function putJsonTable(
+    output: mut<string[]>,
+    table: Table,
+    prefix: string,
+    indent: string,
+    depth: uint32
+): void {
+    const names = table.names();
+    const size = names.count;
+    output.add("{");
+    let first = true;
+    for (const name of names) {
+        if (!first) output.add(",");
+        first = false;
+        newLine(output, prefix, indent, depth + 1);
+        putQuoted(output, name);
+        output.add(indent.isEmpty && prefix.isEmpty ? ":" : ": ");
+        putJson(output, table.value(name), prefix, indent, depth + 1);
+    }
+    if (size !== 0) newLine(output, prefix, indent, depth);
+    output.add("}");
+}
+
+export function putJson(output: mut<string[]>, value: Value, prefix: string, indent: string, depth: uint32): void {
+    if (value === null) output.add("null");
+    else if (is<boolean>(value)) output.add(value ? "true" : "false");
+    else if (is<int64>(value)) output.add(`${value}`);
+    else if (is<Named>(value)) output.add(`${value.number}`);
+    else if (is<float64>(value)) output.add(value - value === 0.0 ? `${value}` : "null");
+    else if (is<Shared<Items>>(value)) putJsonItems(output, value.value, prefix, indent, depth);
+    else if (is<Shared<Table>>(value)) putJsonTable(output, value.value, prefix, indent, depth);
+    else if (is<Moment>(value)) putQuoted(output, value.format("2006-01-02T15:04:05Z07:00"));
     else putQuoted(output, show(value));
 }
 
 export function jsonOf(value: Value): string {
-    let output = builder();
+    let output: string[] = [];
     putJson(output, value, "", "", 0);
-    return finish(output);
+    return output.join("");
 }

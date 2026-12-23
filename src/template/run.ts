@@ -1,17 +1,17 @@
-import type { Shared } from "tsonic/resources";
-import type { Resource } from "../assets/resource.js";
-import { append, at, count, createList, edit, type List } from "../native/list.js";
-import { type Builder, builder, concat, put, toFloat, toInteger } from "../native/text.js";
-import type { Source } from "../source.js";
-import type { State } from "../state.js";
-import { listMember } from "../functions/lists.js";
-import { momentMember } from "../functions/time.js";
-import { Moment } from "../time.js";
-import { escape } from "./escape.js";
-import type { Place } from "./place.js";
-import { show } from "./show.js";
-import type { Definition, Templates, View } from "./templates.js";
-import { type Items, Named, type SafeText, type Subject, type Table, truth, type Value } from "./value.js";
+// Template execution: frames, arguments, expressions and statements.
+import type { Resource } from "../assets/resource";
+import { listMember } from "../functions/lists";
+import { momentMember } from "../functions/time";
+import { readFloat, readInteger } from "../numbers";
+import { Output } from "../output";
+import type { Source } from "../source";
+import type { State } from "../state";
+import { Moment } from "../time";
+import { escape } from "./escape";
+import type { Place } from "./place";
+import { show } from "./show";
+import type { Definition, Templates, View } from "./templates";
+import { Named, truth, type Items, type SafeText, type Subject, type Table, type Value } from "./value";
 
 // The state of one running definition.
 export class Frame {
@@ -19,25 +19,25 @@ export class Frame {
     readonly view: View;
     readonly source: Source;
     state: mut<State, state>;
-    slots: List<Value>;          // the variables; the first is $
-    output: Builder;
+    slots: Value[];              // the variables; the first is $
+    output: Output;
 
-    constructor(templates: Templates, view: View, definition: Definition, root: owned<Value>, state: mut<State>) {
+    constructor(templates: Templates, view: View, definition: Definition, root: owned<Value>,
+        state: mut<State>) {
         this.templates = templates;
         this.view = view;
         this.source = definition.source;
         this.state = state;
-        this.slots = createList<Value>();
-        this.output = builder();
-        append<Value>(this.slots, move(root));
-        for (let i: uint32 = 1; i < definition.slots; i += 1) append<Value>(this.slots, null);
+        this.slots = [];
+        this.output = new Output();
+        this.slots.add(move(root));
+        for (let i: uint32 = 1; i < definition.slots; i += 1) this.slots.add(null);
     }
 
-    fail(position: uint32, message: string): never { this.source.fail(position, message); }
+    fail(position: Position, message: string): never { this.source.fail(position, message); }
 
     set(this: mut<Frame>, slot: uint32, value: owned<Value>): void {
-        let place: mut<Value> = edit(this.slots, slot);
-        place = move(value);
+        this.slots[slot] = move(value);
     }
 }
 
@@ -63,10 +63,11 @@ export class Arguments {
     readonly source: Source;
     state: mut<State, state>;
     readonly name: string;
-    readonly position: uint32;
-    private readonly values: List<Value>;
+    readonly position: Position;
+    private readonly values: Value[];
 
-    constructor(templates: Templates, source: Source, state: mut<State>, name: string, position: uint32, values: owned<List<Value>>) {
+    constructor(templates: Templates, source: Source, state: mut<State>, name: string,
+        position: Position, values: owned<Value[]>) {
         this.templates = templates;
         this.source = source;
         this.state = state;
@@ -75,24 +76,26 @@ export class Arguments {
         this.values = move(values);
     }
 
-    fail(message: string): never { this.source.fail(this.position, concat(concat(this.name, ": "), message)); }
+    fail(message: string): never { this.source.fail(this.position, `${this.name}: ${message}`); }
 
-    size(): uint32 { return count(this.values); }
+    size(): uint32 { return this.values.count; }
 
     at(index: uint32): borrow<Value, this> {
-        if (index >= count(this.values)) this.fail("too few arguments");
-        return at(this.values, index);
+        if (index >= this.values.count) this.fail("too few arguments");
+        return this.values[index];
     }
 
     value(index: uint32): Value { return copy(this.at(index)); }
 
     private wrong(index: uint32, wanted: string): never {
-        this.fail(concat(concat(concat("expected ", wanted), ", found "), typeName(this.at(index))));
+        this.fail(`expected ${wanted}, found ${typeName(this.at(index))}`);
     }
 
     text(index: uint32): string {
         const value = this.at(index);
-        if (is<Shared<Items>>(value) || is<Shared<Table>>(value) || is<Shared<Subject>>(value)) this.wrong(index, "text");
+        if (is<Shared<Items>>(value) || is<Shared<Table>>(value) || is<Shared<Subject>>(value)) {
+            this.wrong(index, "text");
+        }
         return show(value);
     }
 
@@ -104,7 +107,7 @@ export class Arguments {
         if (is<float64>(value)) return int64(value);
         if (is<boolean>(value)) return value ? 1 : 0;
         if (is<string>(value)) {
-            const number = toInteger(value);
+            const number = readInteger(value);
             if (number !== null) return number;
         }
         this.wrong(index, "an integer");
@@ -123,7 +126,7 @@ export class Arguments {
         if (is<float64>(value)) return value;
         if (is<Named>(value)) return value.number;
         if (is<string>(value)) {
-            const number: int64 | float64 | null = toInteger(value) ?? toFloat(value);
+            const number: int64 | float64 | null = readInteger(value) ?? readFloat(value);
             if (number !== null) return number;
         }
         this.wrong(index, "a number");
@@ -142,7 +145,7 @@ export class Arguments {
     }
 
     unknown(owner: string): never {
-        this.fail(concat("there is no such member of a ", owner));
+        this.fail(`there is no such member of a ${owner}`);
     }
 }
 
@@ -153,7 +156,7 @@ export type Expression = Constant | Dot | Variable | Call | Member | Choice;
 export function evaluate(expression: Expression, dot: Value, frame: mut<Frame>): Value {
     if (is<Constant>(expression)) return copy(expression.value);
     if (is<Dot>(expression)) return copy(dot);
-    if (is<Variable>(expression)) return copy(at(frame.slots, expression.slot));
+    if (is<Variable>(expression)) return copy(frame.slots[expression.slot]);
     if (is<Call>(expression)) return expression.evaluate(dot, frame);
     if (is<Member>(expression)) return expression.evaluate(dot, frame);
     return expression.evaluate(dot, frame);
@@ -171,19 +174,19 @@ export class Variable {
     constructor(slot: uint32) { this.slot = slot; }
 }
 
-function evaluateFrom(inputs: List<Expression>, first: uint32, dot: Value, frame: mut<Frame>): List<Value> {
-    let values = createList<Value>();
-    for (let i = first; i < count(inputs); i += 1) append<Value>(values, evaluate(at(inputs, i), dot, frame));
+function evaluateFrom(inputs: Expression[], first: uint32, dot: Value, frame: mut<Frame>): Value[] {
+    let values: Value[] = [];
+    for (let i = first; i < inputs.count; i += 1) values.add(evaluate(inputs[i], dot, frame));
     return move(values);
 }
 
 export class Call {
     readonly operation: uint32;
     readonly name: string;
-    readonly inputs: List<Expression>;
-    readonly position: uint32;
+    readonly inputs: Expression[];
+    readonly position: Position;
 
-    constructor(operation: uint32, name: string, inputs: owned<List<Expression>>, position: uint32) {
+    constructor(operation: uint32, name: string, inputs: owned<Expression[]>, position: Position) {
         this.operation = operation;
         this.name = name;
         this.inputs = move(inputs);
@@ -192,27 +195,29 @@ export class Call {
 
     evaluate(dot: Value, frame: mut<Frame>): Value {
         const values = evaluateFrom(this.inputs, 0, dot, frame);
-        let input = new Arguments(frame.templates, frame.source, frame.state, this.name, this.position, move(values));
+        let input = new Arguments(frame.templates, frame.source, frame.state, this.name,
+            this.position, move(values));
         return frame.templates.operations.run(this.operation, input);
     }
 }
 
 export class Member {
     readonly name: string;
-    readonly inputs: List<Expression>;       // the owner and then the arguments
-    readonly position: uint32;
+    readonly inputs: Expression[];       // the owner and then the arguments
+    readonly position: Position;
 
-    constructor(name: string, inputs: owned<List<Expression>>, position: uint32) {
+    constructor(name: string, inputs: owned<Expression[]>, position: Position) {
         this.name = name;
         this.inputs = move(inputs);
         this.position = position;
     }
 
     evaluate(dot: Value, frame: mut<Frame>): Value {
-        const owner = evaluate(at(this.inputs, 0), dot, frame);
-        if (is<Shared<Table>>(owner) && count(this.inputs) === 1) return owner.value.get(this.name);
+        const owner = evaluate(this.inputs[0], dot, frame);
+        if (is<Shared<Table>>(owner) && this.inputs.count === 1) return owner.value.get(this.name);
         const values = evaluateFrom(this.inputs, 1, dot, frame);
-        let input = new Arguments(frame.templates, frame.source, frame.state, this.name, this.position, move(values));
+        let input = new Arguments(frame.templates, frame.source, frame.state, this.name,
+            this.position, move(values));
         if (is<Shared<Subject>>(owner)) return owner.value.member(this.name, input);
         if (is<Shared<Resource>>(owner)) return owner.value.member(this.name, input);
         if (is<Moment>(owner)) return momentMember(owner, this.name, input);
@@ -224,21 +229,21 @@ export class Member {
 
 // `and` stops at the first false value and `or` at the first true one.
 export class Choice {
-    readonly inputs: List<Expression>;
+    readonly inputs: Expression[];
     readonly stop: boolean;
 
-    constructor(inputs: owned<List<Expression>>, stop: boolean) {
+    constructor(inputs: owned<Expression[]>, stop: boolean) {
         this.inputs = move(inputs);
         this.stop = stop;
     }
 
     evaluate(dot: Value, frame: mut<Frame>): Value {
-        const last = count(this.inputs) - 1;
+        const last = this.inputs.count - 1;
         for (let i: uint32 = 0; i < last; i += 1) {
-            const value = evaluate(at(this.inputs, i), dot, frame);
+            const value = evaluate(this.inputs[i], dot, frame);
             if (truth(value) === this.stop) return move(value);
         }
-        return evaluate(at(this.inputs, last), dot, frame);
+        return evaluate(this.inputs[last], dot, frame);
     }
 }
 
@@ -265,9 +270,9 @@ function run(statement: Statement, dot: Value, frame: mut<Frame>): Exit {
     return statement.again ? new Continue() : new Break();
 }
 
-export function runAll(body: List<Statement>, dot: Value, frame: mut<Frame>): Exit {
-    for (let i: uint32 = 0; i < count(body); i += 1) {
-        const exit = run(at(body, i), dot, frame);
+export function runAll(body: Statement[], dot: Value, frame: mut<Frame>): Exit {
+    for (let i: uint32 = 0; i < body.count; i += 1) {
+        const exit = run(body[i], dot, frame);
         if (exit !== null) return move(exit);
     }
     return null;
@@ -277,7 +282,7 @@ export class Literal {
     readonly text: string;
     constructor(text: string) { this.text = text; }
     run(frame: mut<Frame>): Exit {
-        put(frame.output, this.text);
+        frame.output.put(this.text);
         return null;
     }
 }
@@ -293,7 +298,7 @@ export class Print {
 
     run(dot: Value, frame: mut<Frame>): Exit {
         const text = escape(this.place, evaluate(this.value, dot, frame));
-        put(frame.output, text);
+        frame.output.put(text);
         return null;
     }
 }
@@ -317,10 +322,11 @@ export class Assign {
 export class If {
     readonly test: Expression;
     readonly slot: uint32 | null;
-    readonly body: List<Statement>;
-    readonly otherwise: List<Statement>;
+    readonly body: Statement[];
+    readonly otherwise: Statement[];
 
-    constructor(test: owned<Expression>, slot: uint32 | null, body: owned<List<Statement>>, otherwise: owned<List<Statement>>) {
+    constructor(test: owned<Expression>, slot: uint32 | null, body: owned<Statement[]>,
+        otherwise: owned<Statement[]>) {
         this.test = move(test);
         this.slot = slot;
         this.body = move(body);
@@ -338,10 +344,11 @@ export class If {
 export class With {
     readonly value: Expression;
     readonly slot: uint32 | null;
-    readonly body: List<Statement>;
-    readonly otherwise: List<Statement>;
+    readonly body: Statement[];
+    readonly otherwise: Statement[];
 
-    constructor(value: owned<Expression>, slot: uint32 | null, body: owned<List<Statement>>, otherwise: owned<List<Statement>>) {
+    constructor(value: owned<Expression>, slot: uint32 | null, body: owned<Statement[]>,
+        otherwise: owned<Statement[]>) {
         this.value = move(value);
         this.slot = slot;
         this.body = move(body);
@@ -361,12 +368,12 @@ export class Range {
     readonly source: Expression;
     readonly keySlot: uint32 | null;
     readonly valueSlot: uint32 | null;
-    readonly body: List<Statement>;
-    readonly otherwise: List<Statement>;
-    readonly position: uint32;
+    readonly body: Statement[];
+    readonly otherwise: Statement[];
+    readonly position: Position;
 
     constructor(source: owned<Expression>, keySlot: uint32 | null, valueSlot: uint32 | null,
-        body: owned<List<Statement>>, otherwise: owned<List<Statement>>, position: uint32) {
+        body: owned<Statement[]>, otherwise: owned<Statement[]>, position: Position) {
         this.source = move(source);
         this.keySlot = keySlot;
         this.valueSlot = valueSlot;
@@ -375,7 +382,6 @@ export class Range {
         this.position = position;
     }
 
-    // Runs the body once. True means that the loop has to stop with `exit`.
     private step(key: owned<Value>, value: Value, frame: mut<Frame>): Exit {
         const keySlot = this.keySlot;
         const valueSlot = this.valueSlot;
@@ -386,45 +392,51 @@ export class Range {
         return move(exit);
     }
 
+    private runItems(source: Shared<Items>, frame: mut<Frame>): Exit {
+        for (let i: uint32 = 0; i < source.value.values.count; i += 1) {
+            const exit = this.step(int64(i), source.value.values[i], frame);
+            if (is<Break>(exit)) return null;
+            if (exit !== null) return move(exit);
+        }
+        return null;
+    }
+
+    private runTable(source: Shared<Table>, frame: mut<Frame>): Exit {
+        const names = source.value.names();
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            const name = names[i];
+            const exit = this.step(name, source.value.value(name), frame);
+            if (is<Break>(exit)) return null;
+            if (exit !== null) return move(exit);
+        }
+        return null;
+    }
+
+    private runCount(source: int64, frame: mut<Frame>): Exit {
+        for (let i: int64 = 0; i < source; i += 1) {
+            const exit = this.step(i, i, frame);
+            if (is<Break>(exit)) return null;
+            if (exit !== null) return move(exit);
+        }
+        return null;
+    }
+
     run(dot: Value, frame: mut<Frame>): Exit {
         const source = evaluate(this.source, dot, frame);
         if (!truth(source)) return runAll(this.otherwise, dot, frame);
-        if (is<Shared<Items>>(source)) {
-            for (let i: uint32 = 0; i < count(source.value.values); i += 1) {
-                const exit = this.step(int64(i), at(source.value.values, i), frame);
-                if (is<Break>(exit)) return null;
-                if (exit !== null) return move(exit);
-            }
-            return null;
-        }
-        if (is<Shared<Table>>(source)) {
-            const order = source.value.order();
-            for (let i: uint32 = 0; i < count(order); i += 1) {
-                const position = at(order, i);
-                const exit = this.step(source.value.name(position), source.value.value(position), frame);
-                if (is<Break>(exit)) return null;
-                if (exit !== null) return move(exit);
-            }
-            return null;
-        }
-        if (is<int64>(source)) {
-            for (let i: int64 = 0; i < source; i += 1) {
-                const exit = this.step(i, i, frame);
-                if (is<Break>(exit)) return null;
-                if (exit !== null) return move(exit);
-            }
-            return null;
-        }
-        frame.fail(this.position, concat("range cannot go over a ", typeName(source)));
+        if (is<Shared<Items>>(source)) return this.runItems(source, frame);
+        if (is<Shared<Table>>(source)) return this.runTable(source, frame);
+        if (is<int64>(source)) return this.runCount(source, frame);
+        frame.fail(this.position, `range cannot go over a ${typeName(source)}`);
     }
 }
 
 export class Include {
     readonly name: string;
     readonly value: Expression;
-    readonly position: uint32;
+    readonly position: Position;
 
-    constructor(name: string, value: owned<Expression>, position: uint32) {
+    constructor(name: string, value: owned<Expression>, position: Position) {
         this.name = name;
         this.value = move(value);
         this.position = position;
@@ -433,10 +445,10 @@ export class Include {
     run(dot: Value, frame: mut<Frame>): Exit {
         const value = evaluate(this.value, dot, frame);
         const found = frame.templates.resolve(frame.view, this.name);
-        if (found === null) frame.fail(this.position, concat(concat("there is no template named \"", this.name), "\""));
+        if (found === null) frame.fail(this.position, `there is no template named "${this.name}"`);
         const result = frame.templates.run(found, frame.view, move(value), frame.state);
         const text = show(result);
-        put(frame.output, text);
+        frame.output.put(text);
         return null;
     }
 }

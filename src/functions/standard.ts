@@ -1,41 +1,39 @@
-import { Shared } from "tsonic/resources";
-import { report } from "../native/files.js";
-import { append, createList } from "../native/list.js";
-import { builder, concat, finish, put } from "../native/text.js";
-import { many, Operations } from "../template/operations.js";
-import { Arguments } from "../template/run.js";
-import { jsonOf, show } from "../template/show.js";
-import { storeValue } from "../template/store.js";
-import type { Templates } from "../template/templates.js";
-import { type Subject, Table, tableOf, type Value } from "../template/value.js";
-import { addAddress } from "./address.js";
-import { addCollections } from "./collections.js";
-import { addCompare } from "./compare.js";
-import { addMarkup } from "./markup.js";
-import { addMath } from "./math.js";
-import { addData } from "./data.js";
-import { addPaths } from "./paths.js";
-import { addResources } from "./resources.js";
-import { addText, format } from "./text.js";
-import { addTime } from "./time.js";
+// Owns the standard template operations and the site's partial, reference and translation functions.
+import { report } from "../files";
+import { many, Operations } from "../template/operations";
+import { Arguments } from "../template/run";
+import { jsonOf, show } from "../template/show";
+import { storeValue } from "../template/store";
+import type { Templates } from "../template/templates";
+import { type Subject, Table, tableOf, type Value } from "../template/value";
+import { addAddress } from "./address";
+import { addCollections } from "./collections";
+import { addCompare } from "./compare";
+import { addMarkup } from "./markup";
+import { addMath } from "./math";
+import { addData } from "./data";
+import { addPaths } from "./paths";
+import { addResources } from "./resources";
+import { addText, format } from "./text";
+import { addTime } from "./time";
 
 function partial(input: mut<Arguments>): Value {
     const name = input.text(0);
-    const plain = concat("partials/", name);
-    const file = input.templates.find(plain) ?? input.templates.find(concat(plain, ".html"));
-    if (file === null) input.fail(concat("there is no partial named ", name));
+    const plain = "partials/" + name;
+    const file = input.templates.find(plain) ?? input.templates.find(plain + ".html");
+    if (file === null) input.fail("there is no partial named " + name);
     return input.templates.call(file, input.size() > 1 ? input.value(1) : null, input.state);
 }
 
 // Runs a partial once for each set of the inputs after its value.
 function keptPartial(input: mut<Arguments>): Value {
-    let key = builder();
-    put(key, input.text(0));
+    let parts: string[] = [];
+    parts.add(input.text(0));
     for (let i: uint32 = 2; i < input.size(); i += 1) {
-        put(key, "\n");
-        put(key, jsonOf(input.at(i)));
+        parts.add("\n");
+        parts.add(jsonOf(input.at(i)));
     }
-    const name = finish(key);
+    const name = parts.join("");
     const old = input.state.kept(0, name);
     if (old !== null) return move(old);
     const result = partial(input);
@@ -47,20 +45,20 @@ function keptPartial(input: mut<Arguments>): Value {
 function ask(input: mut<Arguments>, member: string): Value {
     const page = input.value(0);
     if (!is<Shared<Subject>>(page)) input.fail("the first input has to be a page");
-    let values = createList<Value>();
-    append<Value>(values, input.value(1));
+    let values: Value[] = [];
+    values.add(input.value(1));
     let inner = new Arguments(input.templates, input.source, input.state, input.name, input.position, move(values));
     return page.value.member(member, inner);
 }
 
 // A text in the language of the site, from the files in `i18n`.
 function translation(input: mut<Arguments>): Value {
-    const name = concat("i18n/", input.text(0));
+    const name = "i18n/" + input.text(0);
     const templates: borrow<Templates> = input.templates;
     const given = input.size() > 1 ? input.value(1) : null;
     const number = is<Shared<Table>>(given) ? given.value.get("Count") : copy(given);
-    const single = is<int64>(number) && number === 1 ? templates.find(concat(name, ".one")) : null;
-    const file = single ?? templates.find(concat(name, ".other")) ?? templates.find(name);
+    const single = is<int64>(number) && number === 1 ? templates.find(name + ".one") : null;
+    const file = single ?? templates.find(name + ".other") ?? templates.find(name);
     if (file === null) return "";
     if (!is<int64>(given)) return show(templates.call(file, move(given), input.state));
     let table = new Table(false);
@@ -81,13 +79,17 @@ export function standardOperations(): Operations {
     addPaths(operations, many);
     addData(operations);
     operations.add("warnf fmt.Warnf", 1, many, (input: mut<Arguments>): Value => {
-        report(format(input));
+        let values: Value[] = [];
+        for (let i: uint32 = 1; i < input.size(); i += 1) values.add(input.value(i));
+        report(format(input.text(0), values));
         return "";
     });
     operations.add("partial partials.Include", 1, 2, partial);
     operations.add("partialCached partials.IncludeCached", 2, many, keptPartial);
-    operations.add("templates.Exists", 1, 1, (input: mut<Arguments>): Value => input.templates.find(input.text(0)) !== null);
-    operations.add("newScratch collections.NewScratch", 0, 0, (input: mut<Arguments>): Value => storeValue(input.state.addStore()));
+    operations.add("templates.Exists", 1, 1,
+        (input: mut<Arguments>): Value => input.templates.find(input.text(0)) !== null);
+    operations.add("newScratch collections.NewScratch", 0, 0,
+        (input: mut<Arguments>): Value => storeValue(input.state.addStore()));
     operations.add("ref urls.Ref", 2, 2, (input: mut<Arguments>): Value => ask(input, "Ref"));
     operations.add("relref urls.RelRef", 2, 2, (input: mut<Arguments>): Value => ask(input, "RelRef"));
     operations.add("i18n T lang.Translate", 1, 2, translation);

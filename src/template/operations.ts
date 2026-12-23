@@ -1,8 +1,6 @@
-import { createIndex, type Index, insert, lookup } from "../native/index.js";
-import { append, at, count, createList, type List } from "../native/list.js";
-import { codeAt, length, slice } from "../native/text.js";
-import type { Arguments } from "./run.js";
-import type { Value } from "./value.js";
+// The functions that templates can call.
+import type { Arguments } from "./run";
+import type { Value } from "./value";
 
 export type Operation = (input: mut<Arguments>) => Value;
 
@@ -20,29 +18,33 @@ class Entry {
 
 export const many: uint32 = 0xffff_ffff;
 
-// The functions that templates can call.
 export class Operations {
-    private index: Index;
-    private entries: List<Entry>;
+    private index: Map<string, uint32>;
+    private entries: Entry[];
 
     constructor() {
-        this.index = createIndex();
-        this.entries = createList<Entry>();
+        this.index = new Map<string, uint32>();
+        this.entries = [];
     }
 
     // Names are separated by spaces.
     add(this: mut<Operations>, names: string, least: uint32, most: uint32, operation: owned<Operation>): void {
-        const id = count(this.entries);
-        append<Entry>(this.entries, new Entry(least, most, move(operation)));
-        let start: uint32 = 0;
-        for (let i: uint32 = 0; i <= length(names); i += 1) {
-            if (i !== length(names) && codeAt(names, i) !== 32) continue;
-            insert(this.index, slice(names, start, i), id);
-            start = i + 1;
+        const id = this.entries.count;
+        this.entries.add(new Entry(least, most, move(operation)));
+        for (const name of names.split(" ")) {
+            if (!this.index.has(name)) this.index.set(name, id);
         }
     }
 
-    find(name: string): uint32 | null { return lookup(this.index, name); }
-    accepts(id: uint32, inputs: uint32): boolean { return inputs >= at(this.entries, id).least && inputs <= at(this.entries, id).most; }
-    run(id: uint32, input: mut<Arguments>): Value { return at(this.entries, id).operation(input); }
+    find(name: string): uint32 | null {
+        return this.index.get(name);
+    }
+
+    accepts(id: uint32, inputs: uint32): boolean {
+        return inputs >= this.entries[id].least && inputs <= this.entries[id].most;
+    }
+
+    run(id: uint32, input: mut<Arguments>): Value {
+        return this.entries[id].operation(input);
+    }
 }

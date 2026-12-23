@@ -1,483 +1,726 @@
-import type { Shared } from "tsonic/resources";
-import { isDigit, isWhite } from "../characters.js";
-import { append, count, createList } from "../native/list.js";
-import { compile, groupEnd, groups, groupStart, replacement, search } from "../native/patterns.js";
-import {
-    type Builder, builder, codeAt, concat, find, finish, fixedText, isUnicodeSpace, length, lower, put, slice, startsAt, toInteger, upper,
-} from "../native/text.js";
-import type { Operations } from "../template/operations.js";
-import type { Arguments } from "../template/run.js";
-import { jsonOf, putJson, putQuoted, putValue, show } from "../template/show.js";
-import { Html, type Items, itemsOf, Named, Safe, type SafeText, type Table, type Value } from "../template/value.js";
+import { Operations } from "../template/operations.ts";
+import { Arguments } from "../template/run.ts";
+import { Value, SafeText, Items, itemsOf, truth } from "../template/value.ts";
+import { show, jsonOf } from "../template/show.ts";
+import { isDigit, isWhite, isSpace } from "../characters.ts";
 
-function isHighHalf(code: uint32): boolean { return code >= 0xd800 && code < 0xdc00; }
-
-// The position after the character at a position.
-function nextCharacter(text: string, position: uint32): uint32 { return isHighHalf(codeAt(text, position)) ? position + 2 : position + 1; }
-
-export function characters(text: string): uint32 {
-    let result: uint32 = 0;
-    for (let i: uint32 = 0; i < length(text); i = nextCharacter(text, i)) result += 1;
-    return result;
+function textResult(text: string): Value {
+    return SafeText(text);
 }
 
-// The position of a character counted from the start.
-function offsetOf(text: string, character: uint32): uint32 {
-    let position: uint32 = 0;
-    for (let i: uint32 = 0; i < character && position < length(text); i += 1) position = nextCharacter(text, position);
-    return position;
+function isUpperCode(code: uint32): bool {
+    return code >= 65 && code <= 90;
 }
 
-function endsWith(text: string, part: string): boolean {
-    return length(part) <= length(text) && startsAt(text, part, length(text) - length(part));
+function isLowerCode(code: uint32): bool {
+    return code >= 97 && code <= 122;
 }
 
-function contains(text: string, part: string): boolean { return find(text, part, 0) !== null; }
+function isLetterCode(code: uint32): bool {
+    return isUpperCode(code) || isLowerCode(code) || code >= 128;
+}
 
-export function replaceText(text: string, part: string, other: string, most: int64): string {
-    if (length(part) === 0) return text;
-    let output = builder();
-    let start: uint32 = 0;
-    let left = most;
-    while (left !== 0) {
-        const found = find(text, part, start);
-        if (found === null) break;
-        put(output, slice(text, start, found));
-        put(output, other);
-        start = found + length(part);
-        left -= 1;
+function isWordCode(code: uint32): bool {
+    return isLetterCode(code) || isDigit(code) || code === 39;
+}
+
+function isSpaceCode(code: uint32): bool {
+    return isSpace(code) || isWhite(code);
+}
+
+function isSmallWord(word: string): bool {
+    if (word === "a") { return true; }
+    if (word === "an") { return true; }
+    if (word === "and") { return true; }
+    if (word === "at") { return true; }
+    if (word === "but") { return true; }
+    if (word === "by") { return true; }
+    if (word === "for") { return true; }
+    if (word === "in") { return true; }
+    if (word === "nor") { return true; }
+    if (word === "of") { return true; }
+    if (word === "on") { return true; }
+    if (word === "or") { return true; }
+    if (word === "per") { return true; }
+    if (word === "so") { return true; }
+    if (word === "the") { return true; }
+    if (word === "to") { return true; }
+    if (word === "up") { return true; }
+    if (word === "via") { return true; }
+    if (word === "yet") { return true; }
+    return false;
+}
+
+function nextWordStart(text: string, from: Position): Position {
+    let count: uint32 = text.characterCount();
+    let index: Position = from;
+    while (index < count) {
+        if (isWordCode(text.code(index))) {
+            return index;
+        }
+        index = index + 1;
     }
-    put(output, slice(text, start, length(text)));
-    return finish(output);
+    return -1;
 }
 
-function splitText(text: string, separator: string, most: int64): Value {
-    let parts = createList<Value>();
-    let start: uint32 = 0;
-    let left = most;
-    while (left !== 1 && start <= length(text)) {
-        if (length(separator) === 0) {
-            const end = nextCharacter(text, start);
-            if (end >= length(text)) break;
-            append<Value>(parts, slice(text, start, end));
-            start = end;
+function firstUpperText(text: string): string {
+    let count: uint32 = text.characterCount();
+    if (count === 0) {
+        return text;
+    }
+    return text.slice(0, 1).upper() + text.slice(1, count);
+}
+
+function titleCaseText(text: string): string {
+    let count: uint32 = text.characterCount();
+    let output = "";
+    let index: Position = 0;
+    let seen: bool = false;
+    while (index < count) {
+        let code = text.code(index);
+        if (isWordCode(code)) {
+            let end: Position = index;
+            while (end < count && isWordCode(text.code(end))) {
+                end = end + 1;
+            }
+            let word = text.slice(index, end);
+            let lower = word.lower();
+            let next = nextWordStart(text, end);
+            let lastWord = next < 0;
+            if (seen && !lastWord && isSmallWord(lower)) {
+                output = output + lower;
+            } else {
+                output = output + lower.slice(0, 1).upper() + lower.slice(1, lower.characterCount());
+            }
+            seen = true;
+            index = end;
         } else {
-            const found = find(text, separator, start);
-            if (found === null) break;
-            append<Value>(parts, slice(text, start, found));
-            start = found + length(separator);
+            output = output + text.slice(index, index + 1);
+            index = index + 1;
         }
-        left -= 1;
     }
-    append<Value>(parts, slice(text, start, length(text)));
-    return itemsOf(move(parts));
+    return output;
 }
 
-// Removes the characters of a set from one or both ends.
-function trimSet(text: string, set: string, front: boolean, back: boolean): string {
-    let start: uint32 = 0;
-    let end = length(text);
-    while (front && start < end && contains(set, slice(text, start, nextCharacter(text, start)))) start = nextCharacter(text, start);
-    while (back && end > start) {
-        const code = codeAt(text, end - 1);
-        const size = code >= 0xdc00 && code < 0xe000 && end - start > 1 ? uint32(2) : uint32(1);
-        if (!contains(set, slice(text, end - size, end))) break;
-        end -= size;
-    }
-    return slice(text, start, end);
-}
-
-const space: string = " \t\n\r\u000b\u000c\u00a0";
-
-function truncate(input: mut<Arguments>): Value {
-    const last = input.at(input.size() - 1);
-    const text = show(last);
-    const mark = input.size() === 3 ? input.text(1) : " …";
-    const most = input.size32(0);
-    const safe = is<Safe<Html>>(last);
-    if (characters(text) <= most) return input.value(input.size() - 1);
-    let end = offsetOf(text, most);
-    // Cut between words if there is a space to cut at.
-    if (!isWhite(codeAt(text, end))) {
-        let word = end;
-        while (word > 0 && !isWhite(codeAt(text, word - 1))) word -= 1;
-        if (word > 0) end = word;
-    }
-    while (end > 0 && isWhite(codeAt(text, end - 1))) end -= 1;
-    const result = concat(slice(text, 0, end), mark);
-    if (safe) return new Safe<Html>(result);
-    return result;
-}
-
-function isSmallWord(word: string): boolean {
-    return word === "a" || word === "an" || word === "and" || word === "as" || word === "at" || word === "but" || word === "by"
-        || word === "for" || word === "if" || word === "in" || word === "nor" || word === "of" || word === "on" || word === "or"
-        || word === "per" || word === "the" || word === "to" || word === "vs" || word === "via" || word === "en" || word === "v";
-}
-
-export function firstUpper(text: string): string {
-    if (length(text) === 0) return text;
-    const end = nextCharacter(text, 0);
-    return concat(upper(slice(text, 0, end)), slice(text, end, length(text)));
-}
-
-// Title case by the rules of the Associated Press, which Hugo uses.
-export function titleCase(text: string): string {
-    let output = builder();
-    let start: uint32 = 0;
-    while (start < length(text)) {
-        let end = start;
-        while (end < length(text) && !isWhite(codeAt(text, end)) && codeAt(text, end) !== 45 && codeAt(text, end) !== 47) end += 1;
-        const word = slice(text, start, end);
-        const inner = start !== 0 && end !== length(text) && isSmallWord(lower(word));
-        put(output, inner ? lower(word) : firstUpper(word));
-        if (end < length(text)) put(output, slice(text, end, end + 1));
-        start = end + 1;
-    }
-    return finish(output);
-}
-
-function ordinal(digits: string): string {
-    const last = codeAt(digits, length(digits) - 1);
-    const teen = length(digits) > 1 && codeAt(digits, length(digits) - 2) === 49;
-    return concat(digits, teen ? "th" : last === 49 ? "st" : last === 50 ? "nd" : last === 51 ? "rd" : "th");
-}
-
-export function humanize(text: string): string {
-    const number = toInteger(text);
-    if (number !== null) return ordinal(text);
-    let output = builder();
-    for (let i: uint32 = 0; i < length(text); i += 1) {
-        const code = codeAt(text, i);
-        put(output, code === 45 || code === 95 ? " " : slice(text, i, i + 1));
-    }
-    return firstUpper(finish(output));
-}
-
-function substring(input: mut<Arguments>): Value {
-    const text = input.text(0);
-    const size = int64(characters(text));
-    let start = input.integer(1);
-    if (start < 0) start = start + size;
-    if (start < 0) start = 0;
-    let end = size;
-    if (input.size() === 3) {
-        const wanted = input.integer(2);
-        end = wanted < 0 ? size + wanted : start + wanted;
-    }
-    if (end > size) end = size;
-    if (start >= end) return "";
-    return slice(text, offsetOf(text, uint32(start)), offsetOf(text, uint32(end)));
-}
-
-function between(input: mut<Arguments>): Value {
-    const text = input.text(0);
-    const size = characters(text);
-    const start = input.size() > 1 ? input.size32(1) : uint32(0);
-    const end = input.size() > 2 ? input.size32(2) : size;
-    if (start > end || end > size) input.fail("the range is outside the text");
-    return slice(text, offsetOf(text, start), offsetOf(text, end));
-}
-
-function countWords(text: string): uint32 {
-    let words: uint32 = 0;
-    let inside = false;
-    for (let i: uint32 = 0; i < length(text); i += 1) {
-        const white = isUnicodeSpace(text, i, false);
-        if (!white && !inside) words += 1;
-        inside = !white;
-    }
-    return words;
-}
-
-function findAll(input: mut<Arguments>, whole: boolean): Value {
-    const pattern = compile(input.text(0));
-    const text = input.text(1);
-    const most = input.size() === 3 ? input.integer(2) : int64(-1);
-    let results = createList<Value>();
-    let start: uint32 = 0;
-    while ((most < 0 || int64(count(results)) < most) && start <= length(text) && search(pattern, text, start)) {
-        const from = groupStart(pattern, 0) ?? 0;
-        const end = groupEnd(pattern, 0) ?? 0;
-        if (whole) append<Value>(results, slice(text, from, end));
-        else {
-            let parts = createList<Value>();
-            for (let i: uint32 = 0; i < groups(pattern); i += 1) {
-                append<Value>(parts, slice(text, groupStart(pattern, i) ?? 0, groupEnd(pattern, i) ?? 0));
+function humanizeText(text: string): string {
+    let output = "";
+    let count: uint32 = text.characterCount();
+    let index: Position = 0;
+    while (index < count) {
+        let code = text.code(index);
+        let ch = text.slice(index, index + 1);
+        if (code === 95 || code === 45) {
+            output = output + " ";
+        } else if (isUpperCode(code)) {
+            if (index > 0) {
+                let prev = text.code(index - 1);
+                if (isLowerCode(prev) || isDigit(prev)) {
+                    output = output + " ";
+                } else if (isUpperCode(prev) && index + 1 < count && isLowerCode(text.code(index + 1))) {
+                    output = output + " ";
+                }
             }
-            append<Value>(results, itemsOf(move(parts)));
+            output = output + ch.lower();
+        } else {
+            output = output + ch;
         }
-        start = end === from ? nextCharacter(text, end) : end;
+        index = index + 1;
     }
-    return itemsOf(move(results));
+    return firstUpperText(output.trim());
 }
 
-function replacePattern(input: mut<Arguments>): Value {
-    const pattern = compile(input.text(0));
-    const other = input.text(1);
-    const text = input.text(2);
-    let left = input.size() === 4 ? input.integer(3) : int64(-1);
-    let output = builder();
-    let copied: uint32 = 0;
-    let start: uint32 = 0;
-    while (left !== 0 && start <= length(text) && search(pattern, text, start)) {
-        const from = groupStart(pattern, 0) ?? 0;
-        const end = groupEnd(pattern, 0) ?? 0;
-        put(output, slice(text, copied, from));
-        put(output, replacement(pattern, text, other));
-        copied = end;
-        start = end === from ? nextCharacter(text, end) : end;
-        left -= 1;
-    }
-    put(output, slice(text, copied, length(text)));
-    return finish(output);
-}
-
-function putPadded(output: mut<Builder>, text: string, width: uint32, left: boolean, zeros: boolean): void {
-    const size = characters(text);
-    if (left) put(output, text);
-    const sign = zeros && codeAt(text, 0) === 45;
-    if (sign) put(output, "-");
-    for (let i = size; i < width; i += 1) put(output, zeros && !left ? "0" : " ");
-    if (!left) put(output, sign ? slice(text, 1, length(text)) : text);
-}
-
-function radix(value: int64, base: int64): string {
-    if (value < 0) return concat("-", radix(-value, base));
-    const digit = uint32(value % base);
-    const last = slice("0123456789abcdef", digit, digit + 1);
-    return value < base ? last : concat(radix(value / base, base), last);
-}
-
-function goName(value: Value): string {
-    if (value === null) return "<nil>";
-    if (is<boolean>(value)) return "bool";
-    if (is<int64>(value)) return "int";
-    if (is<float64>(value)) return "float64";
-    if (is<string>(value)) return "string";
-    if (is<SafeText>(value)) return "template.HTML";
-    if (is<Shared<Items>>(value)) return "[]interface {}";
-    if (is<Named>(value)) return "time.Month";
-    return is<Shared<Table>>(value) ? "map[string]interface {}" : "time.Time";
-}
-
-function putVerb(output: mut<Builder>, value: Value, verb: uint32, digits: uint32 | null, wrong: string): void {
-    if (verb === 118) {
-        putValue(output, value);
-        return;
-    }
-    if (verb === 84) {
-        put(output, goName(value));
-        return;
-    }
-    if (verb === 115 && !is<int64 | float64 | boolean>(value) && value !== null) {
-        const text = show(value);
-        put(output, digits === null ? text : slice(text, 0, offsetOf(text, digits)));
-        return;
-    }
-    if (verb === 113 && is<string | SafeText>(value)) {
-        putQuoted(output, show(value));
-        return;
-    }
-    if (verb === 116 && is<boolean>(value)) {
-        putValue(output, value);
-        return;
-    }
-    if (is<Named>(value)) {
-        putVerb(output, value.number, verb, digits, wrong);
-        return;
-    }
-    if (is<int64>(value)) {
-        if (verb === 100 || verb === 120 || verb === 88 || verb === 111 || verb === 98) {
-            const text = radix(value, verb === 100 ? 10 : verb === 111 ? 8 : verb === 98 ? 2 : 16);
-            put(output, verb === 88 ? upper(text) : text);
-            return;
-        }
-    }
-    if (is<float64>(value)) {
-        if (verb === 102 || verb === 70) {
-            put(output, fixedText(value, digits ?? 6));
-            return;
-        }
-        if (verb === 103) {
-            putValue(output, value);
-            return;
-        }
-    }
-    put(output, "%!");
-    put(output, wrong);
-    put(output, "(");
-    put(output, goName(value));
-    if (value !== null) {
-        put(output, "=");
-        putValue(output, value);
-    }
-    put(output, ")");
-}
-
-export function format(input: mut<Arguments>): string {
-    const layout = input.text(0);
-    let output = builder();
-    let next: uint32 = 1;
-    let i: uint32 = 0;
-    while (i < length(layout)) {
-        const start = find(layout, "%", i) ?? length(layout);
-        put(output, slice(layout, i, start));
-        if (start === length(layout)) break;
-        i = start + 1;
-        if (codeAt(layout, i) === 37) {
-            put(output, "%");
-            i += 1;
-            continue;
-        }
-        let left = false;
-        let zeros = false;
-        let plus = false;
-        while (codeAt(layout, i) === 45 || codeAt(layout, i) === 48 || codeAt(layout, i) === 43 || codeAt(layout, i) === 35) {
-            if (codeAt(layout, i) === 45) left = true;
-            if (codeAt(layout, i) === 48) zeros = true;
-            if (codeAt(layout, i) === 43) plus = true;
-            i += 1;
-        }
-        let width: uint32 = 0;
-        while (isDigit(codeAt(layout, i))) {
-            width = width * 10 + codeAt(layout, i) - 48;
-            i += 1;
-        }
-        let digits: uint32 | null = null;
-        if (codeAt(layout, i) === 46) {
-            i += 1;
-            let size: uint32 = 0;
-            while (isDigit(codeAt(layout, i))) {
-                size = size * 10 + codeAt(layout, i) - 48;
-                i += 1;
-            }
-            digits = size;
-        }
-        if (i === length(layout)) {
-            put(output, "%!(NOVERB)");
+function trimStartText(text: string): string {
+    let total: uint32 = text.characterCount();
+    let start: Position = 0;
+    while (start < total) {
+        if (!isSpaceCode(text.code(start))) {
             break;
         }
-        const verb = slice(layout, i, i + 1);
-        i += 1;
-        if (next >= input.size()) {
-            put(output, "%!");
-            put(output, verb);
-            put(output, "(MISSING)");
-            continue;
+        start = start + 1;
+    }
+    return text.slice(start, total);
+}
+
+function trimEndText(text: string): string {
+    let end: Position = text.characterCount();
+    while (end > 0) {
+        if (!isSpaceCode(text.code(end - 1))) {
+            break;
         }
-        const value = input.at(next);
-        next += 1;
-        let part = builder();
-        if (plus && is<int64 | float64>(value) && codeAt(show(value), 0) !== 45) put(part, "+");
-        putVerb(part, value, codeAt(verb, 0), digits, verb);
-        putPadded(output, finish(part), width, left, zeros);
+        end = end - 1;
     }
-    if (next < input.size()) {
-        put(output, "%!(EXTRA ");
-        for (let extra = next; extra < input.size(); extra += 1) {
-            if (extra !== next) put(output, ", ");
-            put(output, goName(input.at(extra)));
-            put(output, "=");
-            putValue(output, input.at(extra));
+    return text.slice(0, end);
+}
+
+function trimSetText(text: string, set: string): string {
+    let start: Position = 0;
+    let end: Position = text.characterCount();
+    while (start < end) {
+        let ch = text.slice(start, start + 1);
+        if (!set.contains(ch)) {
+            break;
         }
-        put(output, ")");
+        start = start + 1;
     }
-    return finish(output);
-}
-
-// Adjacent values get a space between them unless one of them is text.
-function printAll(input: mut<Arguments>, line: boolean): string {
-    let output = builder();
-    for (let i: uint32 = 0; i < input.size(); i += 1) {
-        const apart = i !== 0 && (line || (!is<string>(input.at(i - 1)) && !is<string>(input.at(i))));
-        if (apart) put(output, " ");
-        putValue(output, input.at(i));
+    while (end > start) {
+        let ch = text.slice(end - 1, end);
+        if (!set.contains(ch)) {
+            break;
+        }
+        end = end - 1;
     }
-    if (line) put(output, "\n");
-    return finish(output);
+    return text.slice(start, end);
 }
 
-export function joinAll(input: mut<Arguments>): string {
-    let output = builder();
-    for (let i: uint32 = 0; i < input.size(); i += 1) put(output, input.text(i));
-    return finish(output);
+function truncateText(text: string, limit: uint32, suffix: string): string {
+    let total: uint32 = text.characterCount();
+    if (total <= limit) {
+        return text;
+    }
+    let suffixCount: uint32 = suffix.characterCount();
+    if (suffixCount >= limit) {
+        return suffix.slice(0, limit);
+    }
+    let keep: uint32 = limit - suffixCount;
+    return text.slice(0, keep) + suffix;
 }
 
-function jsonify(input: mut<Arguments>): Value {
-    if (input.size() === 1) return new Safe<Html>(jsonOf(input.at(0)));
-    const options = input.table(0);
-    let output = builder();
-    putJson(output, input.at(1), show(options.value.get("prefix")), show(options.value.get("indent")), 0);
-    return new Safe<Html>(finish(output));
+function replaceTextValue(text: string, findText: string, replacement: string, limit: uint32, limited: bool): string {
+    let findCount: uint32 = findText.characterCount();
+    if (findCount === 0) {
+        return text;
+    }
+    if (limited && limit === 0) {
+        return text;
+    }
+    let total: uint32 = text.characterCount();
+    let position: Position = 0;
+    let replaced: uint32 = 0;
+    let output = "";
+    while (position < total) {
+        if (limited && replaced >= limit) {
+            break;
+        }
+        let rest = text.slice(position, total);
+        let found = rest.find(findText);
+        if (found < 0) {
+            break;
+        }
+        let at: Position = position + found;
+        output = output + text.slice(position, at) + replacement;
+        position = at + findCount;
+        replaced = replaced + 1;
+    }
+    output = output + text.slice(position, total);
+    return output;
 }
 
-export function addText(operations: mut<Operations>, many: uint32): void {
-    operations.add("lower strings.ToLower", 1, 1, (input: mut<Arguments>): Value => lower(input.text(0)));
-    operations.add("upper strings.ToUpper", 1, 1, (input: mut<Arguments>): Value => upper(input.text(0)));
-    operations.add("title strings.Title", 1, 1, (input: mut<Arguments>): Value => titleCase(input.text(0)));
-    operations.add("strings.FirstUpper", 1, 1, (input: mut<Arguments>): Value => firstUpper(input.text(0)));
-    operations.add("humanize inflect.Humanize", 1, 1, (input: mut<Arguments>): Value => humanize(input.text(0)));
-    operations.add("replace strings.Replace", 3, 4, (input: mut<Arguments>): Value =>
-        replaceText(input.text(0), input.text(1), input.text(2), input.size() === 4 ? input.integer(3) : int64(-1)));
-    operations.add("split strings.Split", 2, 3, (input: mut<Arguments>): Value =>
-        splitText(input.text(0), input.text(1), input.size() === 3 ? input.integer(2) : int64(-1)));
-    operations.add("trim strings.Trim", 2, 2, (input: mut<Arguments>): Value => trimSet(input.text(0), input.text(1), true, true));
-    operations.add("strings.TrimLeft", 2, 2, (input: mut<Arguments>): Value => trimSet(input.text(1), input.text(0), true, false));
-    operations.add("strings.TrimRight", 2, 2, (input: mut<Arguments>): Value => trimSet(input.text(1), input.text(0), false, true));
-    operations.add("strings.TrimSpace", 1, 1, (input: mut<Arguments>): Value => trimSet(input.text(0), space, true, true));
-    operations.add("chomp strings.Chomp", 1, 1, (input: mut<Arguments>): Value => trimSet(input.text(0), "\r\n", false, true));
-    operations.add("strings.TrimPrefix", 2, 2, (input: mut<Arguments>): Value => {
-        const text = input.text(1);
-        return startsAt(text, input.text(0), 0) ? slice(text, length(input.text(0)), length(text)) : text;
-    });
-    operations.add("strings.TrimSuffix", 2, 2, (input: mut<Arguments>): Value => {
-        const text = input.text(1);
-        return endsWith(text, input.text(0)) ? slice(text, 0, length(text) - length(input.text(0))) : text;
-    });
-    operations.add("hasPrefix strings.HasPrefix", 2, 2, (input: mut<Arguments>): Value => startsAt(input.text(0), input.text(1), 0));
-    operations.add("hasSuffix strings.HasSuffix", 2, 2, (input: mut<Arguments>): Value => endsWith(input.text(0), input.text(1)));
-    operations.add("strings.Contains", 2, 2, (input: mut<Arguments>): Value => contains(input.text(0), input.text(1)));
-    operations.add("strings.ContainsAny", 2, 2, (input: mut<Arguments>): Value => {
-        const text = input.text(0);
-        for (let i: uint32 = 0; i < length(text); i = nextCharacter(text, i)) if (contains(input.text(1), slice(text, i, nextCharacter(text, i)))) return true;
-        return false;
-    });
-    operations.add("strings.Repeat", 2, 2, (input: mut<Arguments>): Value => {
-        let output = builder();
-        for (let i = input.size32(0); i > 0; i -= 1) put(output, input.text(1));
-        return finish(output);
-    });
-    operations.add("strings.Count", 2, 2, (input: mut<Arguments>): Value => {
-        const parts = splitText(input.text(1), input.text(0), -1);
-        return is<Shared<Items>>(parts) ? int64(count(parts.value.values)) - 1 : int64(0);
-    });
-    operations.add("countrunes strings.CountRunes", 1, 1, (input: mut<Arguments>): Value => {
-        const text = input.text(0);
-        let size: int64 = 0;
-        for (let i: uint32 = 0; i < length(text); i = nextCharacter(text, i)) if (!isUnicodeSpace(text, i, false)) size += 1;
-        return size;
-    });
-    operations.add("strings.RuneCount", 1, 1, (input: mut<Arguments>): Value => int64(characters(input.text(0))));
-    operations.add("countwords strings.CountWords", 1, 1, (input: mut<Arguments>): Value => int64(countWords(input.text(0))));
-    operations.add("substr strings.Substr", 2, 3, substring);
-    operations.add("slicestr strings.SliceString", 1, 3, between);
-    operations.add("truncate strings.Truncate", 2, 3, truncate);
-    operations.add("findRE strings.FindRE", 2, 3, (input: mut<Arguments>): Value => findAll(input, true));
-    operations.add("findRESubmatch strings.FindRESubmatch", 2, 3, (input: mut<Arguments>): Value => findAll(input, false));
-    operations.add("replaceRE strings.ReplaceRE", 3, 4, replacePattern);
-    operations.add("printf fmt.Printf", 1, many, (input: mut<Arguments>): Value => format(input));
-    operations.add("print fmt.Print", 0, many, (input: mut<Arguments>): Value => printAll(input, false));
-    operations.add("println fmt.Println", 0, many, (input: mut<Arguments>): Value => printAll(input, true));
-    operations.add("errorf fmt.Errorf", 1, many, (input: mut<Arguments>): Value => {
-        const message = format(input);
-        input.fail(message);
-    });
-    operations.add("jsonify encoding.Jsonify", 1, 2, jsonify);
-    operations.add("string cast.ToString", 1, 1, (input: mut<Arguments>): Value => input.text(0));
-    operations.add("int cast.ToInt", 1, 1, (input: mut<Arguments>): Value => input.integer(0));
-    operations.add("float cast.ToFloat", 1, 1, (input: mut<Arguments>): Value => {
-        const number = input.number(0);
-        return is<int64>(number) ? float64(number) : number;
-    });
+function splitTextValue(text: string, separator: string, limit: uint32, limited: bool): Value {
+    let values: Value[] = [];
+    if (limited && limit === 0) {
+        return itemsOf(values);
+    }
+    let total: uint32 = text.characterCount();
+    let separatorCount: uint32 = separator.characterCount();
+    if (separatorCount === 0) {
+        let index: Position = 0;
+        let count: uint32 = 0;
+        while (index < total) {
+            if (limited && count >= limit) {
+                break;
+            }
+            values.add(textResult(text.slice(index, index + 1)));
+            index = index + 1;
+            count = count + 1;
+        }
+        return itemsOf(values);
+    }
+    let position: Position = 0;
+    let done: bool = false;
+    while (position <= total) {
+        if (limited && values.size() >= limit) {
+            break;
+        }
+        let rest = text.slice(position, total);
+        let found = rest.find(separator);
+        if (found < 0) {
+            values.add(textResult(text.slice(position, total)));
+            done = true;
+            break;
+        }
+        let at: Position = position + found;
+        values.add(textResult(text.slice(position, at)));
+        position = at + separatorCount;
+    }
+    if (!done && (!limited || values.size() < limit)) {
+        values.add(textResult(text.slice(position, total)));
+    }
+    return itemsOf(values);
+}
+
+function findLastText(text: string, needle: string): Position {
+    let total: uint32 = text.characterCount();
+    let needleCount: uint32 = needle.characterCount();
+    if (needleCount === 0) {
+        return total;
+    }
+    if (needleCount > total) {
+        return -1;
+    }
+    let start: Position = total - needleCount;
+    while (start >= 0) {
+        if (text.slice(start, start + needleCount) === needle) {
+            return start;
+        }
+        start = start - 1;
+    }
+    return -1;
+}
+
+function regexReplaceText(text: string, pattern: RegExp, replacement: string): string {
+    let matches = pattern.findAll(text);
+    if (matches.size() === 0) {
+        return text;
+    }
+    let total: uint32 = text.characterCount();
+    let last: Position = 0;
+    let output = "";
+    let index: uint32 = 0;
+    while (index < matches.size()) {
+        let item = matches.at(index);
+        output = output + text.slice(last, item.start) + replacement;
+        last = item.end;
+        index = index + 1;
+    }
+    output = output + text.slice(last, total);
+    return output;
+}
+
+function regexSplitValue(text: string, pattern: RegExp): Value {
+    let values: Value[] = [];
+    let total: uint32 = text.characterCount();
+    let matches = pattern.findAll(text);
+    let last: Position = 0;
+    let index: uint32 = 0;
+    while (index < matches.size()) {
+        let item = matches.at(index);
+        values.add(textResult(text.slice(last, item.start)));
+        last = item.end;
+        index = index + 1;
+    }
+    values.add(textResult(text.slice(last, total)));
+    return itemsOf(values);
+}
+
+function parseCount(text: string): uint32 {
+    let value: uint32 = 0;
+    let saw: bool = false;
+    let index: Position = 0;
+    let total: uint32 = text.characterCount();
+    while (index < total) {
+        let code = text.code(index);
+        if (!isDigit(code)) {
+            break;
+        }
+        saw = true;
+        value = value * 10 + (code - 48);
+        index = index + 1;
+    }
+    if (!saw) {
+        return 4294967295;
+    }
+    return value;
+}
+
+function formatText(template: string, args: Value[]): string {
+    let output = "";
+    let total: uint32 = template.characterCount();
+    let index: Position = 0;
+    let automatic: uint32 = 0;
+    while (index < total) {
+        let ch = template.slice(index, index + 1);
+        if (ch === "{") {
+            if (index + 1 < total && template.slice(index + 1, index + 2) === "{") {
+                output = output + "{";
+                index = index + 2;
+                continue;
+            }
+            let end: Position = index + 1;
+            let token = "";
+            while (end < total) {
+                let current = template.slice(end, end + 1);
+                if (current === "}") {
+                    break;
+                }
+                token = token + current;
+                end = end + 1;
+            }
+            if (end < total) {
+                let argument: uint32 = automatic;
+                if (token.characterCount() > 0) {
+                    argument = parseCount(token);
+                } else {
+                    automatic = automatic + 1;
+                }
+                if (argument < args.size()) {
+                    output = output + show(args.at(argument));
+                }
+                index = end + 1;
+            } else {
+                output = output + ch;
+                index = index + 1;
+            }
+        } else if (ch === "}" && index + 1 < total && template.slice(index + 1, index + 2) === "}") {
+            output = output + "}";
+            index = index + 2;
+        } else {
+            output = output + ch;
+            index = index + 1;
+        }
+    }
+    return output;
+}
+
+function printfText(template: string, args: Value[]): string {
+    let output = "";
+    let total: uint32 = template.characterCount();
+    let index: Position = 0;
+    let next: uint32 = 0;
+    while (index < total) {
+        let ch = template.slice(index, index + 1);
+        if (ch === "%" && index + 1 < total) {
+            let spec = template.slice(index + 1, index + 2);
+            if (spec === "%") {
+                output = output + "%";
+                index = index + 2;
+            } else if (spec === "s" || spec === "d" || spec === "i" || spec === "f" || spec === "q") {
+                if (next < args.size()) {
+                    let value = args.at(next);
+                    if (spec === "q") {
+                        output = output + jsonOf(value);
+                    } else {
+                        output = output + show(value);
+                    }
+                    next = next + 1;
+                }
+                index = index + 2;
+            } else {
+                output = output + ch;
+                index = index + 1;
+            }
+        } else {
+            output = output + ch;
+            index = index + 1;
+        }
+    }
+    return output;
+}
+
+function joinList(list: Items, separator: string): string {
+    let output = "";
+    let index: uint32 = 0;
+    while (index < list.size()) {
+        if (index > 0) {
+            output = output + separator;
+        }
+        output = output + show(list.at(index));
+        index = index + 1;
+    }
+    return output;
+}
+
+export function characters(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let values: Value[] = [];
+    let total: uint32 = text.characterCount();
+    let index: Position = 0;
+    while (index < total) {
+        values.add(textResult(text.slice(index, index + 1)));
+        index = index + 1;
+    }
+    return itemsOf(values);
+}
+
+export function lower(input: mut<Arguments>): Value {
+    return textResult(input.text(0).lower());
+}
+
+export function upper(input: mut<Arguments>): Value {
+    return textResult(input.text(0).upper());
+}
+
+export function firstUpper(input: mut<Arguments>): Value {
+    return textResult(firstUpperText(input.text(0)));
+}
+
+export function titleCase(input: mut<Arguments>): Value {
+    return textResult(titleCaseText(input.text(0)));
+}
+
+export function humanize(input: mut<Arguments>): Value {
+    return textResult(humanizeText(input.text(0)));
+}
+
+export function trim(input: mut<Arguments>): Value {
+    return textResult(input.text(0).trim());
+}
+
+export function trimStart(input: mut<Arguments>): Value {
+    return textResult(trimStartText(input.text(0)));
+}
+
+export function trimEnd(input: mut<Arguments>): Value {
+    return textResult(trimEndText(input.text(0)));
+}
+
+export function trimSet(input: mut<Arguments>): Value {
+    return textResult(trimSetText(input.text(0), input.text(1)));
+}
+
+export function truncate(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let limit = input.size32(1);
+    let suffix = "...";
+    if (input.size() > 2) {
+        suffix = input.text(2);
+    }
+    return textResult(truncateText(text, limit, suffix));
+}
+
+export function replaceText(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let findText = input.text(1);
+    let replacement = input.text(2);
+    let limited = input.size() > 3;
+    let limit: uint32 = 0;
+    if (limited) {
+        limit = input.size32(3);
+    }
+    return textResult(replaceTextValue(text, findText, replacement, limit, limited));
+}
+
+export function splitText(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let separator = input.text(1);
+    let limited = input.size() > 2;
+    let limit: uint32 = 0;
+    if (limited) {
+        limit = input.size32(2);
+    }
+    return splitTextValue(text, separator, limit, limited);
+}
+
+export function find(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let needle = input.text(1);
+    let found: Position = text.find(needle);
+    return found;
+}
+
+export function findLast(input: mut<Arguments>): Value {
+    return findLastText(input.text(0), input.text(1));
+}
+
+export function contains(input: mut<Arguments>): Value {
+    return input.text(0).contains(input.text(1));
+}
+
+export function startsWith(input: mut<Arguments>): Value {
+    return input.text(0).startsWith(input.text(1));
+}
+
+export function endsWith(input: mut<Arguments>): Value {
+    return input.text(0).endsWith(input.text(1));
+}
+
+export function replace(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let patternText = input.text(1);
+    let replacement = input.text(2);
+    let flags = "";
+    if (input.size() > 3) {
+        flags = input.text(3);
+    }
+    let pattern = new RegExp(patternText, flags);
+    return textResult(regexReplaceText(text, pattern, replacement));
+}
+
+export function split(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let patternText = input.text(1);
+    let flags = "";
+    if (input.size() > 2) {
+        flags = input.text(2);
+    }
+    let pattern = new RegExp(patternText, flags);
+    return regexSplitValue(text, pattern);
+}
+
+export function matches(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let patternText = input.text(1);
+    let flags = "";
+    if (input.size() > 2) {
+        flags = input.text(2);
+    }
+    let pattern = new RegExp(patternText, flags);
+    return pattern.test(text);
+}
+
+export function match(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let patternText = input.text(1);
+    let flags = "";
+    if (input.size() > 2) {
+        flags = input.text(2);
+    }
+    let pattern = new RegExp(patternText, flags);
+    let all = pattern.findAll(text);
+    if (all.size() === 0) {
+        return textResult("");
+    }
+    let first = all.at(0);
+    return textResult(first.text);
+}
+
+export function matchAll(input: mut<Arguments>): Value {
+    let text = input.text(0);
+    let patternText = input.text(1);
+    let flags = "";
+    if (input.size() > 2) {
+        flags = input.text(2);
+    }
+    let pattern = new RegExp(patternText, flags);
+    let all = pattern.findAll(text);
+    let values: Value[] = [];
+    let index: uint32 = 0;
+    while (index < all.size()) {
+        values.add(textResult(all.at(index).text));
+        index = index + 1;
+    }
+    return itemsOf(values);
+}
+
+export function format(input: mut<Arguments>): Value {
+    let args: Value[] = [];
+    let index: uint32 = 1;
+    let count: uint32 = input.size();
+    while (index < count) {
+        args.add(input.value(index));
+        index = index + 1;
+    }
+    return textResult(formatText(input.text(0), args));
+}
+
+export function printf(input: mut<Arguments>): Value {
+    let args: Value[] = [];
+    let index: uint32 = 1;
+    let count: uint32 = input.size();
+    while (index < count) {
+        args.add(input.value(index));
+        index = index + 1;
+    }
+    return textResult(printfText(input.text(0), args));
+}
+
+export function join(input: mut<Arguments>): Value {
+    let list = input.items(0);
+    let separator = input.text(1);
+    return textResult(joinList(list, separator));
+}
+
+export function joinAll(input: mut<Arguments>): Value {
+    let list = input.items(0);
+    let separator = "";
+    if (input.size() > 1) {
+        separator = input.text(1);
+    }
+    return textResult(joinList(list, separator));
+}
+
+export function print(input: mut<Arguments>): Value {
+    return textResult(show(input.value(0)));
+}
+
+export function printAll(input: mut<Arguments>): Value {
+    let list = input.items(0);
+    let separator = "";
+    if (input.size() > 1) {
+        separator = input.text(1);
+    }
+    return textResult(joinList(list, separator));
+}
+
+export function jsonify(input: mut<Arguments>): Value {
+    return textResult(jsonOf(input.value(0)));
+}
+
+export function stringCast(input: mut<Arguments>): Value {
+    return textResult(show(input.value(0)));
+}
+
+export function numberCast(input: mut<Arguments>): Value {
+    return input.number(0);
+}
+
+export function integerCast(input: mut<Arguments>): Value {
+    return input.integer(0);
+}
+
+export function booleanCast(input: mut<Arguments>): Value {
+    return truth(input.value(0));
+}
+
+export function sizeCast(input: mut<Arguments>): Value {
+    return input.size32(0);
+}
+
+function addBasicText(): void {
+    Operations.add(["characters", "chars"], 1, 1, characters);
+    Operations.add(["lower", "lowercase", "toLower", "toLowerCase"], 1, 1, lower);
+    Operations.add(["upper", "uppercase", "toUpper", "toUpperCase"], 1, 1, upper);
+    Operations.add(["firstUpper", "capitalize"], 1, 1, firstUpper);
+    Operations.add(["titleCase", "title"], 1, 1, titleCase);
+    Operations.add(["humanize"], 1, 1, humanize);
+    Operations.add(["trim"], 1, 1, trim);
+    Operations.add(["trimStart", "trimLeft", "ltrim"], 1, 1, trimStart);
+    Operations.add(["trimEnd", "trimRight", "rtrim"], 1, 1, trimEnd);
+    Operations.add(["trimSet", "trimChars"], 2, 2, trimSet);
+    Operations.add(["truncate"], 2, 3, truncate);
+    Operations.add(["replaceText", "replaceAll"], 3, 4, replaceText);
+    Operations.add(["splitText"], 2, 3, splitText);
+}
+
+function addSearchText(): void {
+    Operations.add(["find", "indexOf"], 2, 2, find);
+    Operations.add(["findLast", "lastIndexOf"], 2, 2, findLast);
+    Operations.add(["contains", "includes"], 2, 2, contains);
+    Operations.add(["startsWith"], 2, 2, startsWith);
+    Operations.add(["endsWith"], 2, 2, endsWith);
+    Operations.add(["replace"], 3, 4, replace);
+    Operations.add(["split"], 2, 3, split);
+    Operations.add(["matches", "regexTest"], 2, 3, matches);
+    Operations.add(["match", "regexFind"], 2, 3, match);
+    Operations.add(["matchAll", "regexFindAll"], 2, 3, matchAll);
+}
+
+function addFormatText(): void {
+    Operations.add(["format"], 1, 2147483647, format);
+    Operations.add(["printf"], 1, 2147483647, printf);
+    Operations.add(["join"], 2, 2, join);
+    Operations.add(["joinAll"], 1, 2, joinAll);
+    Operations.add(["print"], 1, 1, print);
+    Operations.add(["printAll"], 1, 2, printAll);
+    Operations.add(["json", "jsonify", "toJson"], 1, 1, jsonify);
+    Operations.add(["string", "str"], 1, 1, stringCast);
+    Operations.add(["number", "float"], 1, 1, numberCast);
+    Operations.add(["integer", "int"], 1, 1, integerCast);
+    Operations.add(["boolean", "bool"], 1, 1, booleanCast);
+    Operations.add(["size32", "uint"], 1, 1, sizeCast);
+}
+
+export function addText(): void {
+    addBasicText();
+    addSearchText();
+    addFormatText();
 }

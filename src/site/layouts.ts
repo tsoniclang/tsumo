@@ -1,23 +1,28 @@
-import { append, at, count, createList, type List } from "../native/list.js";
-import { fileCount, fileName, openFolder, readText } from "../native/files.js";
-import { concat, length, slice, startsAt } from "../native/text.js";
-import { joinPath } from "../paths.js";
-import { Source } from "../source.js";
-import { type Templates, View } from "../template/templates.js";
-import type { Page } from "./page.js";
+// The layouts of a site and which one each page uses.
+import { filesBelow, readText } from "../files";
+import { joinPath } from "../paths";
+import { Source } from "../source";
+import { type Templates, View } from "../template/templates";
+import type { Page } from "./page";
 
 // Older and newer sites name the folders of partials and shortcodes differently.
 function layoutName(file: string): string {
-    if (startsAt(file, "_partials/", 0) || startsAt(file, "_shortcodes/", 0) || startsAt(file, "_markup/", 0)) return slice(file, 1, length(file));
-    if (startsAt(file, "_default/_markup/", 0)) return slice(file, 10, length(file));
+    if (file.startsWith("_partials/") || file.startsWith("_shortcodes/") || file.startsWith("_markup/")) {
+        const after = file.start.next();
+        return after === null ? "" : file.slice(after);
+    }
+    if (file.startsWith("_default/_markup/")) {
+        const after = file.start.after("_default/_");
+        return after === null ? file : file.slice(after);
+    }
     return file;
 }
 
 // The first file with a name is used, so the site comes before its theme.
 export function readLayouts(templates: mut<Templates>, root: string): void {
-    const folder = openFolder(root);
-    for (let i: uint32 = 0; i < fileCount(folder); i += 1) {
-        const file = fileName(folder, i);
+    const folder = filesBelow(root);
+    for (let i: uint32 = 0; i < folder.count; i += 1) {
+        const file = folder[i];
         const name = layoutName(file);
         if (templates.find(name) !== null) continue;
         const path = joinPath(root, file);
@@ -26,46 +31,47 @@ export function readLayouts(templates: mut<Templates>, root: string): void {
 }
 
 // The names of the layouts for a kind of page, best first.
-function kindNames(kind: string): List<string> {
-    let names = createList<string>();
+function kindNames(kind: string): string[] {
+    let names: string[] = [];
     if (kind === "home") {
-        append<string>(names, "index");
-        append<string>(names, "home");
+        names.add("index");
+        names.add("home");
     } else if (kind === "404") {
-        append<string>(names, "404");
+        names.add("404");
         return move(names);
-    } else if (kind === "page") append<string>(names, "single");
-    else if (kind === "section") append<string>(names, "section");
+    } else if (kind === "page") names.add("single");
+    else if (kind === "section") names.add("section");
     else if (kind === "taxonomy") {
-        append<string>(names, "terms");
-        append<string>(names, "taxonomy");
+        names.add("terms");
+        names.add("taxonomy");
     } else {
-        append<string>(names, "term");
-        append<string>(names, "taxonomy");
+        names.add("term");
+        names.add("taxonomy");
     }
-    append<string>(names, kind === "page" ? "page" : "list");
-    append<string>(names, "all");
+    names.add(kind === "page" ? "page" : "list");
+    names.add("all");
     return move(names);
 }
 
-function layoutFolders(page: Page): List<string> {
-    let folders = createList<string>();
-    if (page.type !== "page") append<string>(folders, page.type);
-    if (page.section !== "" && page.section !== page.type) append<string>(folders, page.section);
-    append<string>(folders, "");
-    append<string>(folders, "_default");
+function layoutFolders(page: Page): string[] {
+    let folders: string[] = [];
+    if (page.type !== "page") folders.add(page.type);
+    if (page.section !== "" && page.section !== page.type) folders.add(page.section);
+    folders.add("");
+    folders.add("_default");
     return move(folders);
 }
 
 function layoutFile(templates: Templates, folder: string, name: string): uint32 | null {
-    return templates.find(concat(joinPath(folder, name), ".html"));
+    return templates.find(joinPath(folder, name) + ".html");
 }
 
 // The frame around a layout: `baseof`, or `<layout>-baseof`.
 function frameOf(templates: Templates, page: Page, name: string): uint32 | null {
     const folders = layoutFolders(page);
-    for (let i: uint32 = 0; i < count(folders); i += 1) {
-        const own = layoutFile(templates, at(folders, i), concat(name, "-baseof")) ?? layoutFile(templates, at(folders, i), "baseof");
+    for (let i: uint32 = 0; i < folders.count; i += 1) {
+        const own = layoutFile(templates, folders[i], name + "-baseof")
+            ?? layoutFile(templates, folders[i], "baseof");
         if (own !== null) return own;
     }
     return null;
@@ -79,16 +85,16 @@ function framed(templates: Templates, page: Page, file: uint32, name: string): V
 export function layoutOf(templates: Templates, page: Page): View | null {
     const folders = layoutFolders(page);
     if (page.layout !== "") {
-        for (let i: uint32 = 0; i < count(folders); i += 1) {
-            const file = layoutFile(templates, at(folders, i), page.layout);
+        for (let i: uint32 = 0; i < folders.count; i += 1) {
+            const file = layoutFile(templates, folders[i], page.layout);
             if (file !== null) return framed(templates, page, file, page.layout);
         }
     }
     const names = kindNames(page.kind);
-    for (let i: uint32 = 0; i < count(folders); i += 1) {
-        for (let j: uint32 = 0; j < count(names); j += 1) {
-            const file = layoutFile(templates, at(folders, i), at(names, j));
-            if (file !== null) return framed(templates, page, file, at(names, j));
+    for (let i: uint32 = 0; i < folders.count; i += 1) {
+        for (let j: uint32 = 0; j < names.count; j += 1) {
+            const file = layoutFile(templates, folders[i], names[j]);
+            if (file !== null) return framed(templates, page, file, names[j]);
         }
     }
     return null;

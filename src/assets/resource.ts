@@ -1,10 +1,11 @@
-import { absoluteAddress, relativeAddress } from "../functions/address.js";
-import { readBytes, readText } from "../native/files.js";
-import { concat, lower } from "../native/text.js";
-import { endingOf, firstName, lastName } from "../paths.js";
-import type { Arguments } from "../template/run.js";
-import { Table, tableOf, type Value } from "../template/value.js";
-import { sizeOf } from "./images.js";
+// Resources that templates can read, describe and publish.
+import { absoluteAddress, relativeAddress } from "../functions/address";
+import { readBytes, readText } from "../files";
+import { endingOf, firstName, lastName } from "../paths";
+import type { Arguments } from "../template/run";
+import { Table, tableOf } from "../template/value";
+import type { Value } from "../template/value";
+import { sizeOf } from "./images";
 
 // Where the content of a resource comes from.
 export class Stored {
@@ -29,11 +30,11 @@ function mediaOf(ending: string): string {
     if (ending === "pdf") return "application/pdf";
     if (ending === "svg") return "image/svg+xml";
     if (ending === "jpg" || ending === "jpeg") return "image/jpeg";
-    if (ending === "png" || ending === "gif" || ending === "webp" || ending === "avif") return concat("image/", ending);
-    if (ending === "mp4" || ending === "webm") return concat("video/", ending);
+    if (ending === "png" || ending === "gif" || ending === "webp" || ending === "avif") return "image/" + ending;
+    if (ending === "mp4" || ending === "webm") return "video/" + ending;
     if (ending === "mp3") return "audio/mpeg";
-    if (ending === "ogg" || ending === "wav" || ending === "flac") return concat("audio/", ending);
-    if (ending === "woff" || ending === "woff2" || ending === "ttf" || ending === "otf") return concat("font/", ending);
+    if (ending === "ogg" || ending === "wav" || ending === "flac") return "audio/" + ending;
+    if (ending === "woff" || ending === "woff2" || ending === "ttf" || ending === "otf") return "font/" + ending;
     return "application/octet-stream";
 }
 
@@ -51,7 +52,7 @@ export class Resource {
         this.integrity = integrity;
     }
 
-    ending(): string { return lower(endingOf(this.path)); }
+    ending(): string { return endingOf(this.path).lower(); }
 
     // The kind of file, such as `image` or `text`.
     kind(): string { return firstName(mediaOf(this.ending())); }
@@ -64,7 +65,7 @@ export class Resource {
     private side(wide: boolean, input: Arguments): Value {
         const content: borrow<Content> = this.content;
         const size = is<Stored>(content) ? sizeOf(readBytes(content.path)) : null;
-        if (size === null) input.fail(concat("the size of this file is not known: ", this.name));
+        if (size === null) input.fail("the size of this file is not known: " + this.name);
         return int64(wide ? size.width : size.height);
     }
 
@@ -95,7 +96,8 @@ export class Resource {
             const address = relativeAddress(input.templates.base, this.path);
             return name === "Publish" ? "" : name === "Permalink" ? absoluteAddress(input.templates.base, address) : address;
         }
-        if (name === "Resize" || name === "Fit" || name === "Fill" || name === "Crop" || name === "Process" || name === "Filter") {
+        if (name === "Resize" || name === "Fit" || name === "Fill" || name === "Crop"
+            || name === "Process" || name === "Filter") {
             input.fail("Tsumo does not change images");
         }
         input.unknown("resource");

@@ -1,23 +1,33 @@
-import { Shared } from "tsonic/resources";
-import { flagIn, folded, integerIn, parseData, textIn, timeIn } from "../data/read.js";
-import { Cursor } from "../data/cursor.js";
-import { readJson } from "../data/json.js";
-import { createList, type List } from "../native/list.js";
-import { codeAt, collate, compareText, concat, find, length, slice, startsAt } from "../native/text.js";
-import { Source } from "../source.js";
-import { Table, type Value } from "../template/value.js";
-import { type Moment } from "../time.js";
+// Reading page settings and the pages of a site.
+import { Cursor } from "../data/cursor";
+import { readJson } from "../data/json";
+import { flagIn, folded, integerIn, parseData, textIn, timeIn } from "../data/read";
+import { compareNames } from "../order";
+import { Source } from "../source";
+import { Table, type Value } from "../template/value";
+import { type Moment } from "../time";
 
 // The settings at the top of a content file and the text below them.
 export class Front {
     readonly params: Shared<Table>;
     readonly body: Source;
-    constructor(params: owned<Shared<Table>>, body: Source) { this.params = move(params); this.body = body; }
+    constructor(params: owned<Shared<Table>>, body: Source) {
+        this.params = move(params);
+        this.body = body;
+    }
 }
 
-function lineCount(text: string, end: uint32): uint32 {
+function lineCount(text: string, end: Position): uint32 {
     let lines: uint32 = 0;
-    for (let i: uint32 = 0; i < end; i += 1) if (codeAt(text, i) === 10) lines += 1;
+    let at = text.start;
+    while (at < end) {
+        const code = at.code;
+        if (code === null) break;
+        if (code === "\n".code) lines += 1;
+        const next = at.next();
+        if (next === null) break;
+        at = next;
+    }
     return lines;
 }
 
@@ -26,7 +36,7 @@ function completed(given: Table): Shared<Table> {
     let table = new Table(true);
     table.set("draft", false);
     table.set("iscjklanguage", false);
-    for (let i: uint32 = 0; i < given.size(); i += 1) table.set(given.name(i), copy(given.value(i)));
+    for (const name of given.names()) table.set(name, copy(given.value(name)));
     const day = timeIn(given, "date");
     const changed = timeIn(given, "lastmod");
     const published = timeIn(given, "publishDate");
@@ -38,35 +48,38 @@ function completed(given: Table): Shared<Table> {
     return new Shared<Table>(move(table));
 }
 
-function frontOf(value: Value, source: Source, end: uint32): Front {
+function frontOf(value: Value, source: Source, end: Position): Front {
     const table = folded(value);
-    const body = new Source(source.name, slice(source.text, end, length(source.text)), source.line + lineCount(source.text, end));
+    const body = new Source(source.name, source.text.slice(end), source.line + lineCount(source.text, end));
     if (is<Shared<Table>>(table)) return new Front(completed(table.value), body);
-    if (table !== null) source.fail(0, "The settings of a page have to be a table");
+    if (table !== null) source.fail(source.text.start, "The settings of a page have to be a table");
     return new Front(completed(new Table(true)), body);
 }
 
 // Settings stand between lines of `---` (YAML) or `+++` (TOML), or in braces (JSON).
 export function readFront(source: Source): Front {
     const text = source.text;
-    const yaml = startsAt(text, "---", 0);
-    if (yaml || startsAt(text, "+++", 0)) {
+    const yaml = text.startsWith("---");
+    if (yaml || text.startsWith("+++")) {
         const fence = yaml ? "---" : "+++";
-        const first = find(text, "\n", 0);
-        if (first !== null && lineIs(text, 0, fence)) {
-            let start = first + 1;
-            while (start < length(text)) {
-                const next = find(text, "\n", start) ?? length(text);
+        const first = text.find("\n");
+        if (first !== null && lineIs(text, text.start, fence)) {
+            const bodyStart = first.next() ?? text.end;
+            let start = bodyStart;
+            while (start < text.end) {
+                const next = text.find("\n", start) ?? text.end;
                 if (lineIs(text, start, fence)) {
-                    const inner = new Source(source.name, slice(text, first + 1, start), source.line + 1);
-                    return frontOf(parseData(yaml ? "yaml" : "toml", inner), source, next < length(text) ? next + 1 : next);
+                    const inner = new Source(source.name, text.slice(bodyStart, start), source.line + 1);
+                    let after = next;
+                    if (next < text.end) after = next.next() ?? text.end;
+                    return frontOf(parseData(yaml ? "yaml" : "toml", inner), source, after);
                 }
-                start = next + 1;
+                start = next.next() ?? text.end;
             }
-            source.fail(0, concat(concat("The settings of this page have no closing ", fence), " line"));
+            source.fail(text.start, `The settings of this page have no closing ${fence} line`);
         }
     }
-    if (startsAt(text, "{", 0) && !startsAt(text, "{{", 0)) {
+    if (text.startsWith("{") && !text.startsWith("{{")) {
         let cursor = new Cursor(source);
         const value = readJson(cursor);
         return frontOf(value, source, cursor.position);
@@ -74,11 +87,20 @@ export function readFront(source: Source): Front {
     return new Front(completed(new Table(true)), source);
 }
 
-function lineIs(text: string, start: uint32, wanted: string): boolean {
-    if (!startsAt(text, wanted, start)) return false;
-    let i = start + length(wanted);
-    while (codeAt(text, i) === 32 || codeAt(text, i) === 9 || codeAt(text, i) === 13) i += 1;
-    return i >= length(text) || codeAt(text, i) === 10;
+function lineIs(text: string, start: Position, wanted: string): boolean {
+    const after = start.after(wanted);
+    if (after === null) return false;
+    let at = after;
+    while (true) {
+        const code = at.code;
+        if (code === null) return true;
+        if (code !== " ".code && code !== "\t".code && code !== "\r".code) {
+            return code === "\n".code;
+        }
+        const next = at.next();
+        if (next === null) return true;
+        at = next;
+    }
 }
 
 // One page of the site, before its text is rendered. Pages refer to each
@@ -105,9 +127,9 @@ export class Page {
     changed: Moment;
     published: Moment;
     parent: uint32 | null;
-    children: List<uint32>;         // in the order in which templates see them
-    files: List<string>;            // names of the files that belong to it
-    terms: List<uint32>;            // the pages of its terms
+    children: uint32[];             // in the order in which templates see them
+    files: string[];                // names of the files that belong to it
+    terms: uint32[];                // the pages of its terms
     term: string;                   // what the page of a term stands for
     mount: uint32 | null;
     readonly dated: boolean;
@@ -140,9 +162,9 @@ export class Page {
         this.changed = !changed.zero() ? changed : day.zero() ? published : day;
         this.published = published.zero() ? day : published;
         this.parent = null;
-        this.children = createList<uint32>();
-        this.files = createList<string>();
-        this.terms = createList<uint32>();
+        this.children = [];
+        this.files = [];
+        this.terms = [];
         this.term = "";
         this.mount = null;
         this.dated = !day.zero() || !published.zero();
@@ -158,7 +180,9 @@ export class Page {
 }
 
 // A page that has no file.
-export function emptyFront(name: string): Front { return new Front(completed(new Table(true)), new Source(name, "", 1)); }
+export function emptyFront(name: string): Front {
+    return new Front(completed(new Table(true)), new Source(name, "", 1));
+}
 
 // The default order: by weight with none at the end, then the newest, then by name.
 export function comesBefore(first: Page, second: Page): boolean {
@@ -168,6 +192,6 @@ export function comesBefore(first: Page, second: Page): boolean {
     }
     if (first.date.before(second.date)) return false;
     if (second.date.before(first.date)) return true;
-    const names = collate(first.linkTitle, second.linkTitle);
-    return names !== 0 ? names < 0 : compareText(first.path, second.path) < 0;
+    const names = compareNames(first.linkTitle, second.linkTitle);
+    return names !== 0 ? names < 0 : first.path.compare(second.path) < 0;
 }

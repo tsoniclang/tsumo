@@ -1,11 +1,12 @@
-import { putAttribute, putEscaped } from "../markdown/elements.js";
-import { type Builder, builder, concat, finish, put } from "../native/text.js";
-import type { Table } from "../template/value.js";
-import { Code, Elements } from "./code.js";
-import { type Language, languageOf } from "./languages.js";
-import { ChosenLines } from "./options.js";
-import { Painter } from "./painter.js";
-import { Settings } from "./settings.js";
+// Writes highlighted code as HTML styled by the site's style sheet.
+import { putAttribute, putEscaped } from "../markdown/elements";
+import { Output } from "../output";
+import type { Table } from "../template/value";
+import { Code, Elements } from "./code";
+import { type Language, languageOf } from "./languages";
+import { ChosenLines } from "./options";
+import { Painter } from "./painter";
+import { Settings } from "./settings";
 
 function paint(language: Language, source: string, painter: mut<Painter<ChosenLines>>): void {
     if (is<Code>(language)) language.paint<ChosenLines>(source, painter);
@@ -14,32 +15,32 @@ function paint(language: Language, source: string, painter: mut<Painter<ChosenLi
     else language.paint<ChosenLines>(source, painter);
 }
 
-function putCode(output: mut<Builder>, name: string): void {
-    put(output, "<code");
+function putCode(output: mut<Output>, name: string): void {
+    output.put("<code");
     if (name !== "") {
-        putAttribute(output, "class", concat("language-", name));
+        putAttribute(output, "class", "language-" + name);
         putAttribute(output, "data-lang", name);
     }
-    put(output, ">");
+    output.put(">");
 }
 
 // Writes code with a class on each part. The style sheet of a site gives the colours.
 export function highlight(source: string, name: string, options: Table): string {
     const language = languageOf(name);
-    let output = builder();
+    let output = new Output();
     if (language === null) {
-        put(output, "<pre tabindex=\"0\">");
+        output.put("<pre tabindex=\"0\">");
         putCode(output, name);
         putEscaped(output, source);
-        put(output, "</code></pre>");
-        return finish(output);
+        output.put("</code></pre>");
+        return output.finish();
     }
     const lines = new ChosenLines(options);
     let painter = new Painter<ChosenLines>(lines);
     paint(language, source, painter);
-    put(output, "<div class=\"highlight\"><pre tabindex=\"0\" class=\"chroma\">");
+    output.put("<div class=\"highlight\"><pre tabindex=\"0\" class=\"chroma\">");
     putCode(output, name);
-    put(output, painter.finish());
-    put(output, "</code></pre></div>");
-    return finish(output);
+    output.put(painter.finish());
+    output.put("</code></pre></div>");
+    return output.finish();
 }
