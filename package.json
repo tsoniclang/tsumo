@@ -17,7 +17,8 @@
   },
   "files": [
     "out/js",
-    "layouts"
+    "layouts",
+    "src/command/web.mjs"
   ],
   "scripts": {
     "build": "tsonic-js build",
