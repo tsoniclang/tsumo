@@ -168,7 +168,7 @@ function extended(input: mut<Arguments>): Value {
 function distinct(sources: Shared<Items>[], keep: (value: Value) => boolean): Value {
     let result: Value[] = [];
     for (let i: uint32 = 0; i < sources.count; i += 1) {
-        const source = sources[i];
+        const source: borrow<Shared<Items>> = sources[i];
         for (let j: uint32 = 0; j < source.value.values.count; j += 1) {
             const value = source.value.values[j];
             if (keep(value) && !has(result, value)) result.add(copy(value));
@@ -212,7 +212,7 @@ function complement(input: mut<Arguments>): Value {
     const source = input.items(input.size() - 1);
     let result: Value[] = [];
     for (let i: uint32 = 0; i < source.value.values.count; i += 1) {
-        const value = source.value.values[i];
+        const value: borrow<Value> = source.value.values[i];
         let excluded = false;
         for (let j: uint32 = 0; j < input.size() - 1; j += 1) {
             const other = input.items(j);
@@ -280,7 +280,7 @@ function sort(input: mut<Arguments>): Value {
     } else {
         const items = input.items(0);
         for (let i: uint32 = 0; i < items.value.values.count; i += 1) {
-            const value = items.value.values[i];
+            const value: borrow<Value> = items.value.values[i];
             keys.add(whole ? copy(value) : along(value, path, input));
             values.add(copy(value));
         }
@@ -324,7 +324,7 @@ function where(input: mut<Arguments>): Value {
     const wanted = input.value(input.size() - 1);
     let result: Value[] = [];
     for (let i: uint32 = 0; i < items.value.values.count; i += 1) {
-        const value = items.value.values[i];
+        const value: borrow<Value> = items.value.values[i];
         const actual = along(value, path, input);
         if (matches(actual, operator, wanted, input)) result.add(copy(value));
     }

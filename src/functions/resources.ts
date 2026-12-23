@@ -60,7 +60,7 @@ function joined(input: mut<Arguments>): Value {
     const parts = input.items(1);
     let output = new Output();
     for (let i: uint32 = 0; i < parts.value.values.count; i += 1) {
-        const part = parts.value.values[i];
+        const part: borrow<Value> = parts.value.values[i];
         if (!is<Shared<Resource>>(part)) input.fail("only resources can be joined");
         const last = output.lastCode();
         if (last !== null && last !== "\0".code && last !== "\n".code) output.put("\n");

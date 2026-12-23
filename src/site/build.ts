@@ -150,7 +150,7 @@ function writeRobots(output: mut<Output>, templates: Templates, book: Book, stat
 // Writes the files that templates asked for, unless the site has them already.
 function publish(output: mut<Output>, files: Publication[]): void {
     for (let i: uint32 = 0; i < files.count; i += 1) {
-        const file = files[i];
+        const file: borrow<Publication> = files[i];
         const content: borrow<Content> = file.content;
         if (output.has(file.path)) continue;
         if (is<Stored>(content)) output.copy(file.path, content.path);

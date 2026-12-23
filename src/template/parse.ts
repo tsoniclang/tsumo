@@ -79,12 +79,12 @@ class Parser {
     readonly operations: borrow<Operations, operations>;
     cursor: Cursor;
     definitions: Definition[];
-    private readonly start: Position;
+    private readonly start: Place;
     private trims: boolean;      // the last action ended with -}}
     private ending: Ending;
 
-    constructor(source: Source, operations: Operations, start: Position) {
-        this.start = start;
+    constructor(source: Source, operations: Operations, start: Place) {
+        this.start = move(start);
         this.operations = operations;
         this.cursor = new Cursor(source);
         this.definitions = [];
@@ -156,8 +156,8 @@ class Parser {
             const second = open.next();
             const afterOpen = second === null ? null : second.next();
             const afterDash = afterOpen === null ? null : afterOpen.next();
-            const openCode = afterOpen === null ? 0 : (afterOpen.code ?? 0);
-            const dashCode = afterDash === null ? 0 : (afterDash.code ?? 0);
+            const openCode = afterOpen === null ? uint32(0) : (afterOpen.code ?? 0);
+            const dashCode = afterDash === null ? uint32(0) : (afterDash.code ?? 0);
             if (openCode === 45 && isWhite(dashCode)) {
                 end = trimBack(open, start);
                 this.cursor.position = afterDash ?? open;
@@ -401,7 +401,7 @@ class Parser {
         }
         if (code === 46) {
             const after = start.next();
-            const nextCode = after === null ? 0 : (after.code ?? 0);
+            const nextCode = after === null ? uint32(0) : (after.code ?? 0);
             if (!isDigit(nextCode)) {
                 if (!isLetter(nextCode)) this.cursor.position = advance(this.cursor.position);
                 return this.members(new Dot(), scope, move(piped), command);
@@ -426,7 +426,7 @@ class Parser {
         while (true) {
             const code = this.cursor.code() ?? 0;
             const beforePos = this.cursor.position.previous();
-            const before = beforePos === null ? 0 : (beforePos.code ?? 0);
+            const before = beforePos === null ? uint32(0) : (beforePos.code ?? 0);
             const sign = (code === 45 || code === 43) && (before === 101 || before === 69)
                 && !this.cursor.sees("-}}");
             if (!isLetter(code) && !isDigit(code) && code !== 46 && code !== 95 && !sign) break;

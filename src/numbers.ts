@@ -1,5 +1,5 @@
 // Reading and writing numbers in the forms Tsumo uses.
-import { decimalOf, rounded } from './decimal';
+import { decimalOf, rounded } from "./decimal";
 
 function digitValue(code: uint32, base: uint32): int32 {
     if (code >= '0'.code && code <= '9'.code) {

@@ -79,9 +79,7 @@ export function standardOperations(): Operations {
     addPaths(operations, many);
     addData(operations);
     operations.add("warnf fmt.Warnf", 1, many, (input: mut<Arguments>): Value => {
-        let values: Value[] = [];
-        for (let i: uint32 = 1; i < input.size(); i += 1) values.add(input.value(i));
-        report(format(input.text(0), values));
+        report(format(input));
         return "";
     });
     operations.add("partial partials.Include", 1, 2, partial);

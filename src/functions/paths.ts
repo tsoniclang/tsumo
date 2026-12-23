@@ -68,7 +68,7 @@ function parsed(input: mut<Arguments>): Value {
     const path = slash === null || slash > end ? end : slash;
     const host = afterHost !== null ? address.slice(afterHost, path) : "";
     const port = host.find(":");
-    const queryStart = end.code === "?".code ? end.after("?") : null;
+    const queryStart = (end.code ?? 0) === "?".code ? end.after("?") : null;
     const query = queryStart === null ? "" : address.slice(queryStart, mark ?? address.end);
     let table = new Table(false);
     table.set("IsAbs", absolute);
@@ -87,7 +87,7 @@ function parsed(input: mut<Arguments>): Value {
 
 // Forms write a space as a plus sign.
 function formText(text: string): string {
-    return replaceText(encodeAddress(text, false, true), "%20", "+");
+    return replaceText(encodeAddress(text, false, true), "%20", "+", -1);
 }
 
 function query(input: mut<Arguments>): Value {

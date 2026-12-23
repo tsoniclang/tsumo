@@ -293,7 +293,7 @@ class YamlReader {
             at = next;
         }
         const smallest: uint32 = nested ? outer + 1 : 0;
-        let indent: uint32 = fixed === 0 ? 0 : fixed + (nested ? outer : 0);
+        let indent: uint32 = fixed === 0 ? uint32(0) : fixed + (nested ? outer : uint32(0));
         let output: string[] = [];
         let breaks: uint32 = 0;
         let any = false;

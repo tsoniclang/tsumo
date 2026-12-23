@@ -157,8 +157,8 @@ function literal(cursor: mut<Cursor>): string {
     const start = cursor.position;
     while (true) {
         const code = cursor.code();
+        if (code === null || code === 10) cursor.fail("The string has no closing quote");
         if (code === 39) break;
-        if (code === null || code === 10) cursor.fail('The string has no closing quote');
         step(cursor);
     }
     const end = cursor.position;

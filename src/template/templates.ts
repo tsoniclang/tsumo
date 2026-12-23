@@ -74,7 +74,7 @@ function placeIn(name: string): Place {
 }
 
 export class Templates {
-    readonly operations: Operations;
+    readonly operations: origins<Operations, operations>;
     readonly site: Value;
     readonly program: Value;
     readonly now: int64;
