@@ -189,22 +189,6 @@ export class Cursor {
     }
 }
 
-// The control characters that a whole document of TOML or YAML cannot have, also in its comments. Both allow tabs and line
-// ends, and TOML allows a carriage return only before the end of a line.
-export function checkCharacters(source: Source, yaml: boolean): void {
-    let at = source.text.start;
-    while (true) {
-        const code = at.code;
-        if (code === null) return;
-        const next = at.next() ?? at;
-        let wrong = code === 127 || (code < " ".code && code !== "\t".code && code !== "\n".code);
-        if (code === "\r".code) wrong = !yaml && (next.code ?? 0) !== "\n".code;
-        if (yaml && code > 127) wrong = (code < 160 && code !== 133) || code === 0xfffe || code === 0xffff;
-        if (wrong) source.fail(at, "This control character is not allowed");
-        at = next;
-    }
-}
-
 function digits(start: Position): Position {
     let at = start;
     while (true) {

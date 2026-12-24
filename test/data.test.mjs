@@ -19,7 +19,9 @@ for (const format of ["json", "toml", "yaml"]) {
     });
 }
 
-// JSON.parse, tomllib and PyYAML refuse the same. `at` stands for the character.
+// The references are the libraries that Hugo 0.172.4 reads these formats with. encoding/json refuses what JSON.parse refuses.
+// go-toml 2 refuses what tomllib refuses. goccy/go-yaml 1.19.2 allows every control character. YAML 1.2 allows U+007F and
+// U+0080 to U+009F inside quotes. `at` stands for the character.
 test("control characters", () => {
     const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
     const controls = [...range(0, 31), ...range(127, 159), 0xfffe, 0xffff];
@@ -31,8 +33,13 @@ test("control characters", () => {
     const toml = [...range(0, 8), ...range(10, 31), 127], block = toml.filter(code => code !== 10);
     for (const text of ['a = "xaty"', "a = 'xaty'", "a = 1 # xaty"]) assert.deepEqual(refused(ours("toml"), text), toml, text);
     for (const text of ['a = """xaty"""', "a = '''xaty'''"]) assert.deepEqual(refused(ours("toml"), text), block, text);
-    const yaml = [...range(0, 8), 11, 12, ...range(14, 31), ...range(127, 132), ...range(134, 159), 0xfffe, 0xffff];
-    for (const text of ["a: 'xat  y'", "a: |\n  z\n  at\n  y"]) assert.deepEqual(refused(ours("yaml"), text), yaml, text);
+    for (const text of ["a: 'xat  y'", "a: |\n  z\n  at\n  y", "a: xat  y"]) assert.deepEqual(refused(ours("yaml"), text), [], text);
+    // A carriage return alone is not read as the end of a line.
+    assert.deepEqual(refused(ours("yaml"), 'a: "xat  y"'), [13]);
+    for (const code of [1, 127, 128, 159]) {
+        const text = `x${String.fromCharCode(code)}y`;
+        for (const quoted of [`'${text}'`, `"${text}"`]) assert.equal(JSON.parse(convert("yaml", "a: " + quoted, "a")).a, text);
+    }
     assert.equal(convert("toml", "a = 1\r\n", "a"), '{"a":1}');
     assert.throws(() => convert("json", '"x\ty"', "a"), { message: "a:1:3: A string of JSON cannot have this control character" });
     assert.throws(() => convert("toml", "a = 1\nb = '\x01'", "a"), { message: "a:2:6: This control character is not allowed" });

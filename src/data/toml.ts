@@ -4,7 +4,7 @@ import type { Source } from '../source';
 import { itemsOf, Table, tableOf } from '../template/value';
 import type { Value } from '../template/value';
 import { parseTime } from '../time';
-import { checkCharacters, Cursor, isName, parseNumber } from './cursor';
+import { Cursor, isName, parseNumber } from './cursor';
 
 class OpenTable implements ImplicitlyCopyable {
     readonly id: uint32;
@@ -322,8 +322,21 @@ function readHeader(cursor: mut<Cursor>, document: mut<TomlDocument>): uint32 {
     return array ? document.element(cursor, owner, key) : document.header(cursor, owner, key);
 }
 
+// TOML allows tabs and line ends, and no other control character, also not in a comment.
+function checkCharacters(source: Source): void {
+    let at = source.text.start;
+    while (true) {
+        const code = at.code;
+        if (code === null) return;
+        const next = at.next() ?? at;
+        const lineEnd = code === 10 || (code === 13 && (next.code ?? 0) === 10);
+        if (code === 127 || (code < 32 && code !== 9 && !lineEnd)) source.fail(at, 'This control character is not allowed');
+        at = next;
+    }
+}
+
 export function parseToml(source: Source): Value {
-    checkCharacters(source, false);
+    checkCharacters(source);
     let cursor = new Cursor(source);
     let document = new TomlDocument();
     let table: uint32 = 0;
