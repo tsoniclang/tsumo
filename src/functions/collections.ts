@@ -2,7 +2,7 @@
 import { compareNames, sortedPositions } from "../order";
 import { Entry, type Operations } from "../template/operations";
 import { Arguments } from "../template/run";
-import { show } from "../template/show";
+import { show, textOf } from "../template/show";
 import { Items, itemsOf, Table, tableOf } from "../template/value";
 import type { SafeText, Subject, Value } from "../template/value";
 import { equal, order } from "./compare";
@@ -344,7 +344,7 @@ function delimit(input: mut<Arguments>): Value {
     let output: string[] = [];
     for (let i: uint32 = 0; i < total; i += 1) {
         if (i !== 0) output.add(i === total - 1 && input.size() === 3 ? input.text(2) : input.text(1));
-        output.add(show(values[i]));
+        output.add(textOf(values[i]));
     }
     return output.join("");
 }

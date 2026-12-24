@@ -1,10 +1,10 @@
 // Reads a template text into definitions and statements.
 import { isDigit, isLetter, isWhite } from "../characters";
 import { Cursor } from "../data/cursor";
-import { readFloat, readInteger } from "../numbers";
 import { Output } from "../output";
 import type { Source } from "../source";
 import type { Operations } from "./operations";
+import { readCharacter, readNumber } from "./literals";
 import { afterAction, follow, type Place } from "./place";
 import {
     Assign, Call, Choice, Constant, Dot, type Expression, Give, If, Include, Leave, Literal, Member, Print, Range,
@@ -418,27 +418,12 @@ class Parser {
     }
 
     private constant(this: mut<Parser>): Expression {
-        const start = this.cursor.position;
         if (this.cursor.take(34)) return new Constant(this.cursor.quoted());
         if (this.cursor.take(96)) return new Constant(this.rawText());
         const first = this.cursor.code() ?? 0;
-        if (first === 45 || first === 43) this.cursor.position = advance(this.cursor.position);
-        while (true) {
-            const code = this.cursor.code() ?? 0;
-            const beforePos = this.cursor.position.previous();
-            const before = beforePos === null ? uint32(0) : (beforePos.code ?? 0);
-            const sign = (code === 45 || code === 43) && (before === 101 || before === 69)
-                && !this.cursor.sees("-}}");
-            if (!isLetter(code) && !isDigit(code) && code !== 46 && code !== 95 && !sign) break;
-            this.cursor.position = advance(this.cursor.position);
-        }
-        const text = this.cursor.text.slice(start, this.cursor.position);
-        const integer = readInteger(text);
-        if (integer !== null) return new Constant(integer);
-        const number = readFloat(text);
-        if (number !== null) return new Constant(number);
-        this.cursor.position = start;
-        this.cursor.fail("Expected a value");
+        if (first === 39) return new Constant(readCharacter(this.cursor));
+        if (!isDigit(first) && first !== 43 && first !== 45 && first !== 46) this.cursor.fail("Expected a value");
+        return new Constant(readNumber(this.cursor));
     }
 
     private memberDot(): boolean {

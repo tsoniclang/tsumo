@@ -11,7 +11,8 @@ it serves the preview and follows changes.
 
 ## Use
 
-Tsumo needs Node 26 or later.
+Tsumo needs Node 22 from 22.18 on, Node 24 from 24.24 on, or Node 26.13.1 or
+later.
 
 ```sh
 npm install --global tsumo
@@ -53,6 +54,7 @@ the same input gives the same files.
 
 - Sites in several languages.
 - Sass, JavaScript bundling, PostCSS and Tailwind.
+- Complex numbers in templates.
 - Changes to images, and files from other servers.
 - Hugo modules, content adapters, `cascade` and other output formats.
 
@@ -66,6 +68,8 @@ and column of the call.
   numbers stand in the line and never in a table.
 - A path never contains `#`. The tag `C#` has the path `/tags/c`.
 - An address in running text ends before a closing quote.
+- YAML follows YAML 1.2.2 where the library of Hugo 0.172.4 does not. A tab
+  inside of a text without quotes stays, and Hugo leaves it out.
 - Tsumo names itself in `<meta name="generator">` and in feeds.
 
 ## Documentation sites

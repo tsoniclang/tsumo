@@ -38,7 +38,8 @@ function parseIntegerDigits(from: Position, base: uint32, limit: uint64): uint64
     return null;
 }
 
-function isOctalTail(from: Position): boolean {
+// Whether all that follows is digits of base 8 and underscores.
+export function isOctalTail(from: Position): boolean {
     let at = from;
     while (true) {
         const code = at.code;
@@ -187,6 +188,15 @@ function firstSignificant(digits: string): Position {
     }
 }
 
+function withoutLastZeros(digits: string): string {
+    let end = digits.end;
+    while (true) {
+        const before = end.previous();
+        if (before === null || (before.code ?? 0) !== '0'.code) return digits.slice(digits.start, end);
+        end = before;
+    }
+}
+
 function coefficientOf(digits: string): string {
     const second = digits.start.next();
     if (digits.characterCount === 1 || second === null) return digits;
@@ -235,7 +245,7 @@ function exponentialText(text: string): string {
     const all = before + afterDot;
     const first = firstSignificant(all);
     if (first === all.end) return '0';
-    const digits = all.slice(first);
+    const digits = withoutLastZeros(all.slice(first));
     const leading = all.slice(all.start, first).characterCount;
     const point = int32(before.characterCount) - 1 - int32(leading);
     const coefficient = coefficientOf(digits);
@@ -248,6 +258,7 @@ function infiniteSign(value: float64): int32 {
     return 0;
 }
 
+// A number as Go prints it: from a million on with an exponent.
 export function writeFloat(value: float64): string {
     if (value !== value) return 'NaN';
     const infinite = infiniteSign(value);
@@ -256,7 +267,7 @@ export function writeFloat(value: float64): string {
     if (value === 0.0) return 1.0 / value < 0.0 ? '-0' : '0';
     const text = `${value}`;
     const size = value < 0.0 ? -value : value;
-    if (size < 0.0001 || size >= 1e21) return exponentialText(text);
+    if (size < 0.0001 || size >= 1e6) return exponentialText(text);
     return text;
 }
 

@@ -5,7 +5,7 @@ import { endingOf, endsWith, folderOf, follow, joinPath, lastName, withoutEnding
 import { encodeAddress } from "../template/escape";
 import { Entry, type Operations } from "../template/operations";
 import type { Arguments } from "../template/run";
-import { show } from "../template/show";
+import { textOf } from "../template/show";
 import { Table, tableOf, type Value } from "../template/value";
 import { replaceText } from "./text";
 
@@ -110,7 +110,7 @@ function query(input: mut<Arguments>): Value {
         first = false;
         parts.add(formText(name));
         parts.add("=");
-        parts.add(formText(show(table.value(name))));
+        parts.add(formText(textOf(table.value(name))));
     }
     return parts.join("");
 }

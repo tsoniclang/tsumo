@@ -118,6 +118,7 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
         views.ts              the views that templates see for pages, menus and the site
       template/               templates: reading and running
         escape.ts             escaping values for each place in a template's output
+        literals.ts           numbers and single characters of a template, in the forms of Go
         operations.ts         the functions that templates can call
         parse.ts              reads a template text into definitions and statements
         place.ts              the places a template writes in, and the walk that follows HTML text to know each place
