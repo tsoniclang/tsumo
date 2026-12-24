@@ -3,11 +3,6 @@ import { isDigit, isLetter } from "../characters";
 import { readFloat, readInteger } from "../numbers";
 import type { Source } from "../source";
 
-function scalarText(code: uint32): string {
-    if (code === "\0".code) return "\uFFFD";
-    return string.fromCode(code) ?? "\uFFFD";
-}
-
 export class Cursor {
     readonly source: Source;
     readonly text: string;
@@ -88,18 +83,29 @@ export class Cursor {
         else if (code === "\"".code || code === "/".code || code === "\\".code) {
             output.add(this.text.slice(at, this.position));
         } else if (code === "x".code && !this.strict) {
-            output.add(scalarText(this.hex(2)));
+            const value = this.hex(2);
+            output.add(this.character(value, at));
         } else if (code === "U".code && !this.strict) {
-            output.add(scalarText(this.hex(8)));
+            const value = this.hex(8);
+            output.add(this.character(value, at));
         } else if (code === "u".code) {
-            this.unicode(output);
+            this.unicode(output, at);
         } else {
             this.position = at;
             this.fail("Unknown escape");
         }
     }
 
-    private unicode(this: mut<Cursor>, output: mut<string[]>): void {
+    // A half of a pair is a character that does not exist. JSON allows it, and it becomes U+FFFD as in Hugo.
+    private character(this: mut<Cursor>, code: uint32, at: Position): string {
+        const text = string.fromCode(code);
+        if (text !== null) return text;
+        if (this.strict) return "\uFFFD";
+        this.position = at;
+        this.fail("This character does not exist");
+    }
+
+    private unicode(this: mut<Cursor>, output: mut<string[]>, at: Position): void {
         const first = this.hex(4);
         if (first >= 0xd800 && first < 0xdc00) {
             const after = this.position.after("\\u");
@@ -109,13 +115,13 @@ export class Cursor {
                 const second = this.hex(4);
                 if (second >= 0xdc00 && second < 0xe000) {
                     const code: uint32 = 0x10000 + (first - 0xd800) * 1024 + second - 0xdc00;
-                    output.add(scalarText(code));
+                    output.add(this.character(code, at));
                     return;
                 }
                 this.position = back;
             }
         }
-        output.add(scalarText(first));
+        output.add(this.character(first, at));
     }
 
     // Reads a double quoted string on one line, after its opening quote.

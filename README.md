@@ -67,6 +67,8 @@ and column of the call.
   numbers stand in the line and never in a table.
 - A path never contains `#`. The tag `C#` has the path `/tags/c`.
 - An address in running text ends before a closing quote.
+- YAML follows YAML 1.2.2 where the library of Hugo 0.172.4 does not. A tab
+  inside of a text without quotes stays, and Hugo leaves it out.
 - Tsumo names itself in `<meta name="generator">` and in feeds.
 
 ## Documentation sites

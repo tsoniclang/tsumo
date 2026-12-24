@@ -2,11 +2,30 @@
 // flow collections, all scalar styles and comments. Anchors, aliases, tags,
 // complex keys and several documents in one file are errors.
 import { isBlank, isWhite, skipBlank, trimEnd } from "../characters";
-import { splitLines } from "../markdown/lines";
 import { Source } from "../source";
 import { itemsOf, Table, tableOf, type Value } from "../template/value";
 import { parseTime } from "../time";
 import { Cursor, parseNumber } from "./cursor";
+
+// The lines without their ends. A line ends with LF, CR LF or a CR alone.
+function linesOf(text: string): string[] {
+    let lines: string[] = [];
+    let start = text.start;
+    let at = start;
+    while (at < text.end) {
+        const code = at.code;
+        const next = at.next();
+        if (code === null || next === null) break;
+        const end = at;
+        at = next;
+        if (code !== "\n".code && code !== "\r".code) continue;
+        lines.add(text.slice(start, end));
+        if (code === "\r".code) at = at.after("\n") ?? at;
+        start = at;
+    }
+    if (start < text.end) lines.add(text.slice(start));
+    return move(lines);
+}
 
 function indentOf(line: string): uint32 {
     let count: uint32 = 0;
@@ -240,12 +259,14 @@ function readFlow(cursor: mut<Cursor>, depth: uint32): Value {
 class YamlReader {
     private lines: string[];
     private row: uint32;
+    private readonly ended: boolean;     // whether the last line has a line end
     private readonly name: string;
     private readonly first: uint32;
 
     constructor(source: Source) {
-        this.lines = splitLines(source.text);
+        this.lines = linesOf(source.text);
         this.row = 0;
+        this.ended = source.text.endsWith("\n") || source.text.endsWith("\r");
         this.name = source.name;
         this.first = source.line;
     }
@@ -300,8 +321,10 @@ class YamlReader {
         let wasMore = false;
         while (this.more()) {
             const line = this.line();
-            const blank = skipBlank(line.start) === line.end;
             const width = indentOf(line);
+            // A tab is text, also in a line that has nothing else.
+            const blank = positionAt(line, width) === line.end;
+            const ends = this.ended || this.row + 1 < this.lines.count;
             if (!blank && indent === 0) {
                 if (width < smallest) break;
                 indent = width;
@@ -309,7 +332,7 @@ class YamlReader {
             if (!blank && width < indent) break;
             this.row += 1;
             if (blank && (width <= indent || indent === 0)) {
-                breaks += 1;
+                if (ends) breaks += 1;
                 continue;
             }
             const text = line.slice(positionAt(line, indent), line.end);
@@ -319,19 +342,20 @@ class YamlReader {
             if (joins && breaks === 1) output.add(" ");
             else for (let i: uint32 = joins ? 1 : 0; i < breaks; i += 1) output.add("\n");
             output.add(text);
-            breaks = 1;
+            breaks = ends ? 1 : 0;
             any = true;
             wasMore = deeper;
         }
         if (keep === "-".code) return output.join("");
-        if (keep !== "+".code && any) breaks = 1;
+        if (keep !== "+".code && breaks > 1) breaks = 1;
         if (any || keep === "+".code) for (let i: uint32 = 0; i < breaks; i += 1) output.add("\n");
         return output.join("");
     }
 
     // Joins the lines of a value that goes on after its first line.
     private gather(this: mut<YamlReader>, first: string, outer: uint32, nested: boolean): string {
-        const quoted = hasCode(first.start, '"'.code) || hasCode(first.start, "'".code);
+        const double = hasCode(first.start, '"'.code);
+        const quoted = double || hasCode(first.start, "'".code);
         const flow = hasCode(first.start, "[".code) || hasCode(first.start, "{".code);
         let output: string[] = [];
         output.add(quoted || flow ? first : withoutComment(first));
@@ -356,7 +380,7 @@ class YamlReader {
             }
             if (flow) output.add("\n");
             else if (blank === 0) output.add(" ");
-            else for (let i: uint32 = 0; i < blank; i += 1) output.add(quoted ? "\\n" : "\n");
+            else for (let i: uint32 = 0; i < blank; i += 1) output.add(double ? "\\n" : "\n");
             blank = 0;
             let rest: string;
             if (quoted || flow) rest = line.slice(start, trimEnd(line, start));
