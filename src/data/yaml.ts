@@ -1,11 +1,11 @@
-// The part of YAML used by site configuration and front matter: block and
-// flow collections, all scalar styles and comments. Anchors, aliases, tags,
-// complex keys and several documents in one file are errors.
-import { isBlank, isWhite, skipBlank, trimEnd } from "../characters";
+// The lines and blocks of the part of YAML used by site configuration, front matter and data files: block and flow
+// collections, all scalar styles and comments. Anchors, aliases, tags, complex keys and several documents in one file are
+// errors.
+import { isBlank, skipBlank, trimEnd } from "../characters";
 import { Source } from "../source";
 import { itemsOf, Table, tableOf, type Value } from "../template/value";
-import { parseTime } from "../time";
-import { Cursor, parseNumber } from "./cursor";
+import { Cursor, Yaml } from "./cursor";
+import { closed, flowSpace, hasCode, isQuote, quotedEnd, quotedText, readFlow, scalarOf, trimBefore } from "./flow";
 
 // The lines without their ends. A line ends with LF, CR LF or a CR alone.
 function linesOf(text: string): string[] {
@@ -52,41 +52,6 @@ function isDash(line: string, start: Position): boolean {
     return code === null || isBlank(code);
 }
 
-function quotedEnd(line: string, start: Position): Position | null {
-    const quote = start.code;
-    if (quote === null) return null;
-    let at = start.next();
-    if (at === null) return null;
-    while (at < line.end) {
-        const code = at.code;
-        if (code === null) return null;
-        if (code === "\\".code && quote === '"'.code) {
-            const first = at.next();
-            if (first === null) return null;
-            const second = first.next();
-            if (second === null) return null;
-            at = second;
-            continue;
-        }
-        if (code === quote && quote === "'".code) {
-            const next = at.next();
-            if (next !== null && hasCode(next, "'".code)) {
-                const after = next.next();
-                if (after === null) return null;
-                at = after;
-                continue;
-            }
-        }
-        if (code === quote) {
-            return at.next();
-        }
-        const next = at.next();
-        if (next === null) return null;
-        at = next;
-    }
-    return null;
-}
-
 // The position of the colon after a key that starts here, or null.
 function keyEnd(line: string, start: Position): Position | null {
     const first = start.code;
@@ -118,7 +83,8 @@ function keyEnd(line: string, start: Position): Position | null {
     return null;
 }
 
-function withoutComment(text: string): string {
+// Where the comment of a plain text starts, or the end of the text.
+function commentStart(text: string): Position {
     const start = text.start;
     let at = start.next();
     while (at !== null && at < text.end) {
@@ -128,132 +94,14 @@ function withoutComment(text: string): string {
             const before = at.previous();
             const prior = before === null ? null : before.code;
             if (prior !== null && isBlank(prior)) {
-                return text.slice(start, trimBefore(start, at));
+                return at;
             }
         }
         const next = at.next();
         if (next === null) break;
         at = next;
     }
-    return text.slice(start, trimEnd(text, start));
-}
-
-function single(cursor: mut<Cursor>): string {
-    let output: string[] = [];
-    let start = cursor.position;
-    while (true) {
-        if (cursor.done()) cursor.fail("The string has no closing quote");
-        const at = cursor.position;
-        const code = at.code;
-        if (code === null) cursor.fail("The string has no closing quote");
-        advance(cursor);
-        if (code !== "'".code) continue;
-        output.add(cursor.text.slice(start, at));
-        if (!hasCode(cursor.position, "'".code)) return output.join("");
-        start = cursor.position;
-        advance(cursor);
-    }
-}
-
-function scalarOf(text: string): Value {
-    if (text === "" || text === "~" || text === "null" || text === "Null" || text === "NULL") return null;
-    if (text === "true" || text === "True" || text === "TRUE") return true;
-    if (text === "false" || text === "False" || text === "FALSE") return false;
-    if (text === ".inf" || text === "+.inf") return 1.0 / 0.0;
-    if (text === "-.inf") return -1.0 / 0.0;
-    if (text === ".nan") return 0.0 / 0.0;
-    return parseNumber(text) ?? parseTime(text) ?? text;
-}
-
-function flowSpace(cursor: mut<Cursor>): void {
-    while (true) {
-        while (true) {
-            const code = cursor.code();
-            if (code === null || !isWhite(code)) break;
-            advance(cursor);
-        }
-        if (!hasCode(cursor.position, "#".code)) return;
-        while (!cursor.done() && !hasCode(cursor.position, "\n".code)) advance(cursor);
-    }
-}
-
-function flowPlain(cursor: mut<Cursor>): string {
-    const start = cursor.position;
-    while (!cursor.done()) {
-        const at = cursor.position;
-        const code = at.code;
-        if (code === null) break;
-        const after = at.next();
-        const next = after === null ? null : after.code;
-        if (code === ",".code || code === "[".code || code === "]".code
-            || code === "{".code || code === "}".code || code === "\n".code) break;
-        if (code === ":".code) {
-            if (next === null || isWhite(next)) break;
-            if (next === ",".code || next === "]".code || next === "}".code) break;
-        }
-        if (code === "#".code && at > start) {
-            const before = at.previous();
-            const prior = before === null ? null : before.code;
-            if (prior !== null && isWhite(prior)) break;
-        }
-        advance(cursor);
-    }
-    const end = trimBefore(start, cursor.position);
-    return cursor.text.slice(start, end);
-}
-
-function readFlowList(cursor: mut<Cursor>, depth: uint32): Value {
-    let values: Value[] = [];
-    flowSpace(cursor);
-    while (!cursor.take("]".code)) {
-        if (hasCode(cursor.position, ",".code)) cursor.fail("Expected a value");
-        values.add(readFlow(cursor, depth + 1));
-        flowSpace(cursor);
-        if (cursor.take("]".code)) break;
-        cursor.expect(",".code, "Expected a comma or a closing bracket");
-        flowSpace(cursor);
-    }
-    return itemsOf(move(values));
-}
-
-function flowKey(cursor: mut<Cursor>): string {
-    if (cursor.take('"'.code)) return cursor.quoted();
-    if (cursor.take("'".code)) return single(cursor);
-    return flowPlain(cursor);
-}
-
-function readFlowMap(cursor: mut<Cursor>, depth: uint32): Value {
-    let table = new Table(false);
-    flowSpace(cursor);
-    while (!cursor.take("}".code)) {
-        const name = flowKey(cursor);
-        if (table.has(name)) cursor.fail("This key is already defined");
-        flowSpace(cursor);
-        if (cursor.take(":".code)) {
-            table.set(name, readFlow(cursor, depth + 1));
-        } else {
-            table.set(name, null);
-        }
-        flowSpace(cursor);
-        if (cursor.take("}".code)) break;
-        cursor.expect(",".code, "Expected a comma or a closing brace");
-        flowSpace(cursor);
-    }
-    return tableOf(move(table));
-}
-
-function readFlow(cursor: mut<Cursor>, depth: uint32): Value {
-    if (depth > 500) cursor.fail("Too many nested values");
-    flowSpace(cursor);
-    const code = cursor.code();
-    if (code !== null && (code === "&".code || code === "*".code || code === "!".code)) {
-        cursor.fail("Anchors, aliases and tags are not supported");
-    }
-    if (cursor.take("[".code)) return readFlowList(cursor, depth);
-    if (cursor.take("{".code)) return readFlowMap(cursor, depth);
-    if (cursor.take('"'.code)) return cursor.quoted();
-    if (cursor.take("'".code)) return single(cursor);
-    return scalarOf(flowPlain(cursor));
+    return text.end;
 }
 
 class YamlReader {
@@ -275,7 +123,7 @@ class YamlReader {
     private more(): boolean { return this.row < this.lines.count; }
 
     fail(column: uint32, message: string): never {
-        let cursor = new Cursor(new Source(this.name, this.more() ? this.line() : "", this.first + this.row));
+        let cursor = new Cursor(new Source(this.name, this.more() ? this.line() : "", this.first + this.row), new Yaml());
         cursor.position = positionAt(cursor.text, column);
         cursor.fail(message);
     }
@@ -352,43 +200,51 @@ class YamlReader {
         return output.join("");
     }
 
-    // Joins the lines of a value that goes on after its first line.
-    private gather(this: mut<YamlReader>, first: string, outer: uint32, nested: boolean): string {
-        const double = hasCode(first.start, '"'.code);
-        const quoted = double || hasCode(first.start, "'".code);
-        const flow = hasCode(first.start, "[".code) || hasCode(first.start, "{".code);
+    // Whether the next line cannot belong to a value that began in a block at this indentation.
+    private leaves(outer: uint32, nested: boolean): boolean {
+        return nested && indentOf(this.line()) <= outer;
+    }
+
+    // Joins the lines of a plain text. A comment ends it.
+    private plain(this: mut<YamlReader>, first: string, outer: uint32, nested: boolean): string {
         let output: string[] = [];
-        output.add(quoted || flow ? first : withoutComment(first));
-        this.row += 1;
-        let blank: uint32 = 0;
-        while (this.more()) {
-            const joined = output.join("");
-            if (quoted && quotedEnd(joined, joined.start) !== null) break;
-            if (flow && closed(joined)) break;
-            const line = this.line();
-            const start = skipBlank(line.start);
-            if (start === line.end) {
+        let text = first;
+        while (true) {
+            const comment = commentStart(text);
+            output.add(text.slice(text.start, trimBefore(text.start, comment)));
+            this.row += 1;
+            if (comment !== text.end) break;
+            let blank: uint32 = 0;
+            while (this.more() && skipBlank(this.line().start) === this.line().end) {
                 blank += 1;
                 this.row += 1;
-                continue;
             }
-            const stop = nested ? indentOf(line) <= outer : (!quoted && !flow && blank !== 0);
-            if (stop) break;
-            if (!quoted && !flow && hasCode(start, "#".code)) break;
-            if (!quoted && !flow && keyEnd(line, start) !== null) {
-                this.fail(columnOf(line.start, start), "This key is indented too far");
-            }
-            if (flow) output.add("\n");
-            else if (blank === 0) output.add(" ");
-            else for (let i: uint32 = 0; i < blank; i += 1) output.add(double ? "\\n" : "\n");
-            blank = 0;
-            let rest: string;
-            if (quoted || flow) rest = line.slice(start, trimEnd(line, start));
-            else rest = withoutComment(line.slice(start));
-            output.add(rest);
-            this.row += 1;
+            if (!this.more() || this.leaves(outer, nested) || (!nested && blank !== 0)) break;
+            const line = this.line();
+            const start = skipBlank(line.start);
+            if (hasCode(start, "#".code)) break;
+            if (keyEnd(line, start) !== null) this.fail(columnOf(line.start, start), "This key is indented too far");
+            if (blank === 0) output.add(" ");
+            for (let i: uint32 = 0; i < blank; i += 1) output.add("\n");
+            text = line.slice(start);
         }
         return output.join("");
+    }
+
+    // Takes the lines up to the one where the quote or the bracket at the start of the first line is closed.
+    private enclosed(this: mut<YamlReader>, first: string, outer: uint32, nested: boolean): string {
+        const quoted = isQuote(first.start);
+        let text = first;
+        this.row += 1;
+        while (this.more()) {
+            const ended = quoted ? quotedEnd(text, text.start) !== null : closed(text);
+            if (ended) break;
+            const line = this.line();
+            if (skipBlank(line.start) !== line.end && this.leaves(outer, nested)) break;
+            text = text + "\n" + line;
+            this.row += 1;
+        }
+        return text;
     }
 
     private readInline(this: mut<YamlReader>, start: Position, outer: uint32, nested: boolean): Value {
@@ -406,16 +262,17 @@ class YamlReader {
         }
         if (hasCode(text.start, "|".code) || hasCode(text.start, ">".code)) {
             this.row += 1;
-            return this.blockScalar(withoutComment(text), outer, nested);
+            const header = text.slice(text.start, trimBefore(text.start, commentStart(text)));
+            return this.blockScalar(header, outer, nested);
         }
         if (keyEnd(text, text.start) !== null || isDash(text, text.start)) {
             this.fail(column, "Quote this value or put it on its own line");
         }
-        const value = this.gather(text, outer, nested);
-        const plain = !hasCode(text.start, '"'.code) && !hasCode(text.start, "'".code)
-            && !hasCode(text.start, "[".code) && !hasCode(text.start, "{".code);
-        if (plain) return scalarOf(value);
-        let cursor = new Cursor(new Source(this.name, value, row));
+        if (!isQuote(text.start) && !hasCode(text.start, "[".code) && !hasCode(text.start, "{".code)) {
+            return scalarOf(this.plain(text, outer, nested));
+        }
+        const value = this.enclosed(line.slice(start), outer, nested);
+        let cursor = new Cursor(new Source(this.name, value, row), new Yaml());
         const result = readFlow(cursor, 0);
         flowSpace(cursor);
         if (!cursor.done()) cursor.fail("Unexpected text after the value");
@@ -423,13 +280,12 @@ class YamlReader {
     }
 
     private readKey(line: string, start: Position, end: Position): string {
-        if (!hasCode(start, '"'.code) && !hasCode(start, "'".code)) {
+        if (!isQuote(start)) {
             return line.slice(start, trimBefore(start, end));
         }
-        let cursor = new Cursor(new Source(this.name, line, this.first + this.row));
-        const after = start.next();
-        cursor.position = after ?? start;
-        return hasCode(start, '"'.code) ? cursor.quoted() : single(cursor);
+        let cursor = new Cursor(new Source(this.name, line, this.first + this.row), new Yaml());
+        cursor.position = start;
+        return quotedText(cursor);
     }
 
     private readList(this: mut<YamlReader>, indent: uint32, depth: uint32): Value {
@@ -512,31 +368,6 @@ class YamlReader {
     }
 }
 
-// Whether every bracket outside quotes is closed.
-function closed(text: string): boolean {
-    let depth: uint32 = 0;
-    let at = text.start;
-    while (at < text.end) {
-        const code = at.code;
-        if (code === null) return false;
-        if (code === '"'.code || code === "'".code) {
-            const end = quotedEnd(text, at);
-            if (end === null) return false;
-            at = end;
-            continue;
-        }
-        if (code === "[".code || code === "{".code) depth += 1;
-        if (code === "]".code || code === "}".code) {
-            if (depth <= 1) return true;
-            depth -= 1;
-        }
-        const next = at.next();
-        if (next === null) break;
-        at = next;
-    }
-    return false;
-}
-
 export function parseYaml(source: Source): Value {
     let reader = new YamlReader(source);
     reader.start();
@@ -544,28 +375,6 @@ export function parseYaml(source: Source): Value {
     const value = indent === null ? null : reader.readBlock(indent, 0, false, 0);
     if (reader.next() !== null) reader.fail(0, "Unexpected text after the value");
     return move(value);
-}
-
-function hasCode(at: Position, code: uint32): boolean {
-    const current = at.code;
-    return current !== null && current === code;
-}
-
-function advance(cursor: mut<Cursor>): void {
-    const next = cursor.position.next();
-    if (next !== null) cursor.position = next;
-}
-
-function trimBefore(start: Position, end: Position): Position {
-    let at = end;
-    while (start < at) {
-        const before = at.previous();
-        if (before === null) break;
-        const code = before.code;
-        if (code === null || !isWhite(code)) break;
-        at = before;
-    }
-    return at;
 }
 
 function columnOf(start: Position, end: Position): uint32 {

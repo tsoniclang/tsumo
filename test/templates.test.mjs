@@ -5,7 +5,7 @@ import { entry } from "./engine.mjs";
 
 // The outputs were made by Hugo 0.172.4 from the same templates.
 const render = await entry("renderTemplate");
-const { base, cases, parts } = JSON.parse(readFileSync(new URL("data/templates.json", import.meta.url), "utf8"));
+const { base, cases, parts, refused } = JSON.parse(readFileSync(new URL("data/templates.json", import.meta.url), "utf8"));
 
 function run(template, extra = {}) {
     const files = { "page.html": template, ...extra };
@@ -15,6 +15,10 @@ function run(template, extra = {}) {
 
 test("templates print what Hugo prints", () => {
     for (const { template, output } of cases) assert.equal(run(template), output, template);
+});
+
+test("templates that Hugo refuses", () => {
+    for (const template of refused) assert.throws(() => run(template), /^Error: page\.html:1:\d+: /, template);
 });
 
 test("numbers and characters have the forms of Go", () => {

@@ -3,8 +3,8 @@ import { isDigit } from '../characters';
 import type { Source } from '../source';
 import { itemsOf, Table, tableOf } from '../template/value';
 import type { Value } from '../template/value';
-import { parseTime } from '../time';
-import { Cursor, isName, parseNumber } from './cursor';
+import { parseClock, parseTime } from '../time';
+import { Cursor, isName, parseNumber, Toml } from './cursor';
 
 class OpenTable implements ImplicitlyCopyable {
     readonly id: uint32;
@@ -181,13 +181,14 @@ function readKey(cursor: mut<Cursor>): string {
     return cursor.text.slice(start, cursor.position);
 }
 
-function isHexAt(at: Position): boolean {
-    const code = at.code;
-    if (code === null) return false;
-    return isHex(code);
+function digitAt(at: Position | null, hex: boolean): boolean {
+    const code = at === null ? null : at.code;
+    return code !== null && (hex ? isHex(code) : isDigit(code));
 }
 
-function withoutSeparators(text: string): string {
+// A number without its underscores, or null if one of them does not stand between two digits.
+function withoutSeparators(text: string): string | null {
+    const hex = text.startsWith('0x');
     let parts: string[] = [];
     let at = text.start;
     while (at < text.end) {
@@ -195,11 +196,9 @@ function withoutSeparators(text: string): string {
         if (next === null) break;
         const code = at.code;
         if (code !== null && code === 95) {
-            const before = at.previous();
-            if (before !== null && isHexAt(before) && isHexAt(next)) {
-                at = next;
-                continue;
-            }
+            if (!digitAt(at.previous(), hex) || !digitAt(next, hex)) return null;
+            at = next;
+            continue;
         }
         parts.add(text.slice(at, next));
         at = next;
@@ -236,14 +235,12 @@ function readPlain(cursor: mut<Cursor>): Value {
     if (text === 'inf' || text === '+inf') return 1.0 / 0.0;
     if (text === '-inf') return -1.0 / 0.0;
     if (text === 'nan' || text === '+nan' || text === '-nan') return 0.0 / 0.0;
-    const third = afterCount(text.start, 2);
-    if (third !== null) {
-        const thirdCode = third.code;
-        if (thirdCode !== null && thirdCode === 58) return text;
-    }
+    const clock = parseClock(text);
+    if (clock !== null) return clock;
     const moment = parseTime(text);
     if (moment !== null) return moment;
-    const number = parseNumber(withoutSeparators(text));
+    const plain = withoutSeparators(text);
+    const number = plain === null ? null : parseNumber(plain);
     if (number === null) {
         cursor.position = start;
         cursor.fail('Expected a value');
@@ -337,7 +334,7 @@ function checkCharacters(source: Source): void {
 
 export function parseToml(source: Source): Value {
     checkCharacters(source);
-    let cursor = new Cursor(source);
+    let cursor = new Cursor(source, new Toml());
     let document = new TomlDocument();
     let table: uint32 = 0;
     while (true) {

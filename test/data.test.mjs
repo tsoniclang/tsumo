@@ -45,6 +45,57 @@ test("control characters", () => {
     assert.equal(convert("json", '"x\\ty"', "a"), '"x\\ty"');
 });
 
+// All that follows was compared with Hugo 0.172.4.
+const refused = (format, texts) => { for (const text of texts) assert.throws(() => convert(format, "a" + text, "a"), /^Error: a:\d+:\d+: /, text); };
+const values = (format, cases) => { for (const [text, value] of cases) assert.deepEqual(JSON.parse(convert(format, "a" + text, "a")).a, value, text); };
+
+test("an underscore in a number of TOML stands between two digits", () => {
+    refused("toml", ["1_e2", "1e_2", "1.2_e3", "1_.2", "1._2", "1__0", "1_", "_1", "0x1__2", "0x_1", "0x1_", "0b1__0", "0o1_"].map(number => " = " + number));
+    values("toml", [["= 1_0", 10], ["= 1_0.2_5", 10.25], ["= 1e1_0", 1e10], ["= 0b1_0", 2], ["= 0x1_F", 31], ["= 0xA_B", 171], ["= 1_000_000", 1000000]]);
+});
+
+test("the time of a day in TOML", () => {
+    refused("toml", ["99:99:99", "00:a", "24:00:00", "23:60:00", "1:30:00", "12:3:00", "12:30:0", "12:30:00.", "12:30:00Z"].map(time => " = " + time));
+    values("toml", [["= 12:30:00", "12:30:00"], ["= 12:30", "12:30:00"], ["= 12:30:00.5", "12:30:00.5"], ["= [12:30:01, 1]", ["12:30:01", 1]]]);
+});
+
+test("each format has its own escapes", () => {
+    const pair = String.raw`"\uD83D\uDE00"`;
+    values("yaml", [": " + pair, String.raw`: "\U0001F600"`].map(text => [text, "😀"]));
+    values("toml", [[String.raw`= "\U0001F600"`, "😀"], [String.raw`= "\e\x41"`, "\x1bA"]]);
+    refused("toml", [pair, String.raw`"\/"`, String.raw`"""b\/c"""`, String.raw`"\a"`, String.raw`"\0"`].map(text => " = " + text));
+    assert.equal(convert("json", String.raw`"\/\uD83D\uDE00"`, "a"), '"/😀"');
+    for (const letter of ["e", "a", "v", "0", "x41", "U0001F600"]) assert.throws(() => convert("json", `"\\${letter}"`, "a"), { message: "a:1:3: Unknown escape" });
+    values("yaml", [["0", "\0"], ["a", "\x07"], ["v", "\v"], ["e", "\x1b"], [" ", " "], ["\t", "\t"], ["/", "/"], ["N", "\x85"], ["_", "\xa0"], ["L", "\u2028"], ["P", "\u2029"]]
+        .map(([letter, value]) => [`: "x\\${letter}y"`, `x${value}y`]));
+    refused("yaml", [String.raw`: "\z"`, String.raw`: "\uD83D"`]);
+    assert.equal(convert("yaml", String.raw`"a\0b": 1`, "a"), String.raw`{"a\u0000b":1}`);
+});
+
+test("a text in quotes goes on in the next line", () => {
+    values("yaml", [
+        [': "x\\\n  y"', "xy"], [': "x\\\r\n  y"', "xy"], [': "x \\\n  y"', "x y"], [': "x\\\n\n  y"', "x\ny"], [': "x\\\n  \\ y"', "x y"],
+        [': "x\\\\\n  y"', "x\\ y"], [': "x\\\n  y\\\n  z"', "xyz"], [": 'x\\\n  y'", "x\\ y"], [": 'it''s \n  so'", "it's so"],
+        [': ["x\\\n  y", 2]', ["xy", 2]], [': ["x\n  y", 2]', ["x y", 2]], [': {b: "x\n\n  y"}', { b: "x\ny" }], [": ['x\n  y']", ["x y"]],
+    ]);
+    assert.throws(() => convert("yaml", 'a: "x\n  y\\z"', "a"), { message: "a:2:5: Unknown escape" });
+});
+
+test("a comment of YAML has no brackets and no quotes", () => {
+    values("yaml", [
+        [": {title: name, # ]\n  text: ok}", { title: "name", text: "ok" }], [": [1, # }\n  2]", [1, 2]], [": [1, 2 # ]\n  ]", [1, 2]],
+        [": {t: 1, # it's \"\n  u: 2}", { t: 1, u: 2 }], [": [1, # x\n  # ] y\n  2]", [1, 2]], [": [a#b, it's,\n  c] # ]", ["a#b", "it's", "c"]],
+    ]);
+    refused("yaml", [": [a#], b]"]);
+});
+
+test("a comment ends a plain text of YAML", () => {
+    refused("yaml", [": x # c\n  y", ": x\n  y # c\n  z", ": x\n  # c\n  y", ": x # c\n\n  y", ": x # c\n  y: 1", ": 'x' # c\n  y"]);
+    for (const text of ["- x # c\n  y\n", "x # c\ny\n"]) assert.throws(() => convert("yaml", text, "a"), /^Error: a:2:/, text);
+    values("yaml", [[": x # c\nb: 1", "x"], [": x # c\n  # d\nb: 2", "x"], [": x\n  y # c\nb: 2", "x y"]]);
+    assert.equal(convert("yaml", "- x # c\n- y\n", "a"), '["x","y"]');
+});
+
 const yaml = text => JSON.parse(convert("yaml", text, "a")).a;
 
 test("an escape gives the character that it names", () => {

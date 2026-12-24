@@ -1,19 +1,42 @@
-// Reads a data file's text by position and parses its numbers.
+// Reads a text by position, with the escapes of its format, and parses numbers.
 import { isDigit, isLetter } from "../characters";
 import { readFloat, readInteger } from "../numbers";
 import type { Source } from "../source";
+
+// The formats whose texts in quotes are read here. Go stands for templates.
+export class Json {}
+export class Toml {}
+export class Yaml {}
+export class Go {}
+export type Format = Json | Toml | Yaml | Go;
+
+// The escapes of a single letter that not every format has.
+function letterEscape(code: uint32, format: Format): string | null {
+    if (code === "/".code) return is<Json>(format) || is<Yaml>(format) ? "/" : null;
+    if (code === "e".code) return is<Toml>(format) || is<Yaml>(format) ? "\x1b" : null;
+    if (code === "a".code) return is<Yaml>(format) || is<Go>(format) ? "\x07" : null;
+    if (code === "v".code) return is<Yaml>(format) || is<Go>(format) ? "\v" : null;
+    if (!is<Yaml>(format)) return null;
+    if (code === "0".code) return "\0";
+    if (code === " ".code) return " ";
+    if (code === "\t".code) return "\t";
+    if (code === "N".code) return "\x85";
+    if (code === "_".code) return "\xa0";
+    if (code === "L".code) return "\u2028";
+    return code === "P".code ? "\u2029" : null;
+}
 
 export class Cursor {
     readonly source: Source;
     readonly text: string;
     position: Position;
-    strict: boolean;     // only the escapes of JSON, and no control characters in strings
+    private readonly format: Format;
 
-    constructor(source: Source) {
+    constructor(source: Source, format: owned<Format>) {
         this.source = source;
         this.text = source.text;
         this.position = source.text.start;
-        this.strict = false;
+        this.format = move(format);
     }
 
     code(): uint32 | null {
@@ -69,7 +92,8 @@ export class Cursor {
         return value;
     }
 
-    private escape(this: mut<Cursor>, output: mut<string[]>): void {
+    // Reads an escape after its backslash.
+    escape(this: mut<Cursor>, output: mut<string[]>): void {
         const code = this.position.code;
         if (code === null) this.fail("Unknown escape");
         const at = this.position;
@@ -79,20 +103,23 @@ export class Cursor {
         else if (code === "r".code) output.add("\r");
         else if (code === "b".code) output.add("\b");
         else if (code === "f".code) output.add("\f");
-        else if (code === "e".code && !this.strict) output.add("\x1b");
-        else if (code === "\"".code || code === "/".code || code === "\\".code) {
-            output.add(this.text.slice(at, this.position));
-        } else if (code === "x".code && !this.strict) {
+        else if (code === "\"".code) output.add("\"");
+        else if (code === "\\".code) output.add("\\");
+        else if (code === "x".code && !is<Json>(this.format)) {
             const value = this.hex(2);
             output.add(this.character(value, at));
-        } else if (code === "U".code && !this.strict) {
+        } else if (code === "U".code && !is<Json>(this.format)) {
             const value = this.hex(8);
             output.add(this.character(value, at));
         } else if (code === "u".code) {
             this.unicode(output, at);
         } else {
-            this.position = at;
-            this.fail("Unknown escape");
+            const text = letterEscape(code, this.format);
+            if (text === null) {
+                this.position = at;
+                this.fail("Unknown escape");
+            }
+            output.add(text);
         }
     }
 
@@ -100,14 +127,16 @@ export class Cursor {
     private character(this: mut<Cursor>, code: uint32, at: Position): string {
         const text = string.fromCode(code);
         if (text !== null) return text;
-        if (this.strict) return "\uFFFD";
+        if (is<Json>(this.format)) return "\uFFFD";
         this.position = at;
         this.fail("This character does not exist");
     }
 
+    // JSON and YAML can write a character above U+FFFF as a pair.
     private unicode(this: mut<Cursor>, output: mut<string[]>, at: Position): void {
         const first = this.hex(4);
-        if (first >= 0xd800 && first < 0xdc00) {
+        const pairs = is<Json>(this.format) || is<Yaml>(this.format);
+        if (pairs && first >= 0xd800 && first < 0xdc00) {
             const after = this.position.after("\\u");
             if (after !== null) {
                 const back = this.position;
@@ -132,7 +161,7 @@ export class Cursor {
             const code = this.position.code;
             if (code === null) this.fail("The string has no closing quote");
             if (code === "\n".code || code === "\r".code) this.fail("The string has no closing quote");
-            if (this.strict && code < " ".code) this.fail("A string of JSON cannot have this control character");
+            if (is<Json>(this.format) && code < " ".code) this.fail("A string of JSON cannot have this control character");
             if (code === "\"".code) break;
             const at = this.position;
             this.step();

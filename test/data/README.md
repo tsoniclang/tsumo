@@ -4,3 +4,6 @@ names of https://html.spec.whatwg.org/entities.json.
 
 numbers.json has what html/template of Go 1.27.1 prints for `{{ number }}`, and
 null where it refuses the number.
+
+templates.json has templates with the output of Hugo 0.172.4, and under `refused`
+templates that Hugo refuses.

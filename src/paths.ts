@@ -54,6 +54,20 @@ export function split(text: string, part: string): string[] {
     return text.split(part);
 }
 
+// A path without empty names and `.`, and with each `..` taken together with the name before it, as by `path.Clean` in Go.
+export function cleanPath(path: string): string {
+    const whole = path.startsWith("/");
+    let names: string[] = [];
+    for (const name of path.split("/")) {
+        if (name === "" || name === ".") continue;
+        if (name !== "..") names.add(name);
+        else if (names.count !== 0 && names[names.count - 1] !== "..") names.pop();
+        else if (!whole) names.add(name);
+    }
+    if (whole) return "/" + names.join("/");
+    return names.count === 0 ? "." : names.join("/");
+}
+
 // Follows a relative path from a folder. Null if it leads out of the root.
 export function follow(folder: string, path: string): string | null {
     const combined = path.startsWith("/") ? path : joinPath(folder, path);

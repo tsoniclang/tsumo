@@ -1,14 +1,14 @@
 // Reads a template text into definitions and statements.
 import { isDigit, isLetter, isWhite } from "../characters";
-import { Cursor } from "../data/cursor";
+import { Cursor, Go } from "../data/cursor";
 import { Output } from "../output";
 import type { Source } from "../source";
 import type { Operations } from "./operations";
 import { readCharacter, readNumber } from "./literals";
 import { afterAction, follow, type Place } from "./place";
 import {
-    Assign, Call, Choice, Constant, Dot, type Expression, Give, If, Include, Leave, Literal, Member, Print, Range,
-    type Statement, Variable, With,
+    Assign, Call, Choice, Constant, Dot, type Expression, Give, If, Include, Leave, Literal, Member, Pipe, Print,
+    Range, type Statement, Variable, With,
 } from "./run";
 import { Definition, Template } from "./templates";
 
@@ -86,7 +86,7 @@ class Parser {
     constructor(source: Source, operations: Operations, start: Place) {
         this.start = start;
         this.operations = operations;
-        this.cursor = new Cursor(source);
+        this.cursor = new Cursor(source, new Go());
         this.definitions = [];
         this.trims = false;
         this.ending = new Finished();
@@ -352,14 +352,21 @@ class Parser {
         return new Range(move(value), second === null ? null : first, second ?? first, move(body), move(other), start);
     }
 
+    // The value of a command waits in a slot for the next one. No name in a template has a bar.
     private pipeline(this: mut<Parser>, scope: mut<Scope>): Expression {
-        let value = this.operand(scope, null, true);
+        const first = this.operand(scope, null, true);
         this.white();
+        if ((this.cursor.code() ?? 0) !== 124) return move(first);
+        const names = scope.names.count;
+        const slot = scope.declare("|");
+        let commands: Expression[] = [];
+        commands.add(move(first));
         while (this.cursor.take(124)) {
-            value = this.operand(scope, move(value), true);
+            commands.add(this.operand(scope, new Variable(slot), true));
             this.white();
         }
-        return move(value);
+        scope.leave(names);
+        return new Pipe(move(commands), slot);
     }
 
     // The arguments up to the end of a command. A piped value comes last.
