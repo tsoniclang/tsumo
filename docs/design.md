@@ -18,7 +18,7 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
     tsonic.json               name, target and main module
     src/
       main.ts                 `main`: runs the command, prints a mistake, and sets the exit status
-      addresses.ts            the position where the query or the fragment of an address starts
+      addresses.ts            the parts of an address, and the position where its query or fragment starts
       characters.ts           character kinds and walking over white space and runs
       decimal.ts              exact decimal digits of a float64 and rounding to a fixed number of digits
       digests.ts              digests of texts and files
@@ -47,11 +47,12 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
         web.mjs               the same for JavaScript, with `node:http` and `fs.watch`
         web.rules.json        how `web.mjs` calls the functions that it gets
       data/                   JSON, TOML, YAML
-        cursor.ts             reads a data file's text by position and parses its numbers
+        cursor.ts             reads a text by position, with the escapes of its format, and parses numbers
+        flow.ts               YAML in brackets and in quotes, and the values of plain texts
         json.ts               reads JSON values into template values
         read.ts               reads data files and looks up their values
         toml.ts               TOML documents: tables, keys and values
-        yaml.ts               the part of YAML that the settings of a site and the head of a page use
+        yaml.ts               the lines and blocks of the part of YAML that settings and data files use
       functions/              the functions of templates
         address.ts            addresses in templates: base paths, relative and absolute links, and URL names
         collections.ts        the collection functions that templates can call
@@ -155,9 +156,23 @@ The templates, their functions, the readers for data and the writer for Markdown
 | `order.ts` | `sortedNames(names: string[]): string[]` | sorted with `compare` |
 
 - A loop over a table goes over `names()` and asks `value(name)`.
+- A `Cursor` knows the `Format` of its text: `Json`, `Toml`, `Yaml` or `Go`, the last for templates. The format says which escapes a text in quotes has. `Cursor.escape` alone decides it.
 - A place inside of a template or a data file is a `Position` of the text of its `Source`. A node of a template keeps the `Position` where it begins.
 
-## 5. The command
+## 5. Rules with one owner
+
+| Rule | Owner |
+| --- | --- |
+| A text in quotes in YAML can go on in the next line. Its line ends are folded while it is read, together with its escapes, because a backslash at the end of a line removes the line end. | `quotedText` in `data/flow.ts` |
+| Where a value in brackets ends is decided by the functions that also read it, so a comment and a plain text mean the same for both. | `closed` in `data/flow.ts` |
+| A comment ends a plain text of YAML. The next line does not continue it. | `YamlReader.plain` |
+| An underscore in a number of TOML stands between two digits of the base of the number. | `withoutSeparators` in `data/toml.ts` |
+| The parts of an address have the borders of `net/url` in Go. The host can stand in brackets. | `Address` in `addresses.ts` |
+| A path is cleaned as by `path.Clean` in Go: a `..` that has no name before it stays, or goes away behind the first slash. `follow` is for files of the site and refuses such a path. | `cleanPath` in `paths.ts` |
+| The commands of a pipeline run from left to right. Each one ends before the next one starts, also if the next one is `and` or `or` and does not need the value. The value is kept in a slot of the frame, and the next command reads it as its last input. | `Pipe` in `template/run.ts` |
+| `range` goes over a list, a map or a whole number, and nil counts as empty. The variables get the whole value first, and then the key and value of each round, so the part after `else` sees the whole value. | `Range` in `template/run.ts` |
+
+## 6. The command
 
 The command makes a `Request` with typed inputs, without JSON between it and the site builder. `tsonic-js build` writes the program to `out/js`, and `test/build.mjs` builds the functions of `library.ts` as a library of its own in `.temp/engine`.
 
