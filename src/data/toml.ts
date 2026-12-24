@@ -4,7 +4,7 @@ import type { Source } from '../source';
 import { itemsOf, Table, tableOf } from '../template/value';
 import type { Value } from '../template/value';
 import { parseTime } from '../time';
-import { Cursor, isName, parseNumber } from './cursor';
+import { checkCharacters, Cursor, isName, parseNumber } from './cursor';
 
 class OpenTable implements ImplicitlyCopyable {
     readonly id: uint32;
@@ -323,6 +323,7 @@ function readHeader(cursor: mut<Cursor>, document: mut<TomlDocument>): uint32 {
 }
 
 export function parseToml(source: Source): Value {
+    checkCharacters(source, false);
     let cursor = new Cursor(source);
     let document = new TomlDocument();
     let table: uint32 = 0;

@@ -12,7 +12,7 @@ export class Cursor {
     readonly source: Source;
     readonly text: string;
     position: Position;
-    strict: boolean;     // only the escapes of JSON
+    strict: boolean;     // only the escapes of JSON, and no control characters in strings
 
     constructor(source: Source) {
         this.source = source;
@@ -60,7 +60,7 @@ export class Cursor {
         this.position = next;
     }
 
-    private hex(this: mut<Cursor>, digits: uint32): uint32 {
+    hex(this: mut<Cursor>, digits: uint32): uint32 {
         let value: uint32 = 0;
         for (let i: uint32 = 0; i < digits; i += 1) {
             const code = this.position.code;
@@ -125,7 +125,8 @@ export class Cursor {
         while (true) {
             const code = this.position.code;
             if (code === null) this.fail("The string has no closing quote");
-            if (code < " ".code && code !== "\t".code) this.fail("The string has no closing quote");
+            if (code === "\n".code || code === "\r".code) this.fail("The string has no closing quote");
+            if (this.strict && code < " ".code) this.fail("A string of JSON cannot have this control character");
             if (code === "\"".code) break;
             const at = this.position;
             this.step();
@@ -185,6 +186,22 @@ export class Cursor {
         if (closing === null) this.fail("The string has no closing quotes");
         this.position = closing;
         return output.join("");
+    }
+}
+
+// The control characters that a whole document of TOML or YAML cannot have, also in its comments. Both allow tabs and line
+// ends, and TOML allows a carriage return only before the end of a line.
+export function checkCharacters(source: Source, yaml: boolean): void {
+    let at = source.text.start;
+    while (true) {
+        const code = at.code;
+        if (code === null) return;
+        const next = at.next() ?? at;
+        let wrong = code === 127 || (code < " ".code && code !== "\t".code && code !== "\n".code);
+        if (code === "\r".code) wrong = !yaml && (next.code ?? 0) !== "\n".code;
+        if (yaml && code > 127) wrong = (code < 160 && code !== 133) || code === 0xfffe || code === 0xffff;
+        if (wrong) source.fail(at, "This control character is not allowed");
+        at = next;
     }
 }
 

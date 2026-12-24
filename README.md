@@ -53,6 +53,7 @@ the same input gives the same files.
 
 - Sites in several languages.
 - Sass, JavaScript bundling, PostCSS and Tailwind.
+- Complex numbers in templates.
 - Changes to images, and files from other servers.
 - Hugo modules, content adapters, `cascade` and other output formats.
 

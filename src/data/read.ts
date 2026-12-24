@@ -2,7 +2,7 @@
 import { filesBelow, readText } from "../files";
 import { endsWith, joinPath } from "../paths";
 import { Source } from "../source";
-import { show } from "../template/show";
+import { textOf } from "../template/show";
 import { type Items, itemsOf, Table, tableOf, type Value } from "../template/value";
 import { Moment, noTime, parseTime } from "../time";
 import { parseJson } from "./json";
@@ -43,7 +43,7 @@ export function folded(value: Value): Value {
 }
 
 export function textIn(table: Table, name: string): string {
-    return show(table.get(name));
+    return textOf(table.get(name));
 }
 
 export function flagIn(table: Table, name: string): boolean {
@@ -71,9 +71,9 @@ export function textsIn(table: Table, name: string): string[] {
     let texts: string[] = [];
     const value = table.get(name);
     if (is<Shared<Items>>(value)) {
-        for (const item of value.value.values) texts.add(show(item));
+        for (const item of value.value.values) texts.add(textOf(item));
     } else if (value !== null) {
-        const text = show(value);
+        const text = textOf(value);
         if (!text.isEmpty) texts.add(text);
     }
     return move(texts);

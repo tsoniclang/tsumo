@@ -17,6 +17,20 @@ test("templates print what Hugo prints", () => {
     for (const { template, output } of cases) assert.equal(run(template), output, template);
 });
 
+test("numbers and characters have the forms of Go", () => {
+    const numbers = JSON.parse(readFileSync(new URL("data/numbers.json", import.meta.url), "utf8"));
+    const complex = numbers.filter(row => row.number.endsWith("i") && row.output !== null);
+    assert.equal(complex.length, 9);
+    for (const { number } of complex) assert.throws(() => run(`{{ ${number} }}`), /Complex numbers are not supported|This is not a number/, number);
+    const shown = number => { try { return run(`{{ ${number} }}`); } catch (error) { return /^page\.html:\d+:\d+: /.test(error.message) ? null : error.message; } };
+    const plain = numbers.filter(row => !complex.includes(row));
+    assert.deepEqual(plain.map(row => ({ number: row.number, output: shown(row.number) })), plain);
+    assert.equal(run("{{ add 1_0 0x10 }} {{ 1|add 0b11 }} {{ (1) }} {{ 'a' | printf \"%c\" }} {{ 1 -}}  "), "26 4 1 a 1");
+    assert.equal(run("{{ print 2500000.5 }} {{ slice 1e6 }} {{ jsonify 1e6 }} {{ upper 1e6 }} {{ delimit (slice 1e6 2.5) \" \" }}"),
+        "2.5000005e&#43;06 [1e&#43;06] 1000000 1000000 1000000 2.5");
+    assert.throws(() => run("{{ 1__0 }}"), { message: "page.html:1:4: This is not a number" });
+});
+
 test("a page fills the blocks of its frame", () => {
     const frame = '<title>{{ block "title" . }}none{{ end }}</title>{{ block "main" . }}empty{{ end }}';
     assert.equal(run('ignored{{ define "main" }}<h1>{{ .Title }}</h1>{{ end }}', { "base.html": frame }), "<title>none</title><h1>T</h1>");

@@ -9,7 +9,7 @@ import type { State } from "../state";
 import { Moment } from "../time";
 import { escape } from "./escape";
 import type { Place } from "./place";
-import { show } from "./show";
+import { show, textOf } from "./show";
 import type { Definition, Templates, View } from "./templates";
 import { Named, truth, type Items, type SafeText, type Subject, type Table, type Value } from "./value";
 
@@ -96,7 +96,7 @@ export class Arguments {
         if (is<Shared<Items>>(value) || is<Shared<Table>>(value) || is<Shared<Subject>>(value)) {
             this.wrong(index, "text");
         }
-        return show(value);
+        return textOf(value);
     }
 
     integer(index: uint32): int64 {

@@ -6,7 +6,7 @@ import { splitLines } from "../markdown/lines";
 import { Source } from "../source";
 import { itemsOf, Table, tableOf, type Value } from "../template/value";
 import { parseTime } from "../time";
-import { Cursor, parseNumber } from "./cursor";
+import { checkCharacters, Cursor, parseNumber } from "./cursor";
 
 function indentOf(line: string): uint32 {
     let count: uint32 = 0;
@@ -514,6 +514,7 @@ function closed(text: string): boolean {
 }
 
 export function parseYaml(source: Source): Value {
+    checkCharacters(source, true);
     let reader = new YamlReader(source);
     reader.start();
     const indent = reader.next();

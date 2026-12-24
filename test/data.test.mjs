@@ -19,6 +19,26 @@ for (const format of ["json", "toml", "yaml"]) {
     });
 }
 
+// JSON.parse, tomllib and PyYAML refuse the same. `at` stands for the character.
+test("control characters", () => {
+    const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+    const controls = [...range(0, 31), ...range(127, 159), 0xfffe, 0xffff];
+    const refused = (read, text) => controls.filter(code => {
+        try { read(text.replace("at", String.fromCharCode(code))); return false; } catch { return true; }
+    });
+    const ours = format => text => convert(format, text, "a");
+    assert.deepEqual(refused(ours("json"), '"xaty"'), refused(JSON.parse, '"xaty"'));
+    const toml = [...range(0, 8), ...range(10, 31), 127], block = toml.filter(code => code !== 10);
+    for (const text of ['a = "xaty"', "a = 'xaty'", "a = 1 # xaty"]) assert.deepEqual(refused(ours("toml"), text), toml, text);
+    for (const text of ['a = """xaty"""', "a = '''xaty'''"]) assert.deepEqual(refused(ours("toml"), text), block, text);
+    const yaml = [...range(0, 8), 11, 12, ...range(14, 31), ...range(127, 132), ...range(134, 159), 0xfffe, 0xffff];
+    for (const text of ["a: 'xat  y'", "a: |\n  z\n  at\n  y"]) assert.deepEqual(refused(ours("yaml"), text), yaml, text);
+    assert.equal(convert("toml", "a = 1\r\n", "a"), '{"a":1}');
+    assert.throws(() => convert("json", '"x\ty"', "a"), { message: "a:1:3: A string of JSON cannot have this control character" });
+    assert.throws(() => convert("toml", "a = 1\nb = '\x01'", "a"), { message: "a:2:6: This control character is not allowed" });
+    assert.equal(convert("json", '"x\\ty"', "a"), '"x\\ty"');
+});
+
 test("nesting is limited", () => {
     for (const format of ["json", "yaml"]) assert.throws(() => convert(format, "[".repeat(5000), "a"), /Too many nested values|closing/);
     assert.throws(() => convert("toml", "a = " + "[".repeat(5000), "a"), /Too many nested values/);

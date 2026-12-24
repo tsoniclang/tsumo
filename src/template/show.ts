@@ -54,6 +54,13 @@ export function show(value: Value): string {
     return output.join("");
 }
 
+// The text that a value becomes where a text is needed: the input of a function or a setting. A number up to 1e21 has no
+// exponent then, as it has when it is printed.
+export function textOf(value: Value): string {
+    if (is<float64>(value) && value > -1e21 && value < 1e21 && (value >= 1e-6 || value <= -1e-6)) return `${value}`;
+    return show(value);
+}
+
 function hexDigit(value: uint32): string {
     const base: uint32 = value < 10 ? 48 : 87;
     return string.fromCode(base + value) ?? "";
