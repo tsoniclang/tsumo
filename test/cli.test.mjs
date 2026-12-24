@@ -60,11 +60,13 @@ test("old files go away unless they are to be kept", context => {
 });
 
 test("a folder that is no site stays as it is", context => {
-    const path = newSite(context, { "public/app.js": "text" });
-    const result = run(path, []);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /^There is no site in .*: it has no hugo\.toml and no config\/_default\n/);
-    assert.deepEqual(filesIn(path), ["public/app.js"]);
+    for (const other of [{}, { "config/_default/.gitkeep": "" }, { "config/_default/README.md": "text\n" }]) {
+        const files = { ...other, "public/app.js": "text" }, path = newSite(context, files);
+        const result = run(path, []);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /^There is no site in .*: it has no hugo\.toml and no settings in config\/_default\n/);
+        assert.deepEqual(filesIn(path), Object.keys(files));
+    }
 });
 
 test("the destination cannot destroy the source", context => {

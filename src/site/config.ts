@@ -152,14 +152,14 @@ export function readConfig(request: Request): Config {
         }
     }
     const files = filesBelow(folder);
-    if (main === null && files.count === 0) {
-        throw new Error(`There is no site in ${request.source}: it has no hugo.toml and no config/_default`);
-    }
+    let found = main !== null;
     for (let i: uint32 = 0; i < files.count; i += 1) {
         const name = files[i];
         const setting = withoutEnding(name);
         if (setting === "hugo" || setting === "config" || formatOf(name) === null) continue;
         table.set(setting, tableFrom(joinPath(folder, name)));
+        found = true;
     }
+    if (!found) throw new Error(`There is no site in ${request.source}: it has no hugo.toml and no settings in config/_default`);
     return new Config(new Shared<Table>(move(table)), request.base);
 }
