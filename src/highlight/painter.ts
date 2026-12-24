@@ -1,6 +1,6 @@
-import { putEscaped } from "../markdown/elements.js";
-import { type Builder, builder, find, finish, length, put, slice } from "../native/text.js";
-import { putNumber } from "../numbers.js";
+// Kinds of highlighted code and a painter that writes them into lines.
+import { putEscaped } from "../markdown/elements";
+import { Output } from "../output";
 
 // The part that a piece of code plays. Style sheets know it by the class
 // names that Pygments and Chroma use.
@@ -38,13 +38,13 @@ export interface Lines {
 // Writes pieces of code. A piece that goes over several lines is closed at
 // the end of each line, so that every line is an element of its own.
 export class Painter<Chosen extends Lines> {
-    private output: Builder;
+    private output: Output;
     private readonly lines: borrow<Chosen, lines>;
     private line: uint32;
     private open: boolean;
 
     constructor(lines: Chosen) {
-        this.output = builder();
+        this.output = new Output();
         this.lines = lines;
         this.line = 0;
         this.open = false;
@@ -53,45 +53,50 @@ export class Painter<Chosen extends Lines> {
     private start(this: mut<Painter<Chosen>>): void {
         this.line += 1;
         this.open = true;
-        put(this.output, this.lines.chosen(this.line) ? "<span class=\"line hl\">" : "<span class=\"line\">");
+        this.output.put(this.lines.chosen(this.line) ? "<span class=\"line hl\">" : "<span class=\"line\">");
         const label = this.lines.label(this.line);
         if (label !== null) {
-            put(this.output, "<span class=\"ln\">");
-            putNumber(this.output, label);
-            put(this.output, "</span>");
+            this.output.put("<span class=\"ln\">");
+            this.output.put(`${label}`);
+            this.output.put("</span>");
         }
-        put(this.output, "<span class=\"cl\">");
+        this.output.put("<span class=\"cl\">");
     }
 
     private piece(this: mut<Painter<Chosen>>, kind: Kind, part: string): void {
-        if (part === "") return;
+        if (part.isEmpty) return;
         if (kind.name === "") {
             putEscaped(this.output, part);
             return;
         }
-        put(this.output, "<span class=\"");
-        put(this.output, kind.name);
-        put(this.output, "\">");
+        this.output.put("<span class=\"");
+        this.output.put(kind.name);
+        this.output.put("\">");
         putEscaped(this.output, part);
-        put(this.output, "</span>");
+        this.output.put("</span>");
     }
 
     paint(this: mut<Painter<Chosen>>, kind: Kind, part: string): void {
-        let start: uint32 = 0;
-        while (start < length(part)) {
+        let at = part.start;
+        while (at < part.end) {
             if (!this.open) this.start();
-            const end = find(part, "\n", start);
-            this.piece(kind, slice(part, start, end ?? length(part)));
-            if (end === null) return;
-            put(this.output, "\n</span></span>");
+            const end = part.find("\n", at);
+            if (end === null) {
+                this.piece(kind, part.slice(at));
+                return;
+            }
+            this.piece(kind, part.slice(at, end));
+            this.output.put("\n</span></span>");
             this.open = false;
-            start = end + 1;
+            const next = end.next();
+            if (next === null) return;
+            at = next;
         }
     }
 
     finish(this: mut<Painter<Chosen>>): string {
-        if (this.open) put(this.output, "</span></span>");
+        if (this.open) this.output.put("</span></span>");
         this.open = false;
-        return finish(this.output);
+        return this.output.finish();
     }
 }

@@ -1,49 +1,72 @@
-import type { Shared } from "tsonic/resources";
-import { Assets } from "./assets/library.js";
-import { parseJson } from "./data/json.js";
-import { folded, parseData } from "./data/read.js";
-import { standardOperations } from "./functions/standard.js";
-import { buildSite as build } from "./site/build.js";
-import { Style } from "./markdown/writer.js";
-import { Request } from "./site/config.js";
-import { Source } from "./source.js";
-import { State } from "./state.js";
-import { jsonOf, show } from "./template/show.js";
-import { Templates, View } from "./template/templates.js";
-import type { Table } from "./template/value.js";
+// Runs the command and reports a mistake.
+import { argv, exit, stderr, stdout } from "node:process";
+import { join, resolve } from "node:path";
+import { Arguments, help, readArguments, version } from "./command/arguments";
+import { buildInto, requestFrom } from "./command/build";
+import { newPage, newSite } from "./command/create";
+import { serve } from "./command/serve";
 
-export { renderMarkdown } from "./markdown/writer.js";
-
-export function convertData(format: string, text: string, name: string): string {
-    return jsonOf(parseData(format, new Source(name, text, 1)));
+export function main(): void {
+    try {
+        run();
+    } catch (error) {
+        stderr().write(error.message + "\n");
+        exit(1);
+    }
 }
 
-// Renders one of the files in a JSON object of names and texts.
-export function renderTemplate(files: string, page: string, base: string, data: string, address: string): string {
-    const value = parseJson(new Source("data", data, 1));
-    let templates = new Templates(standardOperations(), copy(value), null, 0, ".", address, new Assets(), new Style(true, false, true, true));
-    const sources = parseJson(new Source("files", files, 1));
-    if (is<Shared<Table>>(sources)) {
-        for (let i: uint32 = 0; i < sources.value.size(); i += 1) {
-            templates.add(sources.value.name(i), new Source(sources.value.name(i), show(sources.value.value(i)), 1));
+function run(): void {
+    let args = readArguments(argv(), 2);
+    const command = args.words.count === 0 ? "build" : args.words[0];
+    if (args.help || command === "help") {
+        printLine(help);
+        return;
+    }
+    if (command === "version") {
+        printLine(version);
+        return;
+    }
+    if (command === "new") {
+        if (args.words.count === 3 && args.words[1] === "site") {
+            printLine(newSite(args.words[2]));
+            return;
+        }
+        if (args.words.count === 2 && args.words[1] !== "site") {
+            printLine(newPage(args.source, args.words[1]));
+            return;
         }
     }
-    let state = new State(3);
-    return show(templates.render(new View(templates.find(page) ?? 0, templates.find(base) ?? 0), move(value), state));
+    if (args.words.count > 1 || (command !== "build" && command !== "server")) throw new Error(help);
+    if (command === "build") {
+        printLine(buildInto(requestFrom(args, false), args.clean));
+        return;
+    }
+    runServer(args);
 }
 
-// Writes a new page from the text of an archetype.
-export function fillArchetype(text: string, name: string, data: string, now: float64): string {
-    let templates = new Templates(standardOperations(), null, null, int64(now), ".", "", new Assets(), new Style(true, false, true, true));
-    templates.add("archetype.md", new Source(name, text, 1));
-    let state = new State(3);
-    return show(templates.call(0, parseJson(new Source("data", data, 1)), state));
+function runServer(args: mut<Arguments>): void {
+    const port = readPort(args.port);
+    const bind = args.bind === "" ? "127.0.0.1" : args.bind;
+    if (args.destination === "") {
+        const source = args.source === "" ? "." : args.source;
+        args.destination = join(resolve(source), ".tsumo-server");
+    }
+    if (args.base === "") {
+        const host = bind.find(":") !== null ? `[${bind}]` : bind;
+        args.base = `http://${host}:${port}/`;
+    }
+    const request = requestFrom(args, true);
+    serve(move(request), bind, port, args.watch);
 }
 
-// Makes a site from its options in JSON and returns the number of files.
-export function buildSite(options: string, now: float64): uint32 {
-    const source = new Source("options", options, 1);
-    const read = folded(parseJson(source));
-    if (!is<Shared<Table>>(read)) source.fail(0, "The options have to be an object");
-    return build(new Request(read.value, int64(now)));
+function readPort(text: string): uint32 {
+    if (text === "") return 1313;
+    const port = uint32.parse(text);
+    if (port === null) throw new Error("The port has to be a number up to 65535");
+    if (port > 65535) throw new Error("The port has to be a number up to 65535");
+    return port;
+}
+
+function printLine(text: string): void {
+    stdout().write(text + "\n");
 }

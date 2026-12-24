@@ -1,24 +1,23 @@
-import { isBlank } from "../characters.js";
-import { type Builder, codeAt, length, put, slice } from "../native/text.js";
+// A cursor in the current line, where a tab reaches the next multiple of four columns.
+import { isBlank } from "../characters";
+import { Output } from "../output";
 
-// A place in the current line. A tab reaches to the next multiple of four
-// columns, so a block can take a part of it.
 export class Cursor {
     line: string;
-    offset: uint32;
+    offset: Position;
     column: uint32;
     partialTab: boolean;
-    next: uint32;                   // the first sign that is not blank
+    next: Position;
     private nextColumn: uint32;
-    indent: uint32;                 // the columns up to that sign
+    indent: uint32;
     blank: boolean;
 
     constructor() {
         this.line = "";
-        this.offset = 0;
+        this.offset = this.line.start;
         this.column = 0;
         this.partialTab = false;
-        this.next = 0;
+        this.next = this.line.start;
         this.nextColumn = 0;
         this.indent = 0;
         this.blank = false;
@@ -26,39 +25,65 @@ export class Cursor {
 
     open(this: mut<Cursor>, line: string): void {
         this.line = line;
-        this.move(0, 0);
+        this.move(line.start, 0);
+        this.next = this.line.start;
     }
 
-    move(this: mut<Cursor>, offset: uint32, column: uint32): void {
+    move(this: mut<Cursor>, offset: Position, column: uint32): void {
         this.offset = offset;
         this.column = column;
         this.partialTab = false;
     }
 
-    peek(): uint32 { return codeAt(this.line, this.next); }
-    atBlank(): boolean { return isBlank(codeAt(this.line, this.offset)); }
-    atEnd(): boolean { return this.offset >= length(this.line); }
-    rest(): string { return slice(this.line, this.offset, length(this.line)); }
+    peek(): uint32 | null {
+        return this.next.code;
+    }
+
+    atBlank(): boolean {
+        const code = this.offset.code;
+        return code !== null && isBlank(code);
+    }
+
+    atEnd(): boolean {
+        return this.offset === this.line.end;
+    }
+
+    rest(): string {
+        return this.line.slice(this.offset);
+    }
 
     look(this: mut<Cursor>): void {
-        let i = this.offset;
+        let at = this.offset;
         let column = this.column;
-        while (isBlank(codeAt(this.line, i))) {
-            column = codeAt(this.line, i) === 9 ? column + 4 - column % 4 : column + 1;
-            i += 1;
+        while (true) {
+            const code = at.code;
+            if (code === null || !isBlank(code)) break;
+            column = code === "\t".code ? column + 4 - column % 4 : column + 1;
+            const following = at.next();
+            if (following === null) break;
+            at = following;
         }
-        this.next = i;
+        this.next = at;
         this.nextColumn = column;
         this.indent = column - this.column;
-        this.blank = i === length(this.line);
+        this.blank = at === this.line.end;
+    }
+
+    private forward(this: mut<Cursor>): boolean {
+        const following = this.offset.next();
+        if (following === null) return false;
+        this.offset = following;
+        return true;
     }
 
     advance(this: mut<Cursor>, amount: uint32, columns: boolean): void {
         let left = amount;
-        while (left > 0 && this.offset < length(this.line)) {
-            if (codeAt(this.line, this.offset) !== 9) {
+        while (left > 0 && this.offset < this.line.end) {
+            const code = this.offset.code;
+            if (code === null) break;
+            if (code !== "\t".code) {
                 this.partialTab = false;
-                this.offset += 1;
+                if (!this.forward()) break;
                 this.column += 1;
                 left -= 1;
                 continue;
@@ -67,7 +92,7 @@ export class Cursor {
             this.partialTab = columns && width > left;
             const step = this.partialTab ? left : width;
             this.column += step;
-            if (!this.partialTab) this.offset += 1;
+            if (!this.partialTab && !this.forward()) break;
             left -= columns ? step : uint32(1);
         }
     }
@@ -78,14 +103,20 @@ export class Cursor {
         this.partialTab = false;
     }
 
-    skipLine(this: mut<Cursor>): void { this.offset = length(this.line); }
+    skipLine(this: mut<Cursor>): void {
+        this.offset = this.line.end;
+    }
 
     // Adds the rest of the line to a text. A tab that was used in part becomes spaces.
-    write(output: mut<Builder>): void {
-        const start = this.partialTab ? this.offset + 1 : this.offset;
+    write(output: mut<Output>): void {
+        let start = this.offset;
+        if (this.partialTab) {
+            const after = this.offset.next();
+            if (after !== null) start = after;
+        }
         const spaces = this.partialTab ? 4 - this.column % 4 : uint32(0);
-        for (let i: uint32 = 0; i < spaces; i += 1) put(output, " ");
-        put(output, slice(this.line, start, length(this.line)));
-        put(output, "\n");
+        for (let i: uint32 = 0; i < spaces; i += 1) output.put(" ");
+        output.put(this.line.slice(start));
+        output.put("\n");
     }
 }

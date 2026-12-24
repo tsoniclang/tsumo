@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { filesIn, folder, root, writeFiles } from "./engine.mjs";
 
-const program = join(root, "cli/tsumo.mjs");
+const program = join(root, "out/js/start.mjs");
 const site = {
     "hugo.toml": 'baseURL = "https://example.org/"\ntitle = "Site"\ndisableKinds = ["taxonomy", "term", "rss", "sitemap", "404"]\n',
     "layouts/all.html": "<body>{{ .Title }}|{{ .RelPermalink }}|{{ .Content }}</body>", "content/a.md": "text\n",

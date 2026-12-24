@@ -1,82 +1,163 @@
-import { isDigit, isLetter, isWhite } from "../characters.js";
-import { codeAt, concat, encodeUrl, find, length, slice, startsAt } from "../native/text.js";
+// Positions where bare addresses and entities start and end in Markdown text.
+import { isDigit, isLetter, isWhite } from "../characters";
+import { encodeUrl } from "../encoding";
 
-// Where a named character such as `&amp;` in front of a position starts.
-function entityStart(text: string, host: uint32, end: uint32): uint32 {
-    let i = end - 1;
-    while (i > host && (isLetter(codeAt(text, i - 1)) || isDigit(codeAt(text, i - 1)))) i -= 1;
-    return i > host && i < end - 1 && codeAt(text, i - 1) === 38 ? i - 1 : end - 1;
+const trailingMarks = "?!.,:;*_~'\"";
+
+function entityStart(host: Position, end: Position): Position {
+    const last = end.previous();
+    if (last === null) return end;
+    let i = last;
+    while (host < i) {
+        const before = i.previous();
+        if (before === null) break;
+        const code = before.code;
+        if (code === null || (!isLetter(code) && !isDigit(code))) break;
+        i = before;
+    }
+    if (host < i && i < last) {
+        const ampersand = i.previous();
+        if (ampersand !== null) {
+            const code = ampersand.code;
+            if (code !== null && code === "&".code) return ampersand;
+        }
+    }
+    return last;
+}
+
+function hasOpenParenthesis(start: Position, end: Position): boolean {
+    let open: uint32 = 0;
+    let close: uint32 = 0;
+    let at = start;
+    while (at < end) {
+        const code = at.code;
+        if (code !== null) {
+            if (code === "(".code) open += 1;
+            else if (code === ")".code) close += 1;
+        }
+        const next = at.next();
+        if (next === null) break;
+        at = next;
+    }
+    return close <= open;
+}
+
+function trimmedEnd(host: Position, end: Position, start: Position): Position | null {
+    let at = end;
+    while (host < at) {
+        const last = at.previous();
+        if (last === null) break;
+        const code = last.code;
+        if (code === null) return null;
+        if (code === ")".code) {
+            if (hasOpenParenthesis(start, at)) return at;
+        } else {
+            const ch = string.fromCode(code);
+            if (ch === null || !trailingMarks.contains(ch)) return at;
+        }
+        at = code === ";".code ? entityStart(host, at) : last;
+    }
+    return null;
+}
+
+function nextIsLetter(at: Position): boolean {
+    const next = at.next();
+    if (next === null) return false;
+    const code = next.code;
+    return code !== null && isLetter(code);
 }
 
 // The end of an address in running text, or null if none starts here.
-function bareEnd(text: string, start: uint32): uint32 | null {
-    const host = startsAt(text, "https://", start) ? start + 8 : startsAt(text, "http://", start) ? start + 7
-        : startsAt(text, "ftp://", start) ? start + 6 : startsAt(text, "www.", start) ? start + 4 : uint32(0);
-    if (host === 0) return null;
+function bareEnd(start: Position): Position | null {
+    const host = start.after("https://") ?? start.after("http://")
+        ?? start.after("ftp://") ?? start.after("www.");
+    if (host === null) return null;
     let end = host;
     let dot = false;
     let path = false;
-    while (end < length(text) && !isWhite(codeAt(text, end)) && codeAt(text, end) !== 60) {
-        const code = codeAt(text, end);
-        if (code === 47 || code === 63 || code === 35) path = true;
-        if (!path && code === 46 && isLetter(codeAt(text, end + 1))) dot = true;
-        end += 1;
+    while (true) {
+        const code = end.code;
+        if (code === null || isWhite(code) || code === "<".code) break;
+        if (code === "/".code || code === "?".code || code === "#".code) path = true;
+        if (!path && code === ".".code && nextIsLetter(end)) dot = true;
+        const next = end.next();
+        if (next === null) break;
+        end = next;
     }
     if (!dot) return null;
-    while (end > host) {
-        const code = codeAt(text, end - 1);
-        if (code === 41) {
-            let open: uint32 = 0;
-            let close: uint32 = 0;
-            for (let i = start; i < end; i += 1) {
-                if (codeAt(text, i) === 40) open += 1;
-                if (codeAt(text, i) === 41) close += 1;
-            }
-            if (close <= open) return end;
-        } else if (find("?!.,:;*_~'\"", slice(text, end - 1, end), 0) === null) return end;
-        end = code === 59 ? entityStart(text, host, end) : end - 1;
-    }
-    return null;
+    return trimmedEnd(host, end, start);
 }
 
 // An address in running text that becomes a link without any marks.
 export class BareLink {
     readonly address: string;
-    readonly end: uint32;
-    constructor(address: string, end: uint32) { this.address = address; this.end = end; }
+    readonly end: Position;
+    constructor(address: string, end: Position) { this.address = address; this.end = end; }
 }
 
 function isMailCode(code: uint32): boolean {
-    return isLetter(code) || isDigit(code) || code === 45 || code === 46 || code === 43 || code === 95;
+    return isLetter(code) || isDigit(code) || code === "-".code || code === ".".code
+        || code === "+".code || code === "_".code;
 }
 
-function mailEnd(text: string, start: uint32): uint32 | null {
+function mailEnd(text: string, start: Position): Position | null {
     let i = start;
-    while (isMailCode(codeAt(text, i))) i += 1;
-    if (i === start || codeAt(text, i) !== 64) return null;
-    const host = i + 1;
+    while (true) {
+        const code = i.code;
+        if (code === null || !isMailCode(code)) break;
+        const next = i.next();
+        if (next === null) break;
+        i = next;
+    }
+    const atCode = i.code;
+    if (i === start || atCode === null || atCode !== "@".code) return null;
+    const host = i.next();
+    if (host === null) return null;
     let end = host;
-    while (isLetter(codeAt(text, end)) || isDigit(codeAt(text, end)) || codeAt(text, end) === 45 || codeAt(text, end) === 46) end += 1;
-    while (end > host && !isLetter(codeAt(text, end - 1)) && !isDigit(codeAt(text, end - 1))) end -= 1;
-    const dot = find(text, ".", host);
-    return end === host || dot === null || dot >= end ? null : end;
+    while (true) {
+        const code = end.code;
+        if (code === null || (!isLetter(code) && !isDigit(code)
+            && code !== "-".code && code !== ".".code)) break;
+        const next = end.next();
+        if (next === null) break;
+        end = next;
+    }
+    while (host < end) {
+        const prev = end.previous();
+        if (prev === null) break;
+        const code = prev.code;
+        if (code === null || isLetter(code) || isDigit(code)) break;
+        end = prev;
+    }
+    const dot = text.find(".", host);
+    if (end === host || dot === null || !(dot < end)) return null;
+    return end;
 }
 
 // An address can start after space and after some marks.
-function canStart(text: string, start: uint32): boolean {
-    return start === 0 || isWhite(codeAt(text, start - 1)) || find("*_~(", slice(text, start - 1, start), 0) !== null;
+function canStart(text: string, start: Position): boolean {
+    if (start === text.start) return true;
+    const before = start.previous();
+    if (before === null) return false;
+    const code = before.code;
+    if (code === null) return false;
+    if (isWhite(code)) return true;
+    const ch = string.fromCode(code);
+    return ch !== null && "*_~(".contains(ch);
 }
 
-export function bareLink(text: string, start: uint32): BareLink | null {
-    const code = codeAt(text, start);
-    if (!isLetter(code) && !isDigit(code) || !canStart(text, start)) return null;
-    if (code === 104 || code === 119 || code === 102) {
-        const end = bareEnd(text, start);
+export function bareLink(text: string, start: Position): BareLink | null {
+    const code = start.code;
+    if (code === null) return null;
+    if ((!isLetter(code) && !isDigit(code)) || !canStart(text, start)) return null;
+    if (code === "h".code || code === "w".code || code === "f".code) {
+        const end = bareEnd(start);
         if (end !== null) {
-            const shown = slice(text, start, end);
-            return new BareLink(encodeUrl(code === 119 ? concat("https://", shown) : shown), end);
+            const shown = text.slice(start, end);
+            const address = code === "w".code ? "https://" + shown : shown;
+            return new BareLink(encodeUrl(address), end);
         }
     }
     const end = mailEnd(text, start);
-    return end === null ? null : new BareLink(concat("mailto:", slice(text, start, end)), end);
+    return end === null ? null : new BareLink("mailto:" + text.slice(start, end), end);
 }

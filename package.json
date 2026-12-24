@@ -1,7 +1,6 @@
 {
   "name": "tsumo",
   "version": "0.1.0",
-  "private": true,
   "description": "Static site generator with the templates and content rules of Hugo, written in Tsonic",
   "type": "module",
   "license": "MIT",
@@ -13,19 +12,23 @@
     "node": ">=26"
   },
   "bin": {
-    "tsumo": "cli/tsumo.mjs"
+    "tsumo": "out/js/start.mjs"
   },
   "files": [
-    "cli",
-    "dist",
-    "layouts"
+    "out/js",
+    "layouts",
+    "src/command/web.mjs"
   ],
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "tsonic-js build",
     "prepack": "npm run build",
-    "test": "npm run build && node --test \"test/*.test.mjs\""
+    "test": "npm run build && node test/build.mjs && node --test \"test/*.test.mjs\""
   },
   "devDependencies": {
-    "@tsonic/javascript": "0.2.0"
+    "@tsonic/javascript": "0.3.0"
+  },
+  "dependencies": {
+    "@tsonic/globals-js": "0.1.0",
+    "@tsonic/node-js": "0.1.0"
   }
 }

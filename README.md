@@ -5,14 +5,16 @@ Tsumo makes websites from Markdown files and templates. It is a port of
 listed below. It can also make a documentation site from the Markdown folders
 of other repositories.
 
-The engine is written in Tsonic and compiled to JavaScript. Everything that
-needs Node is in `native/` and `cli/`.
+Tsumo is written in Tsonic and compiled to JavaScript. Files and processes come
+from the library `node:`. One small file, `src/command/web.mjs`, is JavaScript:
+it serves the preview and follows changes.
 
 ## Use
 
 Tsumo needs Node 26 or later.
 
 ```sh
+npm install --global tsumo
 tsumo new site my-site
 cd my-site
 tsumo new posts/first.md
@@ -116,7 +118,8 @@ npm install
 npm test
 ```
 
-`TSONIC_JS` names another compiler, as the path of its `dist/driver.js`.
+`npm run build` writes the program to `out/js`. The tests also build the functions
+of `src/library.ts` in `.temp/engine`.
 
 `test/sites` has whole sites and the files that Hugo 0.172.4 makes from them.
 The tests compare every file. The Markdown tests are the examples of the
@@ -131,8 +134,7 @@ CommonMark specification.
 | `src/highlight/` | classes for code |
 | `src/assets/` | files that templates read, make and publish |
 | `src/site/` | settings, pages, layouts, links, feeds and documentation sites |
-| `native/` | the operations provided by Node, declared in `native/library.mjs` |
-| `cli/` | the commands and the server |
+| `src/command/` | the command line, new sites and pages, and the preview |
 | `layouts/` | the built-in shortcodes and partials |
 | `examples/` | a blog and a documentation site |
 | `test/` | tests and recorded results |

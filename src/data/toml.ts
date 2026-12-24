@@ -1,95 +1,82 @@
-import { isDigit } from "../characters.js";
-import { createIndex, type Index, insert, lookup } from "../native/index.js";
-import { append, at, count, createList, edit, type List } from "../native/list.js";
-import { builder, codeAt, finish, length, put, slice } from "../native/text.js";
-import type { Source } from "../source.js";
-import { itemsOf, Table, tableOf, type Value } from "../template/value.js";
-import { parseTime } from "../time.js";
-import { Cursor, isName, parseNumber } from "./cursor.js";
+// TOML documents: tables, keys and values.
+import { isDigit } from '../characters';
+import type { Source } from '../source';
+import { itemsOf, Table, tableOf } from '../template/value';
+import type { Value } from '../template/value';
+import { parseTime } from '../time';
+import { Cursor, isName, parseNumber } from './cursor';
 
-// A finished value cannot be extended. An open table can, and so can the
-// list of tables that repeated [[headers]] make. Both name open tables by
-// their position in the document.
 class OpenTable implements ImplicitlyCopyable {
     readonly id: uint32;
     constructor(id: uint32) { this.id = id; }
 }
 
 class OpenList {
-    ids: List<uint32>;
-    constructor() { this.ids = createList<uint32>(); }
+    ids: uint32[];
+    constructor() { this.ids = []; }
 }
 
 type Member = Value | OpenTable | OpenList;
 
 class Group {
-    index: Index;
-    names: List<string>;
-    members: List<Member>;
-    header: boolean;     // has had a [header] of its own
-    dotted: boolean;     // was made by a dotted key
+    members: Map<string, Member>;
+    header: boolean;
+    dotted: boolean;
 
     constructor(header: boolean, dotted: boolean) {
-        this.index = createIndex();
-        this.names = createList<string>();
-        this.members = createList<Member>();
+        this.members = new Map<string, Member>();
         this.header = header;
         this.dotted = dotted;
     }
 }
 
 class TomlDocument {
-    private groups: List<Group>;
+    private groups: Group[];
 
     constructor() {
-        this.groups = createList<Group>();
-        append<Group>(this.groups, new Group(true, false));
+        this.groups = [new Group(true, false)];
     }
 
-    has(table: uint32, key: string): boolean { return lookup(at(this.groups, table).index, key) !== null; }
+    has(table: uint32, key: string): boolean {
+        return this.groups[table].members.has(key);
+    }
 
     put(this: mut<TomlDocument>, table: uint32, key: string, member: owned<Member>): void {
-        let group: mut<Group> = edit(this.groups, table);
-        insert(group.index, key, count(group.names));
-        append<string>(group.names, key);
-        append<Member>(group.members, move(member));
+        this.groups[table].members.set(key, move(member));
     }
 
     private open(this: mut<TomlDocument>, header: boolean, dotted: boolean): uint32 {
-        const id = count(this.groups);
-        append<Group>(this.groups, new Group(header, dotted));
+        const id = this.groups.count;
+        this.groups.add(new Group(header, dotted));
         return id;
     }
 
-    // The table that a longer key goes through, made if it does not exist.
     through(this: mut<TomlDocument>, cursor: Cursor, table: uint32, key: string, dotted: boolean): uint32 {
-        const position = lookup(at(this.groups, table).index, key);
-        if (position === null) {
+        if (!this.has(table, key)) {
             const id = this.open(false, dotted);
             this.put(table, key, new OpenTable(id));
             return id;
         }
-        const member = at(at(this.groups, table).members, position);
+        const member: borrow<Member> = this.groups[table].members[key];
         if (is<OpenTable>(member)) {
-            if (dotted && at(this.groups, member.id).header) cursor.fail("This table is already complete");
+            if (dotted && this.groups[member.id].header) cursor.fail('This table is already complete');
             return member.id;
         }
-        if (is<OpenList>(member) && !dotted) return at(member.ids, count(member.ids) - 1);
-        cursor.fail("This key already has a value which is not an open table");
+        if (is<OpenList>(member) && !dotted) return member.ids[member.ids.count - 1];
+        cursor.fail('This key already has a value which is not an open table');
     }
 
     header(this: mut<TomlDocument>, cursor: Cursor, table: uint32, key: string): uint32 {
-        const position = lookup(at(this.groups, table).index, key);
-        if (position === null) {
+        if (!this.has(table, key)) {
             const id = this.open(true, false);
             this.put(table, key, new OpenTable(id));
             return id;
         }
-        const member = at(at(this.groups, table).members, position);
-        if (!is<OpenTable>(member)) cursor.fail("This table is already defined");
+        const member: borrow<Member> = this.groups[table].members[key];
+        if (!is<OpenTable>(member)) cursor.fail('This table is already defined');
         const id = member.id;
-        let group: mut<Group> = edit(this.groups, id);
-        if (group.header || group.dotted) cursor.fail("This table is already defined");
+        let group: mut<Group> = this.groups[id];
+        if (group.header || group.dotted) cursor.fail('This table is already defined');
         group.header = true;
         return id;
     }
@@ -97,38 +84,62 @@ class TomlDocument {
     element(this: mut<TomlDocument>, cursor: Cursor, table: uint32, key: string): uint32 {
         if (!this.has(table, key)) this.put(table, key, new OpenList());
         const id = this.open(true, false);
-        const position = lookup(at(this.groups, table).index, key) ?? 0;
-        let group: mut<Group> = edit(this.groups, table);
-        let member: mut<Member> = edit(group.members, position);
-        if (!is<OpenList>(member)) cursor.fail("This key is already defined");
-        append<uint32>(member.ids, id);
+        let member: mut<Member> = this.groups[table].members[key];
+        if (!is<OpenList>(member)) cursor.fail('This key is already defined');
+        member.ids.add(id);
         return id;
     }
 
     value(id: uint32): Value {
-        const group = at(this.groups, id);
+        const group: borrow<Group> = this.groups[id];
         let table = new Table(false);
-        for (let i: uint32 = 0; i < count(group.names); i += 1) {
-            const member = at(group.members, i);
-            if (is<OpenTable>(member)) table.set(at(group.names, i), this.value(member.id));
-            else if (is<OpenList>(member)) {
-                let values = createList<Value>();
-                for (let j: uint32 = 0; j < count(member.ids); j += 1) append<Value>(values, this.value(at(member.ids, j)));
-                table.set(at(group.names, i), itemsOf(move(values)));
-            } else table.set(at(group.names, i), copy(member));
+        for (const entry of group.members) {
+            const member: borrow<Member> = entry.value;
+            if (is<OpenTable>(member)) {
+                table.set(entry.key, this.value(member.id));
+            } else if (is<OpenList>(member)) {
+                let values: Value[] = [];
+                for (const item of member.ids) values.add(this.value(item));
+                table.set(entry.key, itemsOf(move(values)));
+            } else {
+                table.set(entry.key, copy(member));
+            }
         }
         return tableOf(move(table));
     }
 }
 
+function step(cursor: mut<Cursor>): void {
+    const next = cursor.position.next();
+    if (next !== null) cursor.position = next;
+}
+
+function afterCount(at: Position, count: uint32): Position | null {
+    let pos = at;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const next = pos.next();
+        if (next === null) return null;
+        pos = next;
+    }
+    return pos;
+}
+
 function space(cursor: mut<Cursor>, lines: boolean): void {
     while (true) {
         const code = cursor.code();
-        if (code === 32 || code === 9 || (lines && (code === 10 || code === 13))) cursor.position += 1;
-        else if (code === 35) {
-            while (!cursor.done() && cursor.code() !== 10) cursor.position += 1;
+        if (code === null) return;
+        if (code === 32 || code === 9 || (lines && (code === 10 || code === 13))) {
+            step(cursor);
+        } else if (code === 35) {
+            while (!cursor.done()) {
+                const comment = cursor.code();
+                if (comment === null || comment === 10) break;
+                step(cursor);
+            }
             if (!lines) return;
-        } else return;
+        } else {
+            return;
+        }
     }
 }
 
@@ -138,18 +149,21 @@ function isHex(code: uint32): boolean {
 
 function endLine(cursor: mut<Cursor>): void {
     space(cursor, false);
-    if (cursor.code() === 13) cursor.position += 1;
-    if (!cursor.done() && !cursor.take(10)) cursor.fail("Expected the end of the line");
+    cursor.take(13);
+    if (!cursor.done() && !cursor.take(10)) cursor.fail('Expected the end of the line');
 }
 
 function literal(cursor: mut<Cursor>): string {
     const start = cursor.position;
-    while (cursor.code() !== 39) {
-        if (cursor.done() || cursor.code() === 10) cursor.fail("The string has no closing quote");
-        cursor.position += 1;
+    while (true) {
+        const code = cursor.code();
+        if (code === null || code === 10) cursor.fail("The string has no closing quote");
+        if (code === 39) break;
+        step(cursor);
     }
-    cursor.position += 1;
-    return slice(cursor.text, start, cursor.position - 1);
+    const end = cursor.position;
+    cursor.take(39);
+    return cursor.text.slice(start, end);
 }
 
 function readKey(cursor: mut<Cursor>): string {
@@ -157,55 +171,94 @@ function readKey(cursor: mut<Cursor>): string {
     if (cursor.take(34)) return cursor.quoted();
     if (cursor.take(39)) return literal(cursor);
     const start = cursor.position;
-    while (isName(cursor.code())) cursor.position += 1;
-    if (cursor.position === start) cursor.fail("Expected a key");
-    return slice(cursor.text, start, cursor.position);
+    while (true) {
+        const code = cursor.code();
+        if (code === null) break;
+        if (!isName(code)) break;
+        step(cursor);
+    }
+    if (cursor.position === start) cursor.fail('Expected a key');
+    return cursor.text.slice(start, cursor.position);
 }
 
-// Removes the underscores between digits. Any other underscore stays, and
-// makes the text something else than a number.
+function isHexAt(at: Position): boolean {
+    const code = at.code;
+    if (code === null) return false;
+    return isHex(code);
+}
+
 function withoutSeparators(text: string): string {
-    let output = builder();
-    for (let i: uint32 = 0; i < length(text); i += 1) {
-        const between = i !== 0 && isHex(codeAt(text, i - 1)) && isHex(codeAt(text, i + 1));
-        if (codeAt(text, i) !== 95 || !between) put(output, slice(text, i, i + 1));
+    let parts: string[] = [];
+    let at = text.start;
+    while (at < text.end) {
+        const next = at.next();
+        if (next === null) break;
+        const code = at.code;
+        if (code !== null && code === 95) {
+            const before = at.previous();
+            if (before !== null && isHexAt(before) && isHexAt(next)) {
+                at = next;
+                continue;
+            }
+        }
+        parts.add(text.slice(at, next));
+        at = next;
     }
-    return finish(output);
+    return parts.join('');
+}
+
+function isDateTimeSpace(cursor: Cursor, start: Position, code: uint32): boolean {
+    if (code !== 32) return false;
+    const at = afterCount(start, 10);
+    if (at === null || at !== cursor.position) return false;
+    const dash = afterCount(start, 4);
+    if (dash === null) return false;
+    const dashCode = dash.code;
+    if (dashCode === null || dashCode !== 45) return false;
+    const next = cursor.position.next();
+    if (next === null) return false;
+    const nextCode = next.code;
+    return nextCode !== null && isDigit(nextCode);
 }
 
 function readPlain(cursor: mut<Cursor>): Value {
     const start = cursor.position;
     while (true) {
         const code = cursor.code();
-        const time = code === 32 && cursor.position - start === 10 && codeAt(cursor.text, start + 4) === 45 && isDigit(codeAt(cursor.text, cursor.position + 1));
-        if (!isName(code) && code !== 43 && code !== 46 && code !== 58 && !time) break;
-        cursor.position += 1;
+        if (code === null) break;
+        const allowSpace = isDateTimeSpace(cursor, start, code);
+        if (!isName(code) && code !== 43 && code !== 46 && code !== 58 && !allowSpace) break;
+        step(cursor);
     }
-    const text = slice(cursor.text, start, cursor.position);
-    if (text === "true") return true;
-    if (text === "false") return false;
-    if (text === "inf" || text === "+inf") return 1.0 / 0.0;
-    if (text === "-inf") return -1.0 / 0.0;
-    if (text === "nan" || text === "+nan" || text === "-nan") return 0.0 / 0.0;
-    if (codeAt(text, 2) === 58) return text;
-    const time = parseTime(text);
-    if (time !== null) return time;
+    const text = cursor.text.slice(start, cursor.position);
+    if (text === 'true') return true;
+    if (text === 'false') return false;
+    if (text === 'inf' || text === '+inf') return 1.0 / 0.0;
+    if (text === '-inf') return -1.0 / 0.0;
+    if (text === 'nan' || text === '+nan' || text === '-nan') return 0.0 / 0.0;
+    const third = afterCount(text.start, 2);
+    if (third !== null) {
+        const thirdCode = third.code;
+        if (thirdCode !== null && thirdCode === 58) return text;
+    }
+    const moment = parseTime(text);
+    if (moment !== null) return moment;
     const number = parseNumber(withoutSeparators(text));
     if (number === null) {
         cursor.position = start;
-        cursor.fail("Expected a value");
+        cursor.fail('Expected a value');
     }
     return number;
 }
 
 function readList(cursor: mut<Cursor>, depth: uint32): Value {
-    let values = createList<Value>();
+    let values: Value[] = [];
     space(cursor, true);
     while (!cursor.take(93)) {
-        append<Value>(values, readValue(cursor, depth + 1));
+        values.add(readValue(cursor, depth + 1));
         space(cursor, true);
         if (cursor.take(93)) break;
-        cursor.expect(44, "Expected a comma or a closing bracket");
+        cursor.expect(44, 'Expected a comma or a closing bracket');
         space(cursor, true);
     }
     return itemsOf(move(values));
@@ -219,16 +272,17 @@ function readInline(cursor: mut<Cursor>, depth: uint32): Value {
         readPair(cursor, inner, 0, depth + 1);
         cursor.blanks();
         if (cursor.take(125)) return inner.value(0);
-        cursor.expect(44, "Expected a comma or a closing brace");
+        cursor.expect(44, 'Expected a comma or a closing brace');
     }
 }
 
 function readValue(cursor: mut<Cursor>, depth: uint32): Value {
-    if (depth > 500) cursor.fail("Too many nested values");
+    if (depth > 500) cursor.fail('Too many nested values');
     cursor.blanks();
-    if (cursor.sees("\"\"\"") || cursor.sees("'''")) {
-        const quote = cursor.code();
-        cursor.position += 3;
+    if (cursor.sees('"""') || cursor.sees("'''")) {
+        const quote = cursor.code() ?? cursor.fail('Expected a value');
+        const opened = afterCount(cursor.position, 3) ?? cursor.fail('Expected a value');
+        cursor.position = opened;
         return cursor.block(quote);
     }
     if (cursor.take(34)) return cursor.quoted();
@@ -247,8 +301,8 @@ function readPair(cursor: mut<Cursor>, document: mut<TomlDocument>, table: uint3
         key = readKey(cursor);
         cursor.blanks();
     }
-    if (document.has(owner, key)) cursor.fail("This key is already defined");
-    cursor.expect(61, "Expected an equals sign");
+    if (document.has(owner, key)) cursor.fail('This key is already defined');
+    cursor.expect(61, 'Expected an equals sign');
     const value = readValue(cursor, depth);
     document.put(owner, key, move(value));
 }
@@ -263,8 +317,8 @@ function readHeader(cursor: mut<Cursor>, document: mut<TomlDocument>): uint32 {
         key = readKey(cursor);
         cursor.blanks();
     }
-    cursor.expect(93, "Expected a closing bracket");
-    if (array) cursor.expect(93, "Expected two closing brackets");
+    cursor.expect(93, 'Expected a closing bracket');
+    if (array) cursor.expect(93, 'Expected two closing brackets');
     return array ? document.element(cursor, owner, key) : document.header(cursor, owner, key);
 }
 

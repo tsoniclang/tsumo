@@ -1,62 +1,82 @@
-import { append, createList } from "../native/list.js";
-import { codeAt, length, slice } from "../native/text.js";
-import type { Source } from "../source.js";
-import { itemsOf, Table, tableOf, type Value } from "../template/value.js";
-import { Cursor, parseNumber } from "./cursor.js";
+// Reads JSON values into template values.
+import type { Source } from "../source";
+import { itemsOf, Table, tableOf, type Value } from "../template/value";
+import { Cursor, parseNumber } from "./cursor";
+
+function advance(cursor: mut<Cursor>): void {
+    const next = cursor.position.next();
+    if (next === null) return;
+    cursor.position = next;
+}
 
 function space(cursor: mut<Cursor>): void {
-    while (cursor.code() === 32 || cursor.code() === 10 || cursor.code() === 13 || cursor.code() === 9) cursor.position += 1;
+    while (true) {
+        const code = cursor.code();
+        if (code === null) return;
+        if (code !== " ".code && code !== "\n".code && code !== "\r".code && code !== "\t".code) return;
+        advance(cursor);
+    }
 }
 
 function word(cursor: mut<Cursor>, text: string): boolean {
-    if (!cursor.sees(text)) return false;
-    cursor.position += length(text);
+    const at = cursor.position.after(text);
+    if (at === null) return false;
+    cursor.position = at;
     return true;
 }
 
 function readMap(cursor: mut<Cursor>, depth: uint32): Value {
     let table = new Table(false);
     space(cursor);
-    if (cursor.take(125)) return tableOf(move(table));
+    if (cursor.take("}".code)) return tableOf(move(table));
     while (true) {
         space(cursor);
-        cursor.expect(34, "Expected a quoted name");
+        cursor.expect('"'.code, "Expected a quoted name");
         const name = cursor.quoted();
         space(cursor);
-        cursor.expect(58, "Expected a colon");
+        cursor.expect(":".code, "Expected a colon");
         table.set(name, readValue(cursor, depth + 1));
         space(cursor);
-        if (cursor.take(125)) return tableOf(move(table));
-        cursor.expect(44, "Expected a comma or a closing brace");
+        if (cursor.take("}".code)) return tableOf(move(table));
+        cursor.expect(",".code, "Expected a comma or a closing brace");
     }
 }
 
 function readList(cursor: mut<Cursor>, depth: uint32): Value {
-    let values = createList<Value>();
+    let values: Value[] = [];
     space(cursor);
-    if (cursor.take(93)) return itemsOf(move(values));
+    if (cursor.take("]".code)) return itemsOf(move(values));
     while (true) {
-        append<Value>(values, readValue(cursor, depth + 1));
+        values.add(readValue(cursor, depth + 1));
         space(cursor);
-        if (cursor.take(93)) return itemsOf(move(values));
-        cursor.expect(44, "Expected a comma or a closing bracket");
+        if (cursor.take("]".code)) return itemsOf(move(values));
+        cursor.expect(",".code, "Expected a comma or a closing bracket");
     }
 }
 
 function readValue(cursor: mut<Cursor>, depth: uint32): Value {
     if (depth > 500) cursor.fail("Too many nested values");
     space(cursor);
-    if (cursor.take(123)) return readMap(cursor, depth);
-    if (cursor.take(91)) return readList(cursor, depth);
-    if (cursor.take(34)) return cursor.quoted();
+    if (cursor.take("{".code)) return readMap(cursor, depth);
+    if (cursor.take("[".code)) return readList(cursor, depth);
+    if (cursor.take('"'.code)) return cursor.quoted();
     if (word(cursor, "true")) return true;
     if (word(cursor, "false")) return false;
     if (word(cursor, "null")) return null;
     const start = cursor.position;
-    while (!cursor.done() && cursor.code() > 32 && cursor.code() !== 44 && cursor.code() !== 93 && cursor.code() !== 125) cursor.position += 1;
-    const text = slice(cursor.text, start, cursor.position);
-    const mark = codeAt(text, 1);
-    const number = codeAt(text, 0) === 43 || mark === 120 || mark === 111 || mark === 98 ? null : parseNumber(text);
+    while (!cursor.done()) {
+        const code = cursor.code();
+        if (code === null) break;
+        if (code <= " ".code || code === ",".code || code === "]".code || code === "}".code) break;
+        advance(cursor);
+    }
+    const text = cursor.text.slice(start, cursor.position);
+    const first = text.start.code;
+    const second = text.start.next();
+    const mark = second === null ? null : second.code;
+    const signed = first !== null && first === "+".code;
+    const radix = mark !== null && (mark === "x".code || mark === "o".code || mark === "b".code);
+    const number = signed || radix ? null : parseNumber(text);
     if (number === null) {
         cursor.position = start;
         cursor.fail("Expected a value");
@@ -64,7 +84,6 @@ function readValue(cursor: mut<Cursor>, depth: uint32): Value {
     return number;
 }
 
-// Reads one value and leaves the cursor behind it.
 export function readJson(cursor: mut<Cursor>): Value {
     cursor.strict = true;
     return readValue(cursor, 0);

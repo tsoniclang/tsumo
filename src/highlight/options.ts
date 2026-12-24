@@ -1,48 +1,122 @@
-import { isDigit, isWhite } from "../characters.js";
-import { flagIn, integerIn, textIn } from "../data/read.js";
-import { parseNumber } from "../data/cursor.js";
-import { codeAt, concat, find, length, slice } from "../native/text.js";
-import { Table } from "../template/value.js";
-import type { Lines } from "./painter.js";
+// Options of code blocks: which are for the highlighter and the chosen lines.
+import { isDigit, isWhite } from "../characters";
+import { parseNumber } from "../data/cursor";
+import { flagIn, integerIn, textIn } from "../data/read";
+import { Table } from "../template/value";
+import type { Lines } from "./painter";
 
-const names: string = " hl_lines hl_inline linenos linenostart linenostyle anchorlinenos lineanchors tabwidth style noclasses wrapperclass ";
+const names: string =
+    " hl_lines hl_inline linenos linenostart linenostyle anchorlinenos " +
+    "lineanchors tabwidth style noclasses wrapperclass ";
 
 // The names that are for the highlighter. The others are for templates.
-export function isOption(name: string): boolean { return find(names, concat(concat(" ", name), " "), 0) !== null; }
+export function isOption(name: string): boolean {
+    return names.contains(" " + name + " ");
+}
+
+function skipSeparators(at: Position): Position {
+    let pos = at;
+    while (true) {
+        const code = pos.code;
+        if (code === null || !(isWhite(code) || code === ",".code)) return pos;
+        const next = pos.next();
+        if (next === null) return pos;
+        pos = next;
+    }
+}
+
+function readName(at: Position): Position {
+    let pos = at;
+    while (true) {
+        const code = pos.code;
+        if (code === null || code === "=".code || code === ",".code || isWhite(code)) return pos;
+        const next = pos.next();
+        if (next === null) return pos;
+        pos = next;
+    }
+}
+
+function closingCode(code: uint32 | null): uint32 | null {
+    if (code === null) return null;
+    if (code === '"'.code) return '"'.code;
+    if (code === "'".code) return "'".code;
+    if (code === "[".code) return "]".code;
+    return null;
+}
+
+function readWord(at: Position, close: uint32 | null): Position {
+    let pos = at;
+    while (true) {
+        const code = pos.code;
+        if (code === null) return pos;
+        if (close !== null) {
+            if (code === close) return pos;
+        } else if (code === ",".code || isWhite(code)) {
+            return pos;
+        }
+        const next = pos.next();
+        if (next === null) return pos;
+        pos = next;
+    }
+}
+
+function nextPosition(at: Position): Position {
+    return at.next() ?? at;
+}
+
+function addBare(table: mut<Table>, name: string, options: boolean): void {
+    const first = name.start.code;
+    if (options) {
+        if (first !== null && isDigit(first)) {
+            const lines = textIn(table, "hl_lines") + " " + name;
+            table.set("hl_lines", lines);
+        }
+        return;
+    }
+    if (first === null) return;
+    const rest = name.start.next();
+    if (rest === null) return;
+    if (first === ".".code) table.set("class", name.slice(rest));
+    if (first === "#".code) table.set("id", name.slice(rest));
+}
+
+function setValue(table: mut<Table>, name: string, word: string, bare: boolean): void {
+    const number = bare ? parseNumber(word) : null;
+    if (number !== null) {
+        table.set(name, number);
+        return;
+    }
+    if (bare && (word === "true" || word === "false")) {
+        table.set(name, word === "true");
+        return;
+    }
+    table.set(name, word);
+}
 
 // Reads the settings of a code block, such as `linenos=true hl_lines=[2,"4-6"] file="a.ts"`.
 export function settingsOf(text: string, options: boolean): Table {
     let table = new Table(false);
-    let i: uint32 = 0;
-    while (i < length(text)) {
-        while (isWhite(codeAt(text, i)) || codeAt(text, i) === 44) i += 1;
-        const start = i;
-        while (i < length(text) && codeAt(text, i) !== 61 && codeAt(text, i) !== 44 && !isWhite(codeAt(text, i))) i += 1;
-        const name = slice(text, start, i);
-        if (name === "") break;
-        if (codeAt(text, i) !== 61) {
-            const first = codeAt(name, 0);
-            if (options && isDigit(first)) {
-                const lines = concat(concat(textIn(table, "hl_lines"), " "), name);
-                table.set("hl_lines", lines);
-            }
-            if (!options && first === 46) table.set("class", slice(name, 1, length(name)));
-            if (!options && first === 35) table.set("id", slice(name, 1, length(name)));
+    let at = text.start;
+    while (at < text.end) {
+        at = skipSeparators(at);
+        const start = at;
+        const nameEnd = readName(at);
+        const name = text.slice(start, nameEnd);
+        if (name.isEmpty) break;
+        at = nameEnd;
+        const stop = at.code;
+        if (stop === null || stop !== "=".code) {
+            addBare(table, name, options);
             continue;
         }
-        i += 1;
-        const quote = codeAt(text, i);
-        const close = quote === 34 || quote === 39 ? quote : quote === 91 ? uint32(93) : uint32(0);
-        const from = close === 0 ? i : i + 1;
-        i = from;
-        while (i < length(text) && (close !== 0 ? codeAt(text, i) !== close : codeAt(text, i) !== 44 && !isWhite(codeAt(text, i)))) i += 1;
-        const word = slice(text, from, i);
-        if (close !== 0) i += 1;
+        const valueStart = nextPosition(at);
+        const close = closingCode(valueStart.code);
+        const from = close === null ? valueStart : nextPosition(valueStart);
+        const wordEnd = readWord(from, close);
+        const word = text.slice(from, wordEnd);
+        at = close === null ? wordEnd : nextPosition(wordEnd);
         if (isOption(name) !== options) continue;
-        const number = close === 0 ? parseNumber(word) : null;
-        if (number !== null) table.set(name, number);
-        else if (close === 0 && (word === "true" || word === "false")) table.set(name, word === "true");
-        else table.set(name, word);
+        setValue(table, name, word, close === null);
     }
     return move(table);
 }
@@ -67,17 +141,22 @@ export class ChosenLines implements Lines {
         let value: uint32 = 0;
         let range = false;
         let digits = false;
-        for (let i: uint32 = 0; i <= length(text); i += 1) {
-            const code = codeAt(text, i);
-            if (isDigit(code)) {
+        let at = text.start;
+        while (true) {
+            const code = at.code;
+            if (code !== null && isDigit(code)) {
                 value = digits ? value * 10 + code - 48 : code - 48;
                 digits = true;
-                continue;
+            } else {
+                const dash = code !== null && code === "-".code;
+                if (digits && !dash && line >= (range ? from : value) && line <= value) return true;
+                if (digits && dash) from = value;
+                range = dash;
+                digits = false;
             }
-            if (digits && code !== 45 && line >= (range ? from : value) && line <= value) return true;
-            if (digits && code === 45) from = value;
-            range = code === 45;
-            digits = false;
+            const next = at.next();
+            if (next === null) break;
+            at = next;
         }
         return false;
     }

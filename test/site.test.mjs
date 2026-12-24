@@ -165,6 +165,15 @@ test("mounted documents get addresses, checked links and a search index", contex
     assert.deepEqual(JSON.parse(made["search.json"]).map(entry => [entry.title, entry.url]), [["Start", "/base/one/"], ["Page A", "/base/one/a/"]]);
 });
 
+test("templates can go over the contents of a mount", context => {
+    const show = "{{ range .Site.Mounts }}{{ .Name }}={{ .UrlPrefix }}:{{ range .Nav }}[{{ .Title }}{{ range .Children }} {{ .Title }}>{{ .Url }}{{ end }}]{{ end }}{{ end }}";
+    const settings = JSON.parse(mounted["tsumo.docs.json"]);
+    settings.mounts[0].navPath = "README.md";
+    const made = buildFiles(context, { ...mounted, "tsumo.docs.json": JSON.stringify(settings), "layouts/all.html": show,
+        "one/README.md": "# Start\n\n## Table of Contents\n\n### First\n\n- [Page A](a.md)\n\n### Second\n\n- [Again](a.md)\n" });
+    assert.equal(made["one/a/index.html"], "One=/base/one/:[First Page A>/base/one/a/][Second Again>/base/one/a/]");
+});
+
 test("a link to a document that does not exist fails a strict site", context => {
     assert.throws(() => buildFiles(context, { ...mounted, "one/a.md": "# A\n\n[b](b.md)\n" }), /a\.md:3:5: There is no document for this link: b\.md/);
 });

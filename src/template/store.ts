@@ -1,34 +1,34 @@
-import { Shared } from "tsonic/resources";
-import { append, at, count, createList } from "../native/list.js";
-import { concat } from "../native/text.js";
-import type { Arguments } from "./run.js";
-import { show } from "./show.js";
-import { type Items, itemsOf, type Subject, Table, tableOf, type Value } from "./value.js";
+// Values that templates keep under names, and the sum that Add makes.
+import type { Arguments } from "./run";
+import { show } from "./show";
+import { type Items, itemsOf, type Subject, Table, tableOf, type Value } from "./value";
 
 // The sum that `Add` makes: numbers add up, texts join, and lists grow.
 function together(old: Value, more: Value): Value {
     if (old === null) return copy(more);
     if (is<int64>(old) && is<int64>(more)) return old + more;
     if (is<float64>(old) && is<float64>(more)) return old + more;
-    if (!is<Shared<Items>>(old)) return concat(show(old), show(more));
-    let values = createList<Value>();
-    for (let i: uint32 = 0; i < count(old.value.values); i += 1) append<Value>(values, copy(at(old.value.values, i)));
+    if (!is<Shared<Items>>(old)) return show(old) + show(more);
+    let values: Value[] = [];
+    for (const item of old.value.values) values.add(copy(item));
     if (is<Shared<Items>>(more)) {
-        for (let i: uint32 = 0; i < count(more.value.values); i += 1) append<Value>(values, copy(at(more.value.values, i)));
-    } else append<Value>(values, copy(more));
+        for (const item of more.value.values) values.add(copy(item));
+    } else values.add(copy(more));
     return itemsOf(move(values));
 }
 
 function copied(table: Table): Table {
     let result = new Table(false);
-    for (let i: uint32 = 0; i < table.size(); i += 1) if (table.value(i) !== null) result.set(table.name(i), copy(table.value(i)));
+    for (const name of table.names()) {
+        if (table.value(name) !== null) result.set(name, copy(table.value(name)));
+    }
     return move(result);
 }
 
 function sorted(table: Table): Value {
-    const order = table.order();
-    let values = createList<Value>();
-    for (let i: uint32 = 0; i < count(order); i += 1) append<Value>(values, copy(table.value(at(order, i))));
+    const names = table.names();
+    let values: Value[] = [];
+    for (const name of names) values.add(copy(table.value(name)));
     return itemsOf(move(values));
 }
 
@@ -46,7 +46,7 @@ class Store implements Subject {
     }
 
     member(name: string, input: mut<Arguments>): Value {
-        if (name === "Values") return tableOf(copied(at(input.state.stores, this.id)));
+        if (name === "Values") return tableOf(copied(input.state.stores[this.id]));
         const key = input.text(0);
         if (name === "Get") return input.state.kept(this.id, key);
         if (name === "GetSortedMapValues") return sorted(this.inner(input));

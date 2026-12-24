@@ -1,87 +1,172 @@
-import { isBlank, isDigit, isWhite, skipBlank } from "../characters.js";
-import { parseNumber } from "../data/cursor.js";
-import { codeAt, find, length, slice, startsAt } from "../native/text.js";
-import { added, className, comment, constant, heading, type Lines, mark, number, type Painter, plain, removed, tagName, text } from "./painter.js";
+// Highlights key-value settings languages and line differences.
+import { isBlank, isDigit, isWhite, skipBlank } from "../characters";
+import { parseNumber } from "../data/cursor";
+import {
+    added,
+    className,
+    comment,
+    constant,
+    heading,
+    type Kind,
+    type Lines,
+    mark,
+    number,
+    type Painter,
+    plain,
+    removed,
+    tagName,
+    text
+} from "./painter";
 
-// Languages in which a line gives a value to a name: YAML, TOML, INI and JSON.
+function advance(at: Position): Position {
+    return at.next() ?? at;
+}
+
 export class Settings {
     readonly separator: string;
-    constructor(separator: string) { this.separator = separator; }
 
-    // Where the name ends that starts a line, or null.
-    private nameEnd(line: string, start: uint32): uint32 | null {
-        const quote = codeAt(line, start);
-        let i = start;
-        if (quote === 34 || quote === 39) i = (find(line, slice(line, start, start + 1), start + 1) ?? length(line)) + 1;
-        else while (i < length(line) && !startsAt(line, this.separator, i) && codeAt(line, i) !== 35 && codeAt(line, i) !== 34) i += 1;
-        if (i > length(line)) return null;
-        const mark = skipBlank(line, i);
-        const next = codeAt(line, mark + 1);
-        if (mark === start || !startsAt(line, this.separator, mark)) return null;
-        return this.separator === ":" && quote !== 34 && next !== 0 && !isWhite(next) ? null : i;
+    constructor(separator: string) {
+        this.separator = separator;
     }
 
-    private value<Chosen extends Lines>(line: string, from: uint32, painter: mut<Painter<Chosen>>): void {
+    private blankBefore(at: Position): boolean {
+        const before = at.previous();
+        if (before === null) return true;
+        const code = before.code;
+        return code !== null && isBlank(code);
+    }
+
+    private quotedEnd(line: string, start: Position, quote: uint32): Position {
+        let i = advance(start);
+        while (i < line.end) {
+            const code = i.code;
+            if (code === null || code === quote) break;
+            i = advance(i);
+            if (code === '\\'.code) i = advance(i);
+        }
+        if (i < line.end) i = advance(i);
+        return i;
+    }
+
+    private isMarkAt(line: string, at: Position): boolean {
+        return '[]{},:='.contains(line.slice(at, advance(at)));
+    }
+
+    private wordEnd(line: string, start: Position): Position {
+        let i = start;
+        while (i < line.end) {
+            const code = i.code;
+            if (code === null || isBlank(code)) break;
+            const next = advance(i);
+            if ('[]{},'.contains(line.slice(i, next))) break;
+            i = next;
+        }
+        return i;
+    }
+
+    private wordKind(word: string): Kind {
+        if (word === 'true' || word === 'false' || word === 'null') return constant;
+        const first = word.start.code;
+        if (first !== null && isDigit(first)) return number;
+        if (parseNumber(word) !== null) return number;
+        return plain;
+    }
+
+    private nameEnd(line: string, start: Position): Position | null {
+        const quote = start.code;
+        const doubleQuoted = quote !== null && quote === '"'.code;
+        const quoted = doubleQuoted || (quote !== null && quote === "'".code);
+        let i = start;
+        if (quoted) {
+            const afterQuote = advance(start);
+            const found = line.find(line.slice(start, afterQuote), afterQuote);
+            if (found === null) return null;
+            i = advance(found);
+        } else {
+            while (i < line.end) {
+                const code = i.code;
+                if (code === null) break;
+                if (i.after(this.separator) !== null || code === '#'.code || code === '"'.code) break;
+                i = advance(i);
+            }
+        }
+        const afterBlanks = skipBlank(i);
+        if (afterBlanks === start || afterBlanks.after(this.separator) === null) return null;
+        const afterSeparator = afterBlanks.next();
+        const next = afterSeparator === null ? null : afterSeparator.code;
+        return this.separator === ':' && !doubleQuoted && next !== null && !isWhite(next) ? null : i;
+    }
+
+    private value<Chosen extends Lines>(line: string, from: Position, painter: mut<Painter<Chosen>>): void {
         let i = from;
-        while (i < length(line)) {
+        while (i < line.end) {
             const start = i;
-            const code = codeAt(line, i);
-            if (code === 35 && (i === 0 || isBlank(codeAt(line, i - 1)))) {
-                painter.paint(comment, slice(line, i, length(line)));
+            const code = i.code;
+            if (code === null) return;
+            if (code === '#'.code && this.blankBefore(i)) {
+                painter.paint(comment, line.slice(i));
                 return;
             }
-            if (code === 34 || code === 39) {
-                i += 1;
-                while (i < length(line) && codeAt(line, i) !== code) {
-                    const step: uint32 = codeAt(line, i) === 92 ? 2 : 1;
-                    i += step;
-                }
-                i = i < length(line) ? i + 1 : length(line);
-                const end = skipBlank(line, i);
-                painter.paint(this.separator === ":" && codeAt(line, end) === 58 ? tagName : text, slice(line, start, i));
+            if (code === '"'.code || code === "'".code) {
+                i = this.quotedEnd(line, i, code);
+                const end = skipBlank(i);
+                const endCode = end.code;
+                const kind = this.separator === ':' && endCode !== null && endCode === ':'.code ? tagName : text;
+                painter.paint(kind, line.slice(start, i));
             } else if (isBlank(code)) {
-                i = skipBlank(line, i);
-                painter.paint(plain, slice(line, start, i));
-            } else if (find("[]{},:=", slice(line, i, i + 1), 0) !== null) {
-                i += 1;
-                painter.paint(mark, slice(line, start, i));
+                i = skipBlank(i);
+                painter.paint(plain, line.slice(start, i));
+            } else if (this.isMarkAt(line, i)) {
+                i = advance(i);
+                painter.paint(mark, line.slice(start, i));
             } else {
-                while (i < length(line) && !isBlank(codeAt(line, i)) && find("[]{},", slice(line, i, i + 1), 0) === null) i += 1;
-                const word = slice(line, start, i);
-                const known = word === "true" || word === "false" || word === "null";
-                painter.paint(known ? constant : isDigit(codeAt(word, 0)) || parseNumber(word) !== null ? number : plain, word);
+                i = this.wordEnd(line, i);
+                const word = line.slice(start, i);
+                painter.paint(this.wordKind(word), word);
             }
         }
     }
 
     paint<Chosen extends Lines>(source: string, painter: mut<Painter<Chosen>>): void {
-        let start: uint32 = 0;
-        while (start < length(source)) {
-            const end = find(source, "\n", start) ?? length(source);
-            const line = slice(source, start, end);
-            let first = skipBlank(line, 0);
-            while (startsAt(line, "- ", first)) first += 2;
-            painter.paint(plain, slice(line, 0, first));
-            if (this.separator === "=" && codeAt(line, first) === 91) painter.paint(className, slice(line, first, length(line)));
-            else {
+        let start = source.start;
+        while (start < source.end) {
+            const end = source.find('\n', start) ?? source.end;
+            const line = source.slice(start, end);
+            let first = skipBlank(line.start);
+            while (true) {
+                const behind = first.after('- ');
+                if (behind === null) break;
+                first = behind;
+            }
+            painter.paint(plain, line.slice(line.start, first));
+            const firstCode = first.code;
+            if (this.separator === '=' && firstCode !== null && firstCode === '['.code) {
+                painter.paint(className, line.slice(first));
+            } else {
                 const name = this.nameEnd(line, first);
-                if (name !== null) painter.paint(tagName, slice(line, first, name));
+                if (name !== null) painter.paint(tagName, line.slice(first, name));
                 this.value<Chosen>(line, name ?? first, painter);
             }
-            if (end < length(source)) painter.paint(plain, "\n");
-            start = end + 1;
+            if (end < source.end) painter.paint(plain, '\n');
+            start = advance(end);
         }
     }
 }
 
-// The difference between two texts.
 export class Difference {
     paint<Chosen extends Lines>(source: string, painter: mut<Painter<Chosen>>): void {
-        let start: uint32 = 0;
-        while (start < length(source)) {
-            const end = (find(source, "\n", start) ?? length(source) - 1) + 1;
-            const code = codeAt(source, start);
-            painter.paint(code === 43 ? added : code === 45 ? removed : code === 64 ? heading : plain, slice(source, start, end));
+        let start = source.start;
+        while (start < source.end) {
+            const newline = source.find('\n', start);
+            const end = newline === null ? source.end : advance(newline);
+            const code = start.code;
+            let kind = plain;
+            if (code !== null) {
+                if (code === '+'.code) kind = added;
+                else if (code === '-'.code) kind = removed;
+                else if (code === '@'.code) kind = heading;
+            }
+            painter.paint(kind, source.slice(start, end));
             start = end;
         }
     }

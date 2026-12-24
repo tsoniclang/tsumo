@@ -1,8 +1,4 @@
-import { Error } from "tsonic/resources";
-import { builder, codeAt, finish, length, put } from "./native/text.js";
-import { putNumber } from "./numbers.js";
-
-// A named text. Every error message starts with a place in one.
+// A named text, where each error message starts with its place.
 export class Source implements ImplicitlyCopyable {
     readonly name: string;
     readonly text: string;
@@ -14,30 +10,42 @@ export class Source implements ImplicitlyCopyable {
         this.line = line;
     }
 
-    lineAt(position: uint32): uint32 {
+    lineAt(at: Position): uint32 {
         let line = this.line;
-        for (let i: uint32 = 0; i < position && i < length(this.text); i += 1) if (codeAt(this.text, i) === 10) line += 1;
+        let pos = this.text.start;
+        while (pos < at) {
+            const code = pos.code;
+            if (code === null) break;
+            if (code === "\n".code) line += 1;
+            const next = pos.next();
+            if (next === null) break;
+            pos = next;
+        }
         return line;
     }
 
-    fail(position: uint32, message: string): never {
+    fail(at: Position, message: string): never {
         let line = this.line;
         let column: uint32 = 1;
-        for (let i: uint32 = 0; i < position && i < length(this.text); i += 1) {
+        let pos = this.text.start;
+        while (pos < at) {
+            const code = pos.code;
+            if (code === null) break;
             column += 1;
-            if (codeAt(this.text, i) === 10) {
+            if (code === "\n".code) {
                 line += 1;
                 column = 1;
             }
+            const next = pos.next();
+            if (next === null) break;
+            pos = next;
         }
-        let output = builder();
-        put(output, this.name);
-        put(output, ":");
-        putNumber(output, line);
-        put(output, ":");
-        putNumber(output, column);
-        put(output, ": ");
-        put(output, message);
-        throw new Error(finish(output));
+        throw new Error(`${this.name}:${line}:${column}: ${message}`);
     }
+}
+
+export function clean(text: string): string {
+    const start = text.start.after("\uFEFF");
+    const body = start === null ? text : text.slice(start);
+    return body.split("\0").join("\uFFFD");
 }

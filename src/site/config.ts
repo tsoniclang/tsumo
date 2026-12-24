@@ -1,31 +1,31 @@
-import { Error, Shared } from "tsonic/resources";
-import { flagIn, folded, formatOf, readData, tableIn, textIn, textsIn } from "../data/read.js";
-import { append, at, count, createList, type List } from "../native/list.js";
-import { fileCount, fileName, isFile, openFolder } from "../native/files.js";
-import { concat, lower } from "../native/text.js";
-import { endsWith, joinPath, split, withoutEnding } from "../paths.js";
-import { show } from "../template/show.js";
-import { Table, type Value } from "../template/value.js";
+// The settings of a site, from the command line and its files.
+import { flagIn, folded, formatOf, readData, tableIn, textIn, textsIn } from "../data/read";
+import { filesBelow, isFile } from "../files";
+import { endsWith, joinPath, split, withoutEnding } from "../paths";
+import { show } from "../template/show";
+import { Table, type Value } from "../template/value";
 
-function taxonomiesOf(table: Table): List<Taxonomy> {
-    let list = createList<Taxonomy>();
+function taxonomiesOf(table: Table): Taxonomy[] {
+    let list: Taxonomy[] = [];
     const chosen = tableIn(table, "taxonomies");
     if (chosen === null) {
-        append<Taxonomy>(list, new Taxonomy("category", "categories"));
-        append<Taxonomy>(list, new Taxonomy("tag", "tags"));
+        list.add(new Taxonomy("category", "categories"));
+        list.add(new Taxonomy("tag", "tags"));
     } else {
-        const order = chosen.value.order();
-        for (let i: uint32 = 0; i < count(order); i += 1) {
-            append<Taxonomy>(list, new Taxonomy(chosen.value.name(at(order, i)), lower(show(chosen.value.value(at(order, i))))));
+        const names = chosen.value.names();
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            const name = names[i];
+            const many = show(chosen.value.value(name)).lower();
+            list.add(new Taxonomy(name, many));
         }
     }
     return move(list);
 }
 
-function disabledIn(table: Table): List<string> {
-    let list = createList<string>();
+function disabledIn(table: Table): string[] {
+    let list: string[] = [];
     const names = textsIn(table, "disableKinds");
-    for (let i: uint32 = 0; i < count(names); i += 1) append<string>(list, lower(at(names, i)));
+    for (let i: uint32 = 0; i < names.count; i += 1) list.add(names[i].lower());
     return move(list);
 }
 
@@ -33,27 +33,26 @@ function disabledIn(table: Table): List<string> {
 export class Request {
     readonly source: string;
     readonly target: string;
-    readonly base: string;          // empty to use the one of the site
-    readonly themes: string;
     readonly standard: string;      // the folder of the layouts that come with Tsumo
-    readonly environment: string;
-    readonly server: boolean;       // made to be looked at while it is written
-    readonly drafts: boolean;
-    readonly future: boolean;
     readonly now: int64;            // in seconds since 1970
+    base: string;                   // empty to use the one of the site
+    themes: string;                 // empty for the folder themes of the site
+    environment: string;
+    server: boolean;                // made to be looked at while it is written
+    drafts: boolean;
+    future: boolean;
 
-    constructor(options: Table, now: int64) {
-        this.source = textIn(options, "source");
-        this.target = textIn(options, "target");
-        this.standard = textIn(options, "standard");
-        this.base = textIn(options, "base");
-        this.themes = textIn(options, "themes");
-        const environment = textIn(options, "environment");
-        this.environment = environment === "" ? "production" : environment;
-        this.server = flagIn(options, "server");
-        this.drafts = flagIn(options, "drafts");
-        this.future = flagIn(options, "future");
+    constructor(source: string, target: string, standard: string, now: int64) {
+        this.source = source;
+        this.target = target;
+        this.standard = standard;
         this.now = now;
+        this.base = "";
+        this.themes = "";
+        this.environment = "production";
+        this.server = false;
+        this.drafts = false;
+        this.future = false;
     }
 }
 
@@ -73,8 +72,8 @@ export class Config {
     readonly copyright: string;
     readonly content: string;
     readonly theme: string;
-    readonly taxonomies: List<Taxonomy>;
-    private readonly disabled: List<string>;
+    readonly taxonomies: Taxonomy[];
+    private readonly disabled: string[];
 
     constructor(table: owned<Shared<Table>>, base: string) {
         const values: borrow<Table> = table.value;
@@ -83,7 +82,7 @@ export class Config {
         const locale = textIn(values, "locale");
         const content = textIn(values, "contentDir");
         this.title = textIn(values, "title");
-        this.base = address === "" || endsWith(address, "/") ? address : concat(address, "/");
+        this.base = address === "" || endsWith(address, "/") ? address : address + "/";
         this.language = locale !== "" ? locale : language !== "" ? language : "en";
         this.copyright = textIn(values, "copyright");
         this.content = content === "" ? "content" : content;
@@ -95,7 +94,9 @@ export class Config {
     }
 
     makes(kind: string): boolean {
-        for (let i: uint32 = 0; i < count(this.disabled); i += 1) if (at(this.disabled, i) === kind) return false;
+        for (let i: uint32 = 0; i < this.disabled.count; i += 1) {
+            if (this.disabled[i] === kind) return false;
+        }
         return true;
     }
 
@@ -103,9 +104,9 @@ export class Config {
     setting(path: string): Value {
         let value: Value = copy(this.table);
         const names = split(path, ".");
-        for (let i: uint32 = 0; i < count(names); i += 1) {
+        for (let i: uint32 = 0; i < names.count; i += 1) {
             if (!is<Shared<Table>>(value)) return null;
-            const next = value.value.get(at(names, i));
+            const next = value.value.get(names[i]);
             value = move(next);
         }
         return move(value);
@@ -120,8 +121,9 @@ export class Config {
 function configFile(folder: string): string | null {
     for (let kind: uint32 = 0; kind < 2; kind += 1) {
         for (let ending: uint32 = 0; ending < 4; ending += 1) {
-            const name = concat(kind === 0 ? "hugo" : "config", ending === 0 ? ".toml" : ending === 1 ? ".yaml" : ending === 2 ? ".yml" : ".json");
-            const path = joinPath(folder, name);
+            const start = kind === 0 ? "hugo" : "config";
+            const endingText = ending === 0 ? ".toml" : ending === 1 ? ".yaml" : ending === 2 ? ".yml" : ".json";
+            const path = joinPath(folder, start + endingText);
             if (isFile(path)) return path;
         }
     }
@@ -131,7 +133,7 @@ function configFile(folder: string): string | null {
 function tableFrom(path: string): Shared<Table> {
     const value = folded(readData(path, formatOf(path) ?? "json"));
     if (value === null) return new Shared<Table>(new Table(true));
-    if (!is<Shared<Table>>(value)) throw new Error(concat(path, ": a configuration has to be a table"));
+    if (!is<Shared<Table>>(value)) throw new Error(path + ": a configuration has to be a table");
     return copy(value);
 }
 
@@ -143,11 +145,15 @@ export function readConfig(request: Request): Config {
     const main = configFile(request.source) ?? configFile(folder);
     if (main !== null) {
         const read = tableFrom(main);
-        for (let i: uint32 = 0; i < read.value.size(); i += 1) table.set(read.value.name(i), copy(read.value.value(i)));
+        const names = read.value.names();
+        for (let i: uint32 = 0; i < names.count; i += 1) {
+            const name = names[i];
+            table.set(name, copy(read.value.value(name)));
+        }
     }
-    const files = openFolder(folder);
-    for (let i: uint32 = 0; i < fileCount(files); i += 1) {
-        const name = fileName(files, i);
+    const files = filesBelow(folder);
+    for (let i: uint32 = 0; i < files.count; i += 1) {
+        const name = files[i];
         const setting = withoutEnding(name);
         if (setting === "hugo" || setting === "config" || formatOf(name) === null) continue;
         table.set(setting, tableFrom(joinPath(folder, name)));

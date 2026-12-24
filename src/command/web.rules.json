@@ -1,0 +1,56 @@
+{
+  "listen": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      {},
+      { "calls": ["later"], "accepts": "native" },
+      { "calls": ["later"], "accepts": "native" },
+      { "calls": ["later", "repeated"], "accepts": "native" }
+    ]
+  },
+  "sendText": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}, {}]
+  },
+  "sendFile": {
+    "fails": true,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [{}, {}, {}, {}]
+  },
+  "announce": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": []
+  },
+  "follow": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "calls": ["later", "repeated"], "accepts": "native" }
+    ]
+  },
+  "later": {
+    "fails": false,
+    "reenters": false,
+    "thread": "program",
+    "requires": "nothing",
+    "inputs": [
+      {},
+      { "calls": ["later"], "accepts": "native" }
+    ]
+  }
+}

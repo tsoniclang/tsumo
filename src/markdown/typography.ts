@@ -1,24 +1,61 @@
-import { isDigit, isLetter } from "../characters.js";
-import { codeAt, isPunctuation, isUnicodeSpace, length, slice, startsAt } from "../native/text.js";
+// Typographic quotes, dashes and dots in the way of Hugo.
+import { isDigit, isLetter, isPunctuation, isSpace } from "../characters";
 
 // A typographic character and the length of the text it stands for.
 export class Typeset {
     readonly html: string;
     readonly length: uint32;
-    constructor(html: string, length: uint32) { this.html = html; this.length = length; }
+    constructor(html: string, length: uint32) {
+        this.html = html;
+        this.length = length;
+    }
 }
 
 const apostrophe: string = "&rsquo;";
 
 export function isTypographic(code: uint32): boolean {
-    return code === 39 || code === 34 || code === 45 || code === 46 || code === 60 || code === 62;
+    return code === "'".code || code === '"'.code || code === "-".code
+        || code === ".".code || code === "<".code || code === ">".code;
 }
 
 function isWord(code: uint32): boolean { return isLetter(code) || isDigit(code) || code > 127; }
 
+function advance(from: Position, count: uint32): Position | null {
+    let at: Position | null = from;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        if (at === null) return null;
+        at = at.next();
+    }
+    return at;
+}
+
+function codeAt(from: Position, steps: uint32): uint32 | null {
+    const at = advance(from, steps);
+    return at === null ? null : at.code;
+}
+
+function spaceAt(at: Position | null): boolean {
+    if (at === null) return true;
+    const code = at.code;
+    return code === null || isSpace(code);
+}
+
 // Whether a mark, or the end of the word, stands at a position.
-function wordEnds(text: string, position: uint32): boolean {
-    return position >= length(text) || isUnicodeSpace(text, position, false) || isPunctuation(text, position, false);
+function wordEnds(at: Position | null): boolean {
+    if (at === null) return true;
+    const code = at.code;
+    return code === null || isSpace(code) || isPunctuation(code);
+}
+
+function punctuationAt(at: Position | null): boolean {
+    if (at === null) return false;
+    const code = at.code;
+    return code !== null && isPunctuation(code);
+}
+
+function endsWord(at: Position, tail: string): boolean {
+    const end = at.after(tail);
+    return end !== null && wordEnds(end);
 }
 
 // Replaces quotes, dashes and dots in the way of Hugo.
@@ -31,63 +68,87 @@ export class Quotes {
         this.double = 0;
     }
 
-    private dashes(text: string, at: uint32): Typeset | null {
-        if (startsAt(text, "---", at)) return new Typeset("&mdash;", 3);
-        if (startsAt(text, "--", at)) return new Typeset("&ndash;", 2);
-        if (startsAt(text, "...", at)) return new Typeset("&hellip;", 3);
-        if (startsAt(text, "<<", at)) return new Typeset("&laquo;", 2);
-        if (startsAt(text, ">>", at)) return new Typeset("&raquo;", 2);
+    private dashes(at: Position): Typeset | null {
+        if (at.after("---") !== null) return new Typeset("&mdash;", 3);
+        if (at.after("--") !== null) return new Typeset("&ndash;", 2);
+        if (at.after("...") !== null) return new Typeset("&hellip;", 3);
+        if (at.after("<<") !== null) return new Typeset("&laquo;", 2);
+        if (at.after(">>") !== null) return new Typeset("&raquo;", 2);
         return null;
     }
 
-    private opening(text: string, at: uint32): string {
-        const next = slice(text, at + 1, at + 2 > length(text) ? length(text) : at + 2);
-        const pair = slice(text, at + 1, at + 3 > length(text) ? length(text) : at + 3);
-        if ((next === "s" || next === "m" || next === "t" || next === "d") && wordEnds(text, at + 2)) return apostrophe;
-        if ((pair === "ve" || pair === "ll" || pair === "re") && wordEnds(text, at + 3)) return apostrophe;
+    private opening(at: Position): string {
+        if (endsWord(at, "'s") || endsWord(at, "'m") || endsWord(at, "'t") || endsWord(at, "'d")) {
+            return apostrophe;
+        }
+        if (endsWord(at, "'ve") || endsWord(at, "'ll") || endsWord(at, "'re")) return apostrophe;
         return "&lsquo;";
     }
 
-    private isApostrophe(text: string, at: uint32, opens: boolean): boolean {
-        if (opens && isDigit(codeAt(text, at + 1)) && isDigit(codeAt(text, at + 2)) && codeAt(text, at + 3) === 115
-            && wordEnds(text, at + 4)) return true;
-        const spaced = at === 0 || isUnicodeSpace(text, at, true) || isPunctuation(text, at, true);
-        if (startsAt(text, "'n'", at) && isUnicodeSpace(text, at, true) && wordEnds(text, at + 3)) return true;
-        if (codeAt(text, at - 1) === 110 && startsAt(text, "'n'", at - 2)) return true;
-        if (spaced && (startsAt(text, "'twas", at) || startsAt(text, "'em", at) || startsAt(text, "'net", at))) return true;
-        return at !== 0 && isWord(codeAt(text, at - 1)) && !spaced && at + 1 < length(text)
-            && !isDigit(codeAt(text, at + 1)) && isWord(codeAt(text, at + 1)) && !wordEnds(text, at + 1);
+    private isApostrophe(at: Position, opens: boolean): boolean {
+        const next = advance(at, 1);
+        const first = next === null ? null : next.code;
+        const second = codeAt(at, 2);
+        const third = codeAt(at, 3);
+        const fourth = advance(at, 4);
+        if (opens && first !== null && isDigit(first) && second !== null && isDigit(second)
+            && third !== null && third === "s".code && wordEnds(fourth)) return true;
+        const before = at.previous();
+        const spaceBefore = spaceAt(before);
+        const spaced = spaceBefore || punctuationAt(before);
+        if (spaceBefore && endsWord(at, "'n'")) return true;
+        const beforeCode = before === null ? null : before.code;
+        const beforeStart = before === null ? null : before.previous();
+        if (beforeCode !== null && beforeCode === "n".code && beforeStart !== null
+            && beforeStart.after("'n'") !== null) return true;
+        if (spaced && (at.after("'twas") !== null || at.after("'em") !== null || at.after("'net") !== null)) {
+            return true;
+        }
+        if (beforeCode === null || first === null) return false;
+        return isWord(beforeCode) && !spaced && !isDigit(first) && isWord(first) && !wordEnds(next);
     }
 
-    private quote(this: mut<Quotes>, text: string, at: uint32, opens: boolean, closes: boolean): string | null {
-        const single = codeAt(text, at) === 39;
-        if (single && this.isApostrophe(text, at, opens && !closes)) return apostrophe;
+    private quote(this: mut<Quotes>, at: Position, opens: boolean, closes: boolean): string | null {
+        const code = at.code;
+        const single = code !== null && code === "'".code;
+        if (single && this.isApostrophe(at, opens && !closes)) return apostrophe;
         if (opens && !closes) {
-            const html = single ? this.opening(text, at) : "&ldquo;";
+            const html = single ? this.opening(at) : "&ldquo;";
             if (html === "&lsquo;") this.single += 1;
             if (!single) this.double += 1;
             return html;
         }
-        const mark = at + 1 < length(text) && isPunctuation(text, at + 1, false);
-        if (single && mark && at + 2 < length(text) && !isDigit(codeAt(text, at + 1)) && this.single === 0) return apostrophe;
-        const last = closes && (!opens || (mark && wordEnds(text, at + 2)));
-        if (!last || (single ? this.single : this.double) === 0) return single && closes && !opens ? apostrophe : null;
-        if (!single && codeAt(text, at + 1) === 34 && at !== 0 && isDigit(codeAt(text, at - 1))) return null;
+        const next = at.next();
+        const mark = punctuationAt(next);
+        const afterNext = advance(at, 2);
+        const nextCode = next === null ? null : next.code;
+        if (single && mark && afterNext !== null && afterNext.code !== null
+            && nextCode !== null && !isDigit(nextCode) && this.single === 0) return apostrophe;
+        const last = closes && (!opens || (mark && wordEnds(afterNext)));
+        if (!last || (single ? this.single : this.double) === 0) {
+            return single && closes && !opens ? apostrophe : null;
+        }
+        const before = at.previous();
+        const beforeCode = before === null ? null : before.code;
+        if (!single && nextCode !== null && nextCode === '"'.code
+            && beforeCode !== null && isDigit(beforeCode)) return null;
         if (single) this.single -= 1;
         else this.double -= 1;
         return single ? apostrophe : "&rdquo;";
     }
 
-    read(this: mut<Quotes>, text: string, at: uint32): Typeset | null {
-        const code = codeAt(text, at);
-        if (code !== 39 && code !== 34) return this.dashes(text, at);
-        const spaceBefore = at === 0 || isUnicodeSpace(text, at, true);
-        const spaceAfter = at + 1 >= length(text) || isUnicodeSpace(text, at + 1, false);
-        const markBefore = at !== 0 && isPunctuation(text, at, true);
-        const markAfter = at + 1 < length(text) && isPunctuation(text, at + 1, false);
+    read(this: mut<Quotes>, at: Position): Typeset | null {
+        const code = at.code;
+        if (code === null) return this.dashes(at);
+        if (code !== "'".code && code !== '"'.code) return this.dashes(at);
+        const before = at.previous();
+        const spaceBefore = spaceAt(before);
+        const spaceAfter = spaceAt(at.next());
+        const markBefore = punctuationAt(before);
+        const markAfter = punctuationAt(at.next());
         const opens = !spaceAfter && (!markAfter || spaceBefore || markBefore);
         const closes = !spaceBefore && (!markBefore || spaceAfter || markAfter);
-        const html = this.quote(text, at, opens, closes);
+        const html = this.quote(at, opens, closes);
         return html === null ? null : new Typeset(html, 1);
     }
 }

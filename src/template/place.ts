@@ -1,8 +1,7 @@
-import { isLetter, isWhite, skipWhite } from "../characters.js";
-import { type Builder, codeAt, find, length, lower, put, slice, startsAt } from "../native/text.js";
+// The places a template writes in, and the walk that follows HTML text to know each place.
+import { isLetter, isWhite, skipWhite } from "../characters";
+import { Output } from "../output";
 
-// Where in a page a template writes. An action is escaped for its place, so
-// the parser follows the text around it. Each class is one kind of place.
 export class Content implements ImplicitlyCopyable {}
 export class Tag implements ImplicitlyCopyable {
     readonly element: string;
@@ -48,172 +47,217 @@ export class Outside implements ImplicitlyCopyable {}      // a text that is not
 export type Place = Outside | Content | Tag | Quoted | PlainText | Program | Note | Sheet | Comment;
 
 function purposeOf(name: string): Purpose {
-    if (startsAt(name, "on", 0)) return new Code();
+    if (name.startsWith("on")) return new Code();
     if (name === "style") return new Rules();
-    if (name === "href" || name === "src" || name === "action" || name === "formaction" || name === "cite" || name === "poster"
-        || name === "data" || name === "background" || name === "longdesc" || name === "manifest" || name === "usemap"
-        || name === "xlink:href" || name === "srcset") return new Link(false, false);
+    if (name === "href" || name === "src" || name === "action" || name === "formaction" || name === "cite"
+        || name === "poster" || name === "data" || name === "background" || name === "longdesc"
+        || name === "manifest" || name === "usemap" || name === "xlink:href" || name === "srcset") {
+        return new Link(false, false);
+    }
     return new Plain();
 }
 
-function smaller(first: uint32, second: uint32): uint32 { return first < second ? first : second; }
+function advance(at: Position, count: uint32): Position {
+    let pos = at;
+    for (let i: uint32 = 0; i < count; i += 1) {
+        const next = pos.next();
+        if (next === null) return pos;
+        pos = next;
+    }
+    return pos;
+}
 
 class Walk {
     readonly text: string;
-    at: uint32;
+    at: Position;
 
     constructor(text: string) {
         this.text = text;
-        this.at = 0;
+        this.at = text.start;
     }
 
-    code(): uint32 { return codeAt(this.text, this.at); }
-
-    rest(this: mut<Walk>, output: mut<Builder>): void {
-        const end = length(this.text);
+    rest(this: mut<Walk>, output: mut<Output>): void {
+        const end = this.text.end;
         this.keep(end, output);
     }
 
     // Copies the text up to a position.
-    keep(this: mut<Walk>, end: uint32, output: mut<Builder>): void {
-        put(output, slice(this.text, this.at, end));
+    keep(this: mut<Walk>, end: Position, output: mut<Output>): void {
+        output.put(this.text.slice(this.at, end));
         this.at = end;
     }
 
-    content(this: mut<Walk>, output: mut<Builder>): Place {
-        const open = find(this.text, "<", this.at);
+    content(this: mut<Walk>, output: mut<Output>): Place {
+        const open = this.text.find("<", this.at);
         if (open === null) {
             this.rest(output);
             return new Content();
         }
         this.keep(open, output);
-        if (startsAt(this.text, "<!--", open)) {
-            this.at = open + 4;
+        const commentStart = open.after("<!--");
+        if (commentStart !== null) {
+            this.at = commentStart;
             return new Comment();
         }
-        if (lower(slice(this.text, open, smaller(open + 9, length(this.text)))) === "<!doctype") {
-            this.keep(open + 9, output);
+        const doctypeEnd = advance(open, 9);
+        if (this.text.slice(open, doctypeEnd).lower() === "<!doctype") {
+            this.keep(doctypeEnd, output);
             return new Content();
         }
-        const closing = codeAt(this.text, open + 1) === 47;
-        let end = closing ? open + 2 : open + 1;
+        const afterOpen = advance(open, 1);
+        const afterSlash = afterOpen.after("/");
+        const closing = afterSlash !== null;
+        let end = afterSlash ?? afterOpen;
         const start = end;
-        while (isLetter(codeAt(this.text, end)) || (end > start && !isWhite(codeAt(this.text, end)) && codeAt(this.text, end) !== 62
-            && codeAt(this.text, end) !== 47 && end < length(this.text))) end += 1;
+        while (end < this.text.end) {
+            const code = end.code;
+            if (code === null) break;
+            const letter = isLetter(code);
+            const inside = start < end && !isWhite(code) && code !== ">".code && code !== "/".code;
+            if (!letter && !inside) break;
+            end = advance(end, 1);
+        }
         if (end === start) {
-            put(output, "&lt;");
-            this.at = open + 1;
+            output.put("&lt;");
+            this.at = afterOpen;
             return new Content();
         }
-        const name = lower(slice(this.text, start, end));
+        const name = this.text.slice(start, end).lower();
         this.keep(end, output);
         return new Tag(closing ? "" : name);
     }
 
     comment(this: mut<Walk>): Place {
-        const end = find(this.text, "-->", this.at);
-        this.at = end === null ? length(this.text) : end + 3;
-        return end === null ? new Comment() : new Content();
+        const end = this.text.find("-->", this.at);
+        if (end === null) {
+            this.at = this.text.end;
+            return new Comment();
+        }
+        this.at = advance(end, 3);
+        return new Content();
     }
 
-    tag(this: mut<Walk>, element: string, output: mut<Builder>): Place {
-        const start = skipWhite(this.text, this.at);
+    tag(this: mut<Walk>, element: string, output: mut<Output>): Place {
+        const start = skipWhite(this.at);
         this.keep(start, output);
-        const code = this.code();
-        if (start === length(this.text)) return new Tag(element);
-        if (code === 47) {
-            this.keep(start + 1, output);
+        const code = start.code;
+        if (code === null) return new Tag(element);
+        if (code === "/".code) {
+            this.keep(advance(start, 1), output);
             return new Tag(element);
         }
-        if (code === 62) {
-            this.keep(start + 1, output);
+        if (code === ">".code) {
+            this.keep(advance(start, 1), output);
             if (element === "script") return new Program(0);
             if (element === "style") return new Sheet();
             if (element === "title" || element === "textarea") return new PlainText(element);
             return new Content();
         }
-        let end = start + 1;
-        while (end < length(this.text) && !isWhite(codeAt(this.text, end)) && codeAt(this.text, end) !== 61
-            && codeAt(this.text, end) !== 62 && codeAt(this.text, end) !== 47) end += 1;
-        const name = lower(slice(this.text, start, end));
-        const equals = skipWhite(this.text, end);
-        if (codeAt(this.text, equals) !== 61) {
+        let end = advance(start, 1);
+        while (end < this.text.end) {
+            const current = end.code;
+            if (current === null || isWhite(current) || current === "=".code
+                || current === ">".code || current === "/".code) break;
+            end = advance(end, 1);
+        }
+        const name = this.text.slice(start, end).lower();
+        const equals = skipWhite(end);
+        const afterEquals = equals.after("=");
+        if (afterEquals === null) {
             this.keep(end, output);
             return new Tag(element);
         }
-        const value = skipWhite(this.text, equals + 1);
-        const quote = codeAt(this.text, value);
-        const quoted = quote === 34 || quote === 39;
-        this.keep(quoted ? value + 1 : value, output);
-        return new Quoted(element, purposeOf(name), quoted ? quote : uint32(0));
+        const value = skipWhite(afterEquals);
+        const quote = value.code;
+        if (quote !== null && (quote === '"'.code || quote === "'".code)) {
+            this.keep(advance(value, 1), output);
+            return new Quoted(element, purposeOf(name), quote);
+        }
+        this.keep(value, output);
+        return new Quoted(element, purposeOf(name), 0);
     }
 
-    attribute(this: mut<Walk>, place: Quoted, output: mut<Builder>): Place {
+    attribute(this: mut<Walk>, place: Quoted, output: mut<Output>): Place {
         let end = this.at;
         let query = false;
-        while (end < length(this.text)) {
-            const code = codeAt(this.text, end);
-            if (place.quote === 0 ? isWhite(code) || code === 62 : code === place.quote) break;
-            if (code === 63 || code === 35) query = true;
-            end += 1;
+        while (end < this.text.end) {
+            const code = end.code;
+            if (code === null) break;
+            if (place.quote === 0 ? isWhite(code) || code === ">".code : code === place.quote) break;
+            if (code === "?".code || code === "#".code) query = true;
+            end = advance(end, 1);
         }
         const some = end !== this.at;
         this.keep(end, output);
-        if (end === length(this.text)) {
+        if (end === this.text.end) {
             const purpose = place.purpose;
             if (!is<Link>(purpose) || !some) return place;
             return new Quoted(place.element, new Link(true, purpose.query || query), place.quote);
         }
-        if (place.quote !== 0) this.keep(end + 1, output);
+        if (place.quote !== 0) this.keep(advance(end, 1), output);
         return new Tag(place.element);
     }
 
-    private closes(element: string, position: uint32): boolean {
-        const end = position + 2 + length(element);
-        return codeAt(this.text, position) === 60 && codeAt(this.text, position + 1) === 47 && end <= length(this.text)
-            && lower(slice(this.text, position + 2, end)) === element;
+    private closingEnd(element: string, position: Position): Position | null {
+        const inner = position.after("</");
+        if (inner === null) return null;
+        const end = advance(inner, element.characterCount);
+        if (this.text.slice(inner, end).lower() !== element) return null;
+        return end;
     }
 
-    raw(this: mut<Walk>, element: string, place: Place, output: mut<Builder>): Place {
+    raw(this: mut<Walk>, element: string, place: Place, output: mut<Output>): Place {
         let end = this.at;
-        while (end < length(this.text) && !this.closes(element, end)) end += 1;
+        let closing = this.closingEnd(element, end);
+        while (end < this.text.end && closing === null) {
+            end = advance(end, 1);
+            closing = this.closingEnd(element, end);
+        }
         this.keep(end, output);
-        if (end === length(this.text)) return place;
-        this.keep(end + 2 + length(element), output);
+        if (closing === null) return place;
+        this.keep(closing, output);
         return new Tag("");
     }
 
     // A comment in a script is left out, up to the end of its line or to */.
     note(this: mut<Walk>, long: boolean): Place {
-        const end = find(this.text, long ? "*/" : "\n", this.at);
+        const end = this.text.find(long ? "*/" : "\n", this.at);
         if (end === null) {
-            this.at = length(this.text);
+            this.at = this.text.end;
             return new Note(long);
         }
-        this.at = long ? end + 2 : end;
+        this.at = long ? advance(end, 2) : end;
         return new Program(0);
     }
 
-    program(this: mut<Walk>, start: uint32, output: mut<Builder>): Place {
+    program(this: mut<Walk>, start: uint32, output: mut<Output>): Place {
         let quote = start;
         let end = this.at;
-        while (end < length(this.text)) {
-            const code = codeAt(this.text, end);
-            if (this.closes("script", end)) {
-                this.keep(end + 8, output);
+        while (end < this.text.end) {
+            const closing = this.closingEnd("script", end);
+            if (closing !== null) {
+                this.keep(closing, output);
                 return new Tag("");
             }
+            const code = end.code;
+            if (code === null) break;
+            let step: uint32 = 1;
             if (quote !== 0) {
-                if (code === 92) end += 1;
+                if (code === "\\".code) step = 2;
                 else if (code === quote) quote = 0;
-            } else if (code === 34 || code === 39 || code === 96) quote = code;
-            else if (code === 47 && (codeAt(this.text, end + 1) === 47 || codeAt(this.text, end + 1) === 42)) {
-                this.keep(end, output);
-                const long = codeAt(this.text, end + 1) === 42;
-                if (long) put(output, " ");
-                return new Note(long);
+            } else if (code === '"'.code || code === "'".code || code === "`".code) {
+                quote = code;
+            } else if (code === "/".code) {
+                const after = end.next();
+                const marker = after === null ? null : after.code;
+                if (marker !== null && (marker === "/".code || marker === "*".code)) {
+                    this.keep(end, output);
+                    const long = marker === "*".code;
+                    if (long) output.put(" ");
+                    return new Note(long);
+                }
             }
-            end += 1;
+            end = advance(end, step);
         }
         this.rest(output);
         return new Program(quote);
@@ -221,10 +265,10 @@ class Walk {
 }
 
 // Copies a text without the comments of HTML and returns the place after it.
-export function follow(start: Place, text: string, output: mut<Builder>): Place {
+export function follow(start: Place, text: string, output: mut<Output>): Place {
     let walk = new Walk(text);
     let place: Place = start;
-    while (walk.at < length(text)) {
+    while (walk.at < text.end) {
         if (is<Outside>(place)) walk.rest(output);
         else if (is<Content>(place)) place = walk.content(output);
         else if (is<Tag>(place)) place = walk.tag(place.element, output);

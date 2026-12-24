@@ -1,29 +1,46 @@
-import { isDigit, isLetter } from "../characters.js";
-import { type Builder, builder, codeAt, finish, length, put, scalar, slice, startsAt, toInteger, toNumber } from "../native/text.js";
-import type { Source } from "../source.js";
+// Reads a data file's text by position and parses its numbers.
+import { isDigit, isLetter } from "../characters";
+import { readFloat, readInteger } from "../numbers";
+import type { Source } from "../source";
+
+function scalarText(code: uint32): string {
+    if (code === "\0".code) return "\uFFFD";
+    return string.fromCode(code) ?? "\uFFFD";
+}
 
 export class Cursor {
     readonly source: Source;
     readonly text: string;
-    position: uint32;
+    position: Position;
     strict: boolean;     // only the escapes of JSON
 
     constructor(source: Source) {
         this.source = source;
         this.text = source.text;
-        this.position = 0;
+        this.position = source.text.start;
         this.strict = false;
     }
 
-    code(): uint32 { return codeAt(this.text, this.position); }
-    done(): boolean { return this.position >= length(this.text); }
-    sees(part: string): boolean { return startsAt(this.text, part, this.position); }
+    code(): uint32 | null {
+        return this.position.code;
+    }
 
-    fail(message: string): never { this.source.fail(this.position, message); }
+    done(): boolean {
+        return this.position === this.text.end;
+    }
+
+    sees(part: string): boolean {
+        return this.position.after(part) !== null;
+    }
+
+    fail(message: string): never {
+        this.source.fail(this.position, message);
+    }
 
     take(this: mut<Cursor>, code: uint32): boolean {
-        if (this.code() !== code || this.done()) return false;
-        this.position += 1;
+        const current = this.position.code;
+        if (current === null || current !== code) return false;
+        this.step();
         return true;
     }
 
@@ -32,136 +49,216 @@ export class Cursor {
     }
 
     blanks(this: mut<Cursor>): void {
-        while (this.code() === 32 || this.code() === 9) this.position += 1;
+        while (true) {
+            if (!this.take(" ".code) && !this.take("\t".code)) return;
+        }
+    }
+
+    private step(this: mut<Cursor>): void {
+        const next = this.position.next();
+        if (next === null) return;
+        this.position = next;
     }
 
     private hex(this: mut<Cursor>, digits: uint32): uint32 {
         let value: uint32 = 0;
         for (let i: uint32 = 0; i < digits; i += 1) {
-            const code = this.code();
-            if (isDigit(code)) value = value * 16 + code - 48;
-            else if (code >= 65 && code <= 70) value = value * 16 + code - 55;
-            else if (code >= 97 && code <= 102) value = value * 16 + code - 87;
+            const code = this.position.code;
+            if (code === null) this.fail("Expected a hexadecimal digit");
+            if (isDigit(code)) value = value * 16 + code - "0".code;
+            else if (code >= "A".code && code <= "F".code) value = value * 16 + code - "A".code + 10;
+            else if (code >= "a".code && code <= "f".code) value = value * 16 + code - "a".code + 10;
             else this.fail("Expected a hexadecimal digit");
-            this.position += 1;
+            this.step();
         }
         return value;
     }
 
-    private escape(this: mut<Cursor>, output: mut<Builder>): void {
-        const code = this.code();
-        this.position += 1;
-        if (code === 110) put(output, "\n");
-        else if (code === 116) put(output, "\t");
-        else if (code === 114) put(output, "\r");
-        else if (code === 98) put(output, scalar(8));
-        else if (code === 102) put(output, scalar(12));
-        else if (code === 101 && !this.strict) put(output, scalar(27));
-        else if (code === 34 || code === 47 || code === 92) put(output, slice(this.text, this.position - 1, this.position));
-        else if (code === 120 && !this.strict) {
-            const value = this.hex(2);
-            put(output, scalar(value));
-        } else if (code === 85 && !this.strict) {
-            const value = this.hex(8);
-            put(output, scalar(value));
-        } else if (code === 117) {
-            const first = this.hex(4);
-            if (first >= 0xd800 && first < 0xdc00 && this.sees("\\u")) {
-                const back = this.position;
-                this.position += 2;
-                const second = this.hex(4);
-                if (second >= 0xdc00 && second < 0xe000) {
-                    put(output, scalar(0x10000 + (first - 0xd800) * 1024 + second - 0xdc00));
-                    return;
-                }
-                this.position = back;
-            }
-            put(output, scalar(first));
+    private escape(this: mut<Cursor>, output: mut<string[]>): void {
+        const code = this.position.code;
+        if (code === null) this.fail("Unknown escape");
+        const at = this.position;
+        this.step();
+        if (code === "n".code) output.add("\n");
+        else if (code === "t".code) output.add("\t");
+        else if (code === "r".code) output.add("\r");
+        else if (code === "b".code) output.add("\b");
+        else if (code === "f".code) output.add("\f");
+        else if (code === "e".code && !this.strict) output.add("\x1b");
+        else if (code === "\"".code || code === "/".code || code === "\\".code) {
+            output.add(this.text.slice(at, this.position));
+        } else if (code === "x".code && !this.strict) {
+            output.add(scalarText(this.hex(2)));
+        } else if (code === "U".code && !this.strict) {
+            output.add(scalarText(this.hex(8)));
+        } else if (code === "u".code) {
+            this.unicode(output);
         } else {
-            this.position -= 1;
+            this.position = at;
             this.fail("Unknown escape");
         }
     }
 
+    private unicode(this: mut<Cursor>, output: mut<string[]>): void {
+        const first = this.hex(4);
+        if (first >= 0xd800 && first < 0xdc00) {
+            const after = this.position.after("\\u");
+            if (after !== null) {
+                const back = this.position;
+                this.position = after;
+                const second = this.hex(4);
+                if (second >= 0xdc00 && second < 0xe000) {
+                    const code: uint32 = 0x10000 + (first - 0xd800) * 1024 + second - 0xdc00;
+                    output.add(scalarText(code));
+                    return;
+                }
+                this.position = back;
+            }
+        }
+        output.add(scalarText(first));
+    }
+
     // Reads a double quoted string on one line, after its opening quote.
     quoted(this: mut<Cursor>): string {
-        let output = builder();
+        let output: string[] = [];
         let start = this.position;
         while (true) {
-            const code = this.code();
-            if (this.done() || code < 32 && code !== 9) this.fail("The string has no closing quote");
-            if (code === 34) break;
-            this.position += 1;
-            if (code !== 92) continue;
-            put(output, slice(this.text, start, this.position - 1));
+            const code = this.position.code;
+            if (code === null) this.fail("The string has no closing quote");
+            if (code < " ".code && code !== "\t".code) this.fail("The string has no closing quote");
+            if (code === "\"".code) break;
+            const at = this.position;
+            this.step();
+            if (code !== "\\".code) continue;
+            output.add(this.text.slice(start, at));
             this.escape(output);
             start = this.position;
         }
-        put(output, slice(this.text, start, this.position));
-        this.position += 1;
-        return finish(output);
+        output.add(this.text.slice(start, this.position));
+        this.step();
+        return output.join("");
+    }
+
+    // Handles a backslash at the end of a line in a three quote string.
+    private continueLine(this: mut<Cursor>, output: mut<string[]>): void {
+        const back = this.position;
+        this.blanks();
+        this.take("\r".code);
+        if (this.take("\n".code)) {
+            while (true) {
+                const code = this.position.code;
+                if (code === null) return;
+                if (code !== " ".code && code !== "\t".code && code !== "\n".code && code !== "\r".code) return;
+                this.step();
+            }
+        } else {
+            this.position = back;
+            this.escape(output);
+        }
     }
 
     // The content of a TOML string in three quotes. A backslash at the end of
     // a line removes the line break and the space after it.
     block(this: mut<Cursor>, quote: uint32): string {
-        const mark = quote === 34 ? "\"\"\"" : "'''";
-        let output = builder();
-        if (this.code() === 13) this.position += 1;
-        if (this.code() === 10) this.position += 1;
+        const mark = quote === "\"".code ? "\"\"\"" : "'''";
+        let output: string[] = [];
+        this.take("\r".code);
+        this.take("\n".code);
         let start = this.position;
         while (true) {
-            if (this.done()) this.fail("The string has no closing quotes");
-            if (this.sees(mark) && codeAt(this.text, this.position + 3) !== quote) break;
-            const code = this.code();
-            this.position += 1;
-            if (code !== 92 || quote !== 34) continue;
-            put(output, slice(this.text, start, this.position - 1));
-            const back = this.position;
-            this.blanks();
-            if (this.code() === 13) this.position += 1;
-            if (this.code() === 10) {
-                while (this.code() === 32 || this.code() === 9 || this.code() === 10 || this.code() === 13) this.position += 1;
-            } else {
-                this.position = back;
-                this.escape(output);
+            const code = this.position.code;
+            if (code === null) this.fail("The string has no closing quotes");
+            const after = this.position.after(mark);
+            if (after !== null) {
+                const nextCode = after.code;
+                if (nextCode === null || nextCode !== quote) break;
             }
+            const at = this.position;
+            this.step();
+            if (code !== "\\".code || quote !== "\"".code) continue;
+            output.add(this.text.slice(start, at));
+            this.continueLine(output);
             start = this.position;
         }
-        put(output, slice(this.text, start, this.position));
-        this.position += 3;
-        return finish(output);
+        output.add(this.text.slice(start, this.position));
+        const closing = this.position.after(mark);
+        if (closing === null) this.fail("The string has no closing quotes");
+        this.position = closing;
+        return output.join("");
     }
 }
 
-function digits(text: string, start: uint32): uint32 {
-    let i = start;
-    while (isDigit(codeAt(text, i))) i += 1;
-    return i;
+function digits(start: Position): Position {
+    let at = start;
+    while (true) {
+        const code = at.code;
+        if (code === null || !isDigit(code)) return at;
+        const next = at.next();
+        if (next === null) return at;
+        at = next;
+    }
+}
+
+function fraction(at: Position): Position | null {
+    const start = at.next();
+    if (start === null) return null;
+    const end = digits(start);
+    return end === start ? null : end;
+}
+
+function exponent(at: Position): Position | null {
+    const afterExp = at.next();
+    if (afterExp === null) return null;
+    const sign = afterExp.code;
+    let start = afterExp;
+    if (sign !== null && (sign === "+".code || sign === "-".code)) {
+        const next = afterExp.next();
+        if (next === null) return null;
+        start = next;
+    }
+    const end = digits(start);
+    return end === start ? null : end;
 }
 
 // The number that all of a text spells, or null. JSON, TOML and YAML forbid
 // leading zeros.
 export function parseNumber(text: string): int64 | float64 | null {
-    const first = codeAt(text, 0);
-    const sign = first === 45 || first === 43 ? uint32(1) : uint32(0);
-    const mark = codeAt(text, 1);
-    if (first === 48 && (mark === 120 || mark === 111 || mark === 98)) return toInteger(text);
-    let i = digits(text, sign);
-    if (i === sign || (codeAt(text, sign) === 48 && i > sign + 1)) return null;
-    if (i === length(text)) return toInteger(text) ?? toNumber(text);
-    if (codeAt(text, i) === 46) {
-        const start = i + 1;
-        i = digits(text, start);
-        if (i === start) return null;
+    const first = text.start.code;
+    if (first === null) return null;
+    const markAt = text.start.next();
+    const mark = markAt === null ? null : markAt.code;
+    if (first === "0".code && mark !== null && (mark === "x".code || mark === "o".code || mark === "b".code)) {
+        return readInteger(text);
     }
-    if (codeAt(text, i) === 101 || codeAt(text, i) === 69) {
-        const next = codeAt(text, i + 1);
-        const start = next === 43 || next === 45 ? i + 2 : i + 1;
-        i = digits(text, start);
-        if (i === start) return null;
+    let at = text.start;
+    if (first === "-".code || first === "+".code) {
+        const next = at.next();
+        if (next === null) return null;
+        at = next;
     }
-    return i === length(text) ? toNumber(text) : null;
+    const firstDigit = at.code;
+    if (firstDigit === null) return null;
+    let i = digits(at);
+    if (i === at) return null;
+    const afterOne = at.next();
+    if (afterOne === null) return null;
+    if (firstDigit === "0".code && afterOne < i) return null;
+    if (i === text.end) return readInteger(text) ?? readFloat(text);
+    const dot = i.code;
+    if (dot !== null && dot === ".".code) {
+        const next = fraction(i);
+        if (next === null) return null;
+        i = next;
+    }
+    const exp = i.code;
+    if (exp !== null && (exp === "e".code || exp === "E".code)) {
+        const next = exponent(i);
+        if (next === null) return null;
+        i = next;
+    }
+    return i === text.end ? readFloat(text) : null;
 }
 
-export function isName(code: uint32): boolean { return isLetter(code) || isDigit(code) || code === 95 || code === 45; }
+export function isName(code: uint32): boolean {
+    return isLetter(code) || isDigit(code) || code === "_".code || code === "-".code;
+}
