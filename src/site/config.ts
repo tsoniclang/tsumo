@@ -138,7 +138,7 @@ function tableFrom(path: string): Shared<Table> {
 }
 
 // Settings come from one file, and from `config/_default`, where the name of a
-// file is the name of its setting.
+// file is the name of its setting. A folder without them is not a site.
 export function readConfig(request: Request): Config {
     let table = new Table(true);
     const folder = joinPath(request.source, "config/_default");
@@ -152,6 +152,9 @@ export function readConfig(request: Request): Config {
         }
     }
     const files = filesBelow(folder);
+    if (main === null && files.count === 0) {
+        throw new Error(`There is no site in ${request.source}: it has no hugo.toml and no config/_default`);
+    }
     for (let i: uint32 = 0; i < files.count; i += 1) {
         const name = files[i];
         const setting = withoutEnding(name);

@@ -59,6 +59,14 @@ test("old files go away unless they are to be kept", context => {
     assert.ok(!existsSync(join(path, "public/old.txt")));
 });
 
+test("a folder that is no site stays as it is", context => {
+    const path = newSite(context, { "public/app.js": "text" });
+    const result = run(path, []);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^There is no site in .*: it has no hugo\.toml and no config\/_default\n/);
+    assert.deepEqual(filesIn(path), ["public/app.js"]);
+});
+
 test("the destination cannot destroy the source", context => {
     const path = newSite(context, { ...site, "static/s.txt": "s" });
     for (const target of [".", "..", "content", "static/out", "layouts"]) {
