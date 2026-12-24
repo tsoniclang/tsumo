@@ -25,7 +25,7 @@ test("numbers and characters have the forms of Go", () => {
     const shown = number => { try { return run(`{{ ${number} }}`); } catch (error) { return /^page\.html:\d+:\d+: /.test(error.message) ? null : error.message; } };
     const plain = numbers.filter(row => !complex.includes(row));
     assert.deepEqual(plain.map(row => ({ number: row.number, output: shown(row.number) })), plain);
-    assert.equal(run("{{ add 1_0 0x10 }} {{ 1|add 0b11 }} {{ (1) }} {{ 'a' | printf \"%c\" }} {{ 1 -}}  "), "26 4 1 a 1");
+    assert.equal(run("{{ add 1_0 0x10 }} {{ 1|add 0b11 }} {{ (1) }} {{ 'a' | add 1 }} {{ 1 -}}  "), "26 4 1 98 1");
     assert.equal(run("{{ print 2500000.5 }} {{ slice 1e6 }} {{ jsonify 1e6 }} {{ upper 1e6 }} {{ delimit (slice 1e6 2.5) \" \" }}"),
         "2.5000005e&#43;06 [1e&#43;06] 1000000 1000000 1000000 2.5");
     assert.throws(() => run("{{ 1__0 }}"), { message: "page.html:1:4: This is not a number" });

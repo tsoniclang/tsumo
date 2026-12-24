@@ -192,7 +192,7 @@ function withoutLastZeros(digits: string): string {
     let end = digits.end;
     while (true) {
         const before = end.previous();
-        if (before === null || before.code !== '0'.code) return digits.slice(digits.start, end);
+        if (before === null || (before.code ?? 0) !== '0'.code) return digits.slice(digits.start, end);
         end = before;
     }
 }
