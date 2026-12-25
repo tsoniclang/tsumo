@@ -70,7 +70,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/data/toml.ts` | TOML documents: tables, keys and values |
 | `src/data/yaml.ts` | the lines and blocks of the part of YAML that settings and data files use |
 | `src/files/digests.ts` | digests of texts and files |
-| `src/files/files.ts` | files, folders and text on the disk |
+| `src/files/files.ts` | Files, folders and text on the disk. Check a root with `lstatSync`, then read each name and its kind together with `readdirEntriesSync`. Descend into folders and collect regular files. Refuse links and other kinds. `test/sites/site.test.mjs` checks links both at a root and below it. |
 | `src/files/paths.ts` | paths, with a slash between names on every system |
 | `src/format/addresses.ts` | the parts of an address, and the position where its query or fragment starts |
 | `src/format/escape.ts` | escaping values for each place in a template's output |
