@@ -9,7 +9,7 @@
     "url": "git+https://github.com/tsoniclang/tsumo.git"
   },
   "engines": {
-    "node": "^22.18.0 || ^24.24.0 || >=26.13.1"
+    "node": ">=26.13.1"
   },
   "bin": {
     "tsumo": "out/js/start.mjs"

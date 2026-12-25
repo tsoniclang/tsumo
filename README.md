@@ -11,8 +11,8 @@ it serves the preview and follows changes.
 
 ## Use
 
-Tsumo needs Node 22 from 22.18 on, Node 24 from 24.24 on, or Node 26.13.1 or
-later.
+Node 26 is supported from 26.13.1. Each later LTS line, starting with
+Node 28, is added after it passes the tests.
 
 ```sh
 npm install --global tsumo
