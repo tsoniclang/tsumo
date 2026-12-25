@@ -6,7 +6,7 @@ import {
     MakeDirectoryOptions,
     mkdirSync,
     readFileSync,
-    readdirSync,
+    readdirEntriesSync,
     statSync,
     writeFileSync
 } from "node:fs";
@@ -15,10 +15,10 @@ import { stderr } from "node:process";
 import { sortedPositions } from "../text/order";
 
 function collect(folder: string, prefix: string, files: mut<string[]>): void {
-    for (const name of readdirSync(folder)) {
+    for (const info of readdirEntriesSync(folder)) {
+        const name = info.name;
         const full = join(folder, name);
         const relative = prefix === "" ? name : `${prefix}/${name}`;
-        const info = lstatSync(full);
         if (info.isDirectory()) {
             collect(full, relative, files);
         } else if (info.isFile()) {

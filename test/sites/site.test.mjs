@@ -193,3 +193,12 @@ test("folders of a site cannot have links in them", async context => {
     symlinkSync("/etc", join(source, "static"));
     assert.throws(() => build(context, source), /has to be a folder/);
 });
+
+test("a link below a site folder is refused even when its target is a regular file", async context => {
+    const { symlinkSync } = await import("node:fs");
+    const source = folder(context);
+    writeFiles(source, plain);
+    writeFiles(source, { "content/a.md": "x", "static/example.txt": "a file" });
+    symlinkSync("example.txt", join(source, "static/alias.txt"));
+    assert.throws(() => build(context, source), /alias\.txt: only files and folders can be part of a site/);
+});
