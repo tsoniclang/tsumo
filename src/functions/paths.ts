@@ -1,7 +1,8 @@
 // Template functions for paths, addresses, queries and files of the site.
-import { pathEnd } from "../addresses";
+import { Address } from "../addresses";
+import { decodeUrl } from "../encoding";
 import { isFile, readText } from "../files";
-import { endingOf, endsWith, folderOf, follow, joinPath, lastName, withoutEnding } from "../paths";
+import { cleanPath, endsWith, follow, joinPath, lastName } from "../paths";
 import { encodeAddress } from "../template/escape";
 import { Entry, type Operations } from "../template/operations";
 import type { Arguments } from "../template/run";
@@ -9,79 +10,85 @@ import { textOf } from "../template/show";
 import { Table, tableOf, type Value } from "../template/value";
 import { replaceText } from "./text";
 
-function joined(input: Arguments): string {
-    let parts: string[] = [];
-    for (let i: uint32 = 0; i < input.size(); i += 1) {
-        const part = input.text(i);
-        if (part === "") continue;
-        if (i !== 0) parts.add("/");
-        parts.add(part);
-    }
-    return cleaned(parts.join(""));
+function joined(parts: string[]): string {
+    let names: string[] = [];
+    for (const part of parts) if (part !== "") names.add(part);
+    return names.count === 0 ? "" : cleanPath(names.join("/"));
 }
 
-function cleaned(path: string): string {
-    const whole = path.start.after("/") !== null;
-    const inner = follow("", path) ?? path;
-    return whole ? "/" + inner : inner === "" ? "." : inner;
+function textsOf(input: Arguments): string[] {
+    let texts: string[] = [];
+    for (let i: uint32 = 0; i < input.size(); i += 1) texts.add(input.text(i));
+    return move(texts);
 }
 
 function folder(path: string): string {
-    const outer = folderOf(path);
-    const whole = path.start.after("/") !== null;
-    return outer !== "" ? outer : (whole ? "/" : ".");
+    const slash = path.findLast("/");
+    const after = slash === null ? null : slash.after("/");
+    return cleanPath(after === null ? "" : path.slice(path.start, after));
 }
 
-function ending(path: string): string {
-    const name = endingOf(path);
-    return name === "" ? "" : "." + name;
-}
-
-function joinedAddress(input: mut<Arguments>): Value {
-    const first = input.text(0);
-    const scheme = first.find("://");
-    if (scheme === null) return joined(input);
-    const rest = scheme.after("://");
-    if (rest === null) return joined(input);
-    let parts: string[] = [];
-    parts.add(first.slice(rest));
-    for (let i: uint32 = 1; i < input.size(); i += 1) {
-        parts.add("/");
-        parts.add(input.text(i));
+function base(path: string): string {
+    if (path === "") return ".";
+    let end = path.end;
+    while (true) {
+        const before = end.previous();
+        if (before === null) return "/";
+        if ((before.code ?? 0) !== "/".code) break;
+        end = before;
     }
-    const text = parts.join("");
-    const path = first.slice(first.start, rest) + (follow("", text) ?? text);
-    const last = input.text(input.size() - 1);
-    return endsWith(last, "/") ? path + "/" : path;
+    return lastName(path.slice(path.start, end));
+}
+
+// The last dot of a path and what follows it, unless a slash follows.
+function ending(path: string): string {
+    const name = lastName(path);
+    const dot = name.findLast(".");
+    return dot === null ? "" : name.slice(dot);
+}
+
+function baseName(path: string): string {
+    const name = base(path);
+    const end = ending(path);
+    const dot = end === "" ? null : name.findLast(".");
+    return dot === null ? name : name.slice(name.start, dot);
+}
+
+// The parts go behind the path of the address, and its query and fragment stay behind them.
+function joinedAddress(input: mut<Arguments>): Value {
+    const text = input.text(0);
+    const address = new Address(text);
+    if (address.opaque !== "") return text;
+    // A relative path is joined as if it had a slash, so no `..` leads out of it.
+    const relative = !address.path.startsWith("/");
+    let parts = textsOf(input);
+    parts[0] = relative ? "/" + address.path : address.path;
+    const whole = joined(parts);
+    let path = relative ? whole.slice(whole.start.after("/") ?? whole.start) : whole;
+    if (endsWith(parts[parts.count - 1], "/") && !endsWith(path, "/")) path = path + "/";
+    if (relative && address.front !== "" && path !== "" && !path.startsWith("/")) path = "/" + path;
+    if (decodeUrl(path) === null) input.fail("the address has a wrong escape");
+    const kept = encodeAddress(path, true, true).split("?").join("%3F").split("#").join("%23");
+    return address.front + kept + address.back;
 }
 
 function parsed(input: mut<Arguments>): Value {
-    const address = input.text(0);
-    const end = pathEnd(address);
-    const mark = address.find("#");
-    const colon = address.find(":");
-    const firstSlash = address.find("/") ?? end;
-    const absolute = colon !== null && colon !== address.start && firstSlash > colon && colon < end;
-    const start = absolute && colon !== null ? (colon.after(":") ?? address.start) : address.start;
-    const afterHost = start.after("//");
-    const slash = afterHost !== null ? address.find("/", afterHost) : start;
-    const path = slash === null || slash > end ? end : slash;
-    const host = afterHost !== null ? address.slice(afterHost, path) : "";
-    const port = host.find(":");
-    const queryStart = (end.code ?? 0) === "?".code ? end.after("?") : null;
-    const query = queryStart === null ? "" : address.slice(queryStart, mark ?? address.end);
+    const text = input.text(0);
+    const address = new Address(text);
+    const path = decodeUrl(address.path);
+    const fragment = decodeUrl(address.fragment);
+    if (path === null || fragment === null) input.fail("the address has a wrong escape");
     let table = new Table(false);
-    table.set("IsAbs", absolute);
-    table.set("Scheme", absolute && colon !== null ? address.slice(address.start, colon) : "");
-    table.set("Host", host);
-    table.set("Hostname", host.slice(host.start, port ?? host.end));
-    const portStart = port === null ? null : port.after(":");
-    table.set("Port", portStart === null ? "" : host.slice(portStart));
-    table.set("Path", address.slice(path, end));
-    table.set("RawQuery", query);
-    const markStart = mark === null ? null : mark.after("#");
-    table.set("Fragment", markStart === null ? "" : address.slice(markStart));
-    table.set("String", address);
+    table.set("IsAbs", address.scheme !== "");
+    table.set("Scheme", address.scheme);
+    table.set("Opaque", address.opaque);
+    table.set("Host", address.host);
+    table.set("Hostname", address.hostName());
+    table.set("Port", address.port());
+    table.set("Path", path);
+    table.set("RawQuery", address.query);
+    table.set("Fragment", fragment);
+    table.set("String", text);
     return tableOf(move(table));
 }
 
@@ -129,11 +136,10 @@ function readFile(input: mut<Arguments>): Value {
 }
 
 export function addPaths(operations: mut<Operations>, many: uint32): void {
-    operations.entries.add(new Entry("path.Join", 1, many, (input: mut<Arguments>): Value => joined(input)));
-    operations.entries.add(new Entry("path.Clean", 1, 1, (input: mut<Arguments>): Value => cleaned(input.text(0))));
-    operations.entries.add(new Entry("path.Base", 1, 1, (input: mut<Arguments>): Value => lastName(input.text(0))));
-    operations.entries.add(new Entry("path.BaseName", 1, 1,
-        (input: mut<Arguments>): Value => withoutEnding(lastName(input.text(0)))));
+    operations.entries.add(new Entry("path.Join", 1, many, (input: mut<Arguments>): Value => joined(textsOf(input))));
+    operations.entries.add(new Entry("path.Clean", 1, 1, (input: mut<Arguments>): Value => cleanPath(input.text(0))));
+    operations.entries.add(new Entry("path.Base", 1, 1, (input: mut<Arguments>): Value => base(input.text(0))));
+    operations.entries.add(new Entry("path.BaseName", 1, 1, (input: mut<Arguments>): Value => baseName(input.text(0))));
     operations.entries.add(new Entry("path.Dir", 1, 1, (input: mut<Arguments>): Value => folder(input.text(0))));
     operations.entries.add(new Entry("path.Ext", 1, 1, (input: mut<Arguments>): Value => ending(input.text(0))));
     operations.entries.add(new Entry("urls.JoinPath", 1, many, joinedAddress));

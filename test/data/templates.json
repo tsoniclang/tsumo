@@ -184,6 +184,128 @@
   {
    "template": "<a href=\"{{ \"/x/\" }}{{ \"y z\" }}\">k</a><a href='{{ \"a'b\" }}'>l</a><a href=\"{{ \"?a=b&c=d\" }}&e={{ \"f&g\" }}\">m</a><a HREF=\"{{ \"x y\" }}\">n</a>",
    "output": "<a href=\"/x/y%20z\">k</a><a href='a%27b'>l</a><a href=\"?a=b&amp;c=d&e=f&amp;g\">m</a><a HREF=\"x%20y\">n</a>"
+  },
+  {
+   "template": "{{ path.Join \"\" \"a\" }}|{{ path.Join \"a\" \"\" \"b\" }}|{{ path.Join \"\" \"\" }}|{{ path.Join \"/\" \"a\" }}|{{ path.Join \"a/\" \"/b\" }}|{{ path.Join \"a\" \"../../b\" }}|{{ path.Join \"../a\" \"b\" }}|{{ path.Join \"/..\" \"a\" }}|{{ path.Join \"a\" \"b/\" }}",
+   "output": "a|a/b||/a|a/b|../b|../a/b|/a|a/b"
+  },
+  {
+   "template": "{{ path.Clean \"../a/./b\" }}|{{ path.Clean \"a/../..\" }}|{{ path.Clean \"\" }}|{{ path.Clean \"/\" }}|{{ path.Clean \"//a//b/\" }}|{{ path.Clean \"a/b/..\" }}|{{ path.Clean \"/../a\" }}|{{ path.Clean \"./a\" }}|{{ path.Clean \"..\" }}|{{ path.Clean \"a/../../b\" }}|{{ path.Clean \"/a/../..\" }}",
+   "output": "../a/b|..|.|/|/a/b|a|/a|a|..|../b|/"
+  },
+  {
+   "template": "{{ path.Dir \"a/../b\" }}|{{ path.Dir \"a/b\" }}|{{ path.Dir \"/a\" }}|{{ path.Dir \"a\" }}|{{ path.Dir \"\" }}|{{ path.Dir \"a/b/\" }}|{{ path.Dir \"/\" }}|{{ path.Dir \"../a\" }}|{{ path.Dir \"a//b\" }}|{{ path.Dir \"/a/b/../c\" }}|{{ path.Dir \"../../a\" }}",
+   "output": ".|a|/|.|.|a/b|/|..|a|/a|../.."
+  },
+  {
+   "template": "{{ path.Base \"a/b/\" }}|{{ path.Base \"\" }}|{{ path.Base \"/\" }}|{{ path.Base \"//\" }}|{{ path.Base \"a/b.txt\" }}|{{ path.Base \"a/b.txt/\" }}|{{ path.Base \".x\" }}|{{ path.Base \"a.b/c\" }}|{{ path.Base \"a.\" }}|{{ path.Base \"a.tar.gz\" }}|{{ path.Base \"a/.x\" }}",
+   "output": "b|.|/|/|b.txt|b.txt|.x|c|a.|a.tar.gz|.x"
+  },
+  {
+   "template": "{{ path.BaseName \"a/b/\" }}|{{ path.BaseName \"\" }}|{{ path.BaseName \"/\" }}|{{ path.BaseName \"//\" }}|{{ path.BaseName \"a/b.txt\" }}|{{ path.BaseName \"a/b.txt/\" }}|{{ path.BaseName \".x\" }}|{{ path.BaseName \"a.b/c\" }}|{{ path.BaseName \"a.\" }}|{{ path.BaseName \"a.tar.gz\" }}|{{ path.BaseName \"a/.x\" }}",
+   "output": "b|.|/|/|b|b.txt||c|a|a.tar|"
+  },
+  {
+   "template": "{{ path.Ext \"a/b/\" }}|{{ path.Ext \"\" }}|{{ path.Ext \"/\" }}|{{ path.Ext \"//\" }}|{{ path.Ext \"a/b.txt\" }}|{{ path.Ext \"a/b.txt/\" }}|{{ path.Ext \".x\" }}|{{ path.Ext \"a.b/c\" }}|{{ path.Ext \"a.\" }}|{{ path.Ext \"a.tar.gz\" }}|{{ path.Ext \"a/.x\" }}",
+   "output": "||||.txt||.x||.|.gz|.x"
+  },
+  {
+   "template": "{{ urls.JoinPath \"https://example.com\" \"../page\" }}|{{ urls.JoinPath \"https://example.com/a?x=1\" \"b\" }}|{{ urls.JoinPath \"https://example.com/a#f\" \"b\" }}|{{ urls.JoinPath \"https://example.com/\" \"a\" \"b/\" }}|{{ urls.JoinPath \"https://example.com\" }}|{{ urls.JoinPath \"https://example.com/a/\" \"../b\" }}|{{ urls.JoinPath \"https://example.com/a\" \"../../b\" }}|{{ urls.JoinPath \"https://example.com\" \"\" }}|{{ urls.JoinPath \"https://example.com/a/\" \"\" }}|{{ urls.JoinPath \"https://example.com/a\" \"/\" }}",
+   "output": "https://example.com/page|https://example.com/a/b?x=1|https://example.com/a/b#f|https://example.com/a/b/|https://example.com/|https://example.com/b|https://example.com/b|https://example.com|https://example.com/a|https://example.com/a/"
+  },
+  {
+   "template": "{{ urls.JoinPath \"\" \"a\" }}|{{ urls.JoinPath \"a\" \"../../b\" }}|{{ urls.JoinPath \"/a\" \"../../b\" }}|{{ urls.JoinPath \"a\" \"b/\" }}|{{ urls.JoinPath \"\" \"\" }}|{{ urls.JoinPath \"../a\" \"b\" }}|{{ urls.JoinPath \"//example.com/a\" \"b\" }}|{{ urls.JoinPath \"mailto:a@b.c\" \"d\" }}|{{ urls.JoinPath \"https://u:p@example.com:80/a\" \"./b/.\" }}|{{ urls.JoinPath \"https://[::1]:80/a\" \"b\" }}|{{ urls.JoinPath \"?a=1\" \"b\" }}",
+   "output": "a|b|/b|a/b/||a/b|//example.com/a/b|mailto:a@b.c|https://u:p@example.com:80/a/b|https://[::1]:80/a/b|b?a=1"
+  },
+  {
+   "template": "{{ urls.JoinPath \"https://example.com/a\" \"b c\" }}|{{ urls.JoinPath \"https://example.com/a%20b\" \"c\" }}|{{ urls.JoinPath \"https://example.com/é\" \"c\" }}|{{ urls.JoinPath \"https://example.com/a\" \"b?x=1\" }}|{{ urls.JoinPath \"https://example.com/a\" \"b#c\" }}|{{ urls.JoinPath \"https://example.com/a\" \"b%20c\" }}",
+   "output": "https://example.com/a/b%20c|https://example.com/a%20b/c|https://example.com/%C3%A9/c|https://example.com/a/b%3Fx=1|https://example.com/a/b%23c|https://example.com/a/b%20c"
+  },
+  {
+   "template": "{{ with urls.Parse \"https://[2001:db8::1]:8080/page\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|https||[2001:db8::1]:8080|2001:db8::1|8080|/page||"
+  },
+  {
+   "template": "{{ with urls.Parse \"https://[::1]/p\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|https||[::1]|::1||/p||"
+  },
+  {
+   "template": "{{ with urls.Parse \"https://example.com:8080/a%20b?c=%20d#e%20f\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|https||example.com:8080|example.com|8080|/a b|c=%20d|e f"
+  },
+  {
+   "template": "{{ with urls.Parse \"https://u:p@example.com:80/a?b=c#d?e\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|https||example.com:80|example.com|80|/a|b=c|d?e"
+  },
+  {
+   "template": "{{ with urls.Parse \"mailto:a@b.c?subject=x\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|mailto|a@b.c|||||subject=x|"
+  },
+  {
+   "template": "{{ with urls.Parse \"HTTPS://Example.com\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|https||Example.com|Example.com||||"
+  },
+  {
+   "template": "{{ with urls.Parse \"//example.com/x\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "false|||example.com|example.com||/x||"
+  },
+  {
+   "template": "{{ with urls.Parse \"a/b:c\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "false||||||a/b:c||"
+  },
+  {
+   "template": "{{ with urls.Parse \"#f\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "false||||||||f"
+  },
+  {
+   "template": "{{ with urls.Parse \"?q=1\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "false|||||||q=1|"
+  },
+  {
+   "template": "{{ with urls.Parse \"https:///a\" }}{{ .IsAbs }}|{{ .Scheme }}|{{ .Opaque }}|{{ .Host }}|{{ .Hostname }}|{{ .Port }}|{{ .Path }}|{{ .RawQuery }}|{{ .Fragment }}{{ end }}",
+   "output": "true|https|||||/a||"
+  },
+  {
+   "template": "{{ or true (div 1 0) }}|{{ 5 | or 0 }}|{{ 5 | and 3 }}|{{ print \"a\" | or \"\" \"b\" }}|{{ 0 | or 0 \"x\" }}|{{ 1 | or | print }}|{{ 1 | add (2 | add 3) | add (4 | mul 5 | sub 7) }}",
+   "output": "true|5|5|b|x|1|-7"
+  },
+  {
+   "template": "{{ $s := newScratch }}{{ $s.Set \"a\" 1 }}{{ $s.Get \"a\" | print ($s.Set \"a\" 2) ($s.Get \"a\") }}",
+   "output": "2 1"
+  },
+  {
+   "template": "{{ $x := 1 }}{{ range $x = slice }}a{{ end }}{{ $x }}|{{ range $x = slice 4 5 }}{{ end }}{{ $x }}",
+   "output": "[]|5"
+  },
+  {
+   "template": "{{ \"a\\ab\" | jsonify }}{{ \"a\\vb\" | jsonify }}{{ \"\\u00e9\\x41\\U0001F600\" }}",
+   "output": "\"a\\u0007b\"\"a\\u000bb\"éA😀"
+  },
+  {
+   "template": "{{ range -1 }}x{{ else }}empty{{ end }}|{{ range 0 }}x{{ else }}empty{{ end }}|{{ range 2 }}{{ . }}{{ else }}empty{{ end }}|{{ range $i := -2 }}x{{ else }}{{ $i }}{{ end }}|{{ range (index dict \"nope\") }}x{{ else }}empty{{ end }}|{{ range dict }}x{{ else }}empty{{ end }}",
+   "output": "empty|empty|01|-2|empty|empty"
+  },
+  {
+   "template": "{{ if true }}{{ $a := 5 }}{{ end }}{{ range $v := slice }}a{{ else }}{{ $v }}{{ end }}|{{ range $k, $v := slice }}a{{ else }}{{ $k }}{{ $v }}{{ end }}|{{ range $k, $v := dict }}a{{ else }}{{ $k }}{{ $v }}{{ end }}|{{ range $v := (index dict \"nope\") }}a{{ else }}{{ $v | jsonify }}{{ end }}",
+   "output": "[]|[][]|map[]map[]|null"
   }
+ ],
+ "refused": [
+  "{{ div 1 0 | or true }}",
+  "{{ div 1 0 | and false }}",
+  "{{ if (div 1 0 | or true) }}a{{ end }}",
+  "{{ div 1 0 | add 1 | or true }}",
+  "{{ errorf \"x\" | or true }}",
+  "{{ add 1 (or 0 (div 1 0)) }}",
+  "{{ $s := \"\" }}{{ range $s }}x{{ else }}empty{{ end }}",
+  "{{ range false }}x{{ else }}empty{{ end }}",
+  "{{ range 0.0 }}x{{ else }}empty{{ end }}",
+  "{{ range 1.5 }}x{{ end }}",
+  "{{ urls.JoinPath \"https://example.com/a%zz\" \"b\" }}",
+  "{{ urls.Parse \"/a%zz\" }}",
+  "{{ urls.Parse \"/a#%z\" }}",
+  "{{ \"a\\/b\" }}",
+  "{{ \"a\\eb\" }}",
+  "{{ \"\\ud83d\\ude00\" }}"
  ]
 }

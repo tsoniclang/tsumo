@@ -1,5 +1,5 @@
 // Reading page settings and the pages of a site.
-import { Cursor } from "../data/cursor";
+import { Cursor, Json } from "../data/cursor";
 import { readJson } from "../data/json";
 import { flagIn, folded, integerIn, parseData, textIn, timeIn } from "../data/read";
 import { compareNames } from "../order";
@@ -80,7 +80,7 @@ export function readFront(source: Source): Front {
         }
     }
     if (text.startsWith("{") && !text.startsWith("{{")) {
-        let cursor = new Cursor(source);
+        let cursor = new Cursor(source, new Json());
         const value = readJson(cursor);
         return frontOf(value, source, cursor.position);
     }

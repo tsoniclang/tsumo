@@ -33,6 +33,25 @@ export function percentEncode(text: string): string {
     return parts.join("");
 }
 
+// The text that percent escapes stand for. Null if one of them has no two digits, or if the bytes are no text.
+export function decodeUrl(text: string): string | null {
+    const data = text.toBytes();
+    let bytes: uint8[] = [];
+    for (let i: uint32 = 0; i < data.count; i += 1) {
+        if (uint32(data[i]) !== "%".code) {
+            bytes.add(data[i]);
+            continue;
+        }
+        if (i + 2 >= data.count) return null;
+        const high = hexValue(uint32(data[i + 1]));
+        const low = hexValue(uint32(data[i + 2]));
+        if (high > 15 || low > 15) return null;
+        bytes.add(uint8(high * 16 + low));
+        i += 2;
+    }
+    return string.fromBytes(bytes);
+}
+
 export function encodeBase64(data: Slice<uint8>): string {
     let parts: string[] = [];
     for (let i: uint32 = 0; i < data.count; i += 3) {

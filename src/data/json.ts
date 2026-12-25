@@ -1,7 +1,7 @@
 // Reads JSON values into template values.
 import type { Source } from "../source";
 import { itemsOf, Table, tableOf, type Value } from "../template/value";
-import { Cursor, parseNumber } from "./cursor";
+import { Cursor, Json, parseNumber } from "./cursor";
 
 function advance(cursor: mut<Cursor>): void {
     const next = cursor.position.next();
@@ -85,13 +85,11 @@ function readValue(cursor: mut<Cursor>, depth: uint32): Value {
 }
 
 export function readJson(cursor: mut<Cursor>): Value {
-    cursor.strict = true;
     return readValue(cursor, 0);
 }
 
 export function parseJson(source: Source): Value {
-    let cursor = new Cursor(source);
-    cursor.strict = true;
+    let cursor = new Cursor(source, new Json());
     const value = readValue(cursor, 0);
     space(cursor);
     if (!cursor.done()) cursor.fail("Unexpected text after the value");

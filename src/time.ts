@@ -502,6 +502,38 @@ function readOffset(reader: mut<TimeReader>): int64 | null {
     return offset;
 }
 
+class Clock implements ImplicitlyCopyable {
+    readonly seconds: int64;
+    readonly nanoseconds: int64;
+
+    constructor(seconds: int64, nanoseconds: int64) {
+        this.seconds = seconds;
+        this.nanoseconds = nanoseconds;
+    }
+}
+
+// Reads hours and minutes, and seconds with a fraction if there are any.
+function readClock(reader: mut<TimeReader>, hourDigits: uint32): Clock | null {
+    const hour = reader.number(hourDigits, 2);
+    if (hour === null || hour > 23 || !reader.take(':'.code)) return null;
+    const minute = reader.number(2, 2);
+    if (minute === null || minute > 59) return null;
+    const seconds = hour * 3600 + minute * 60;
+    if (!reader.take(':'.code)) return new Clock(seconds, 0);
+    const second = reader.number(2, 2);
+    if (second === null || second > 60) return null;
+    if (!reader.take('.'.code)) return new Clock(seconds + second, 0);
+    const fraction = readFraction(reader);
+    return fraction === null ? null : new Clock(seconds + second, fraction);
+}
+
+// A time of a day without a date, written with its seconds, or null.
+export function parseClock(text: string): string | null {
+    let reader = new TimeReader(text);
+    if (readClock(reader, 2) === null || reader.position !== text.end) return null;
+    return text.characterCount === 5 ? text + ':00' : text;
+}
+
 export function parseTime(text: string): Moment | null {
     let reader = new TimeReader(text);
     const year = reader.number(4, 4);
@@ -512,27 +544,13 @@ export function parseTime(text: string): Moment | null {
     if (day === null || month < 1 || month > 12 || day < 1 || day > monthLength(year, month)) {
         return null;
     }
-    let seconds = dayNumber(year, month, day) * daySeconds;
-    if (reader.position === text.end) return new Moment(seconds, 0, 0);
+    const midnight = dayNumber(year, month, day) * daySeconds;
+    if (reader.position === text.end) return new Moment(midnight, 0, 0);
     if (!reader.take('T'.code) && !reader.take('t'.code) && !reader.take(' '.code)) return null;
-    const hour = reader.number(1, 2);
-    if (hour === null || hour > 23 || !reader.take(':'.code)) return null;
-    const minute = reader.number(2, 2);
-    if (minute === null || minute > 59) return null;
-    seconds += hour * 3600 + minute * 60;
-    let nanoseconds: int64 = 0;
-    if (reader.take(':'.code)) {
-        const second = reader.number(2, 2);
-        if (second === null || second > 60) return null;
-        seconds += second;
-        if (reader.take('.'.code)) {
-            const fraction = readFraction(reader);
-            if (fraction === null) return null;
-            nanoseconds = fraction;
-        }
-    }
+    const clock = readClock(reader, 1);
+    if (clock === null) return null;
     const offset = readOffset(reader);
     if (offset === null) return null;
     if (reader.position !== text.end && text.slice(reader.position).lower() !== 'utc') return null;
-    return new Moment(seconds - offset, nanoseconds, offset);
+    return new Moment(midnight + clock.seconds - offset, clock.nanoseconds, offset);
 }

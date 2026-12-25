@@ -151,7 +151,7 @@ export class Arguments {
 
 export function asFloat(value: int64 | float64): float64 { return is<int64>(value) ? float64(value) : value; }
 
-export type Expression = Constant | Dot | Variable | Call | Member | Choice;
+export type Expression = Constant | Dot | Variable | Call | Member | Choice | Pipe;
 
 export function evaluate(expression: Expression, dot: Value, frame: mut<Frame>): Value {
     if (is<Constant>(expression)) return copy(expression.value);
@@ -159,6 +159,7 @@ export function evaluate(expression: Expression, dot: Value, frame: mut<Frame>):
     if (is<Variable>(expression)) return copy(frame.slots[expression.slot]);
     if (is<Call>(expression)) return expression.evaluate(dot, frame);
     if (is<Member>(expression)) return expression.evaluate(dot, frame);
+    if (is<Choice>(expression)) return expression.evaluate(dot, frame);
     return expression.evaluate(dot, frame);
 }
 
@@ -244,6 +245,26 @@ export class Choice {
             if (truth(value) === this.stop) return move(value);
         }
         return evaluate(this.inputs[last], dot, frame);
+    }
+}
+
+// `a | b | c`. Each command ends before the next one starts, which reads the value of the one before it from the slot.
+export class Pipe {
+    readonly commands: Expression[];
+    readonly slot: uint32;
+
+    constructor(commands: owned<Expression[]>, slot: uint32) {
+        this.commands = move(commands);
+        this.slot = slot;
+    }
+
+    evaluate(dot: Value, frame: mut<Frame>): Value {
+        const last = this.commands.count - 1;
+        for (let i: uint32 = 0; i < last; i += 1) {
+            const value = evaluate(this.commands[i], dot, frame);
+            frame.set(this.slot, move(value));
+        }
+        return evaluate(this.commands[last], dot, frame);
     }
 }
 
@@ -423,11 +444,18 @@ export class Range {
 
     run(dot: Value, frame: mut<Frame>): Exit {
         const source = evaluate(this.source, dot, frame);
-        if (!truth(source)) return runAll(this.otherwise, dot, frame);
-        if (is<Shared<Items>>(source)) return this.runItems(source, frame);
-        if (is<Shared<Table>>(source)) return this.runTable(source, frame);
-        if (is<int64>(source)) return this.runCount(source, frame);
-        frame.fail(this.position, `range cannot go over a ${typeName(source)}`);
+        const keySlot = this.keySlot;
+        const valueSlot = this.valueSlot;
+        if (keySlot !== null) frame.set(keySlot, copy(source));
+        if (valueSlot !== null) frame.set(valueSlot, copy(source));
+        if (is<Shared<Items>>(source)) {
+            if (source.value.values.count !== 0) return this.runItems(source, frame);
+        } else if (is<Shared<Table>>(source)) {
+            if (source.value.size() !== 0) return this.runTable(source, frame);
+        } else if (is<int64>(source)) {
+            if (source > 0) return this.runCount(source, frame);
+        } else if (source !== null) frame.fail(this.position, `range cannot go over a ${typeName(source)}`);
+        return runAll(this.otherwise, dot, frame);
     }
 }
 
