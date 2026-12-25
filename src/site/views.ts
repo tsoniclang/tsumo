@@ -542,7 +542,6 @@ class SiteView implements Subject {
         if (name === "Copyright") return library.config.copyright;
         if (name === "Params") return copy(library.config.params);
         if (name === "Param") return settingOf(library.config.params.value, input.text(0));
-        if (name === "Data") return copy(library.data);
         if (name === "Home") return pageValue(this.book, home);
         if (name === "Pages" || name === "AllPages") return pagesOf(this.book, library.order, every);
         if (name === "RegularPages") return pagesOf(this.book, library.order, regular);

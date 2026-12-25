@@ -38,6 +38,13 @@ test("settings mean the same in YAML, TOML and JSON", context => {
     assert.equal(made["j/index.html"], made["y/index.html"]);
 });
 
+test("hugo.Data gives the data files and the removed .Site.Data fails", context => {
+    const files = { "data/fruit.toml": 'name = "pear"' };
+    const render = layout => page(context, "text", { ...files, "layouts/all.html": layout });
+    assert.equal(render("{{ hugo.Data.fruit.name }}"), "pear");
+    assert.throws(() => render("{{ .Site.Data.fruit.name }}"), /Data: there is no such member of a site/);
+});
+
 test("drafts, future and expired pages need a request", context => {
     const files = { ...plain, "content/d.md": "---\ndraft: true\n---\nx", "content/f.md": "---\ndate: 2030-01-01\n---\nx", "content/n.md": "x",
         "content/e.md": "---\nexpiryDate: 2020-01-01\n---\nx" };
