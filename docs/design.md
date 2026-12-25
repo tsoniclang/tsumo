@@ -48,7 +48,7 @@ Each module can import the listed modules, and only their public files. The grap
 
 Folders have at most 20 units directly in them, preferably no more than 15. Each file and its companions of the same name form a unit. Three files with the same first word before a hyphen become a folder of that name. The five names `render-blockquote.html`, `render-codeblock.html`, `render-heading.html`, `render-image.html` and `render-link.html` are fixed by Hugo at `test/sites/features/site/layouts/_markup`. This one folder must contain exactly those five files. Source and test code have a limit of 600 lines per file.
 
-A folder has one subject. The names `internal`, `misc`, `common` and `helpers` cannot identify it. Only test tools use `support`. No file lies directly in `test`. The structure test reads this map and checks the paths in both directions, the limits and each import between modules, including types. The root file `tsonic.json` names the target and main module. The standard layouts are in `layouts` and the two demonstration sites in `examples`.
+A folder has one subject. The names `internal`, `misc`, `common` and `helpers` cannot identify it. Only test tools use `support`. No file lies directly in `test`. The structure test reads this map and checks the paths in both directions, the limits and each import between modules, including types and paths quoted with single or double quotes. The paths of site modules are checked like all other source paths. The root file `tsonic.json` names the target and main module. The standard layouts are in `layouts` and the two demonstration sites in `examples`.
 
 | File | Responsibility |
 | --- | --- |
