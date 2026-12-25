@@ -1,6 +1,6 @@
 // A cursor in the current line, where a tab reaches the next multiple of four columns.
-import { isBlank } from "../characters";
-import { Output } from "../output";
+import { isBlank } from "../text/characters";
+import { Output } from "../text/output";
 
 export class Cursor {
     line: string;

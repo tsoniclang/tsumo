@@ -3,12 +3,12 @@ import { existsSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { exit, stdout } from "node:process";
 import { folded, readData, textIn } from "../data/read";
-import { bytesOfHex } from "../encoding";
-import { isFile, readText, report } from "../files";
+import { bytesOfHex } from "../text/encoding";
+import { isFile, readText, report } from "../files/files";
 import { basePath } from "../functions/address";
-import type { Request } from "../site/config";
+import type { Request } from "../site/pages/config";
 import { documentsFile } from "../site/documents";
-import type { Items, Table } from "../template/value";
+import type { Items, Table } from "../values/value";
 import { buildInto, inside } from "./build";
 import { announce, follow, later, listen, sendFile, sendText } from "./web";
 

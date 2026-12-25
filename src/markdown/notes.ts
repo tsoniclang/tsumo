@@ -1,5 +1,5 @@
 // Footnote labels, their definitions, and the notes a text refers to.
-import { isWhite } from "../characters";
+import { isWhite } from "../text/characters";
 import { foldLabel } from "./references";
 
 export function isNoteLabel(label: string): boolean {

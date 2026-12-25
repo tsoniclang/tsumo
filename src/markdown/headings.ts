@@ -1,6 +1,6 @@
 // Heading ids and explicit heading names.
 
-import { isDigit, isLetter, isPunctuation, isSpace, isWhite, trimEnd } from "../characters";
+import { isDigit, isLetter, isPunctuation, isSpace, isWhite, trimEnd } from "../text/characters";
 
 // The name of a heading in an address: its letters and digits in lower case,
 // with a hyphen for every space.

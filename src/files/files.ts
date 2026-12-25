@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { stderr } from "node:process";
-import { sortedPositions } from "./order";
+import { sortedPositions } from "../text/order";
 
 function collect(folder: string, prefix: string, files: mut<string[]>): void {
     for (const name of readdirSync(folder)) {

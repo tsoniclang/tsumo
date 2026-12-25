@@ -1,13 +1,13 @@
 // Equality and ordering of template values, and the comparisons that templates can call.
-import type { Resource } from "../assets/resource";
-import { readFloat } from "../numbers";
-import { Entry, type Operations } from "../template/operations";
-import { asFloat } from "../template/run";
-import type { Arguments } from "../template/run";
-import { show } from "../template/show";
-import { Named, truth } from "../template/value";
-import type { Items, SafeText, Subject, Table, Value } from "../template/value";
-import { Moment } from "../time";
+import type { Resource } from "../../assets/resource";
+import { readFloat } from "../../text/numbers";
+import { Entry, type Operations } from "../../values/operations";
+import { asFloat } from "../../template/run";
+import type { Arguments } from "../../template/run";
+import { show } from "../../format/show";
+import { Named, truth } from "../../values/value";
+import type { Items, SafeText, Subject, Table, Value } from "../../values/value";
+import { Moment } from "../../text/time";
 
 export function equal(left: Value, right: Value): boolean {
     if (is<Named>(left)) return equal(left.number, right);

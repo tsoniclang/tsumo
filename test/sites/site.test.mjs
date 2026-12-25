@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { build, buildFiles, filesIn, folder, root, writeFiles } from "./engine.mjs";
+import { build, buildFiles, filesIn, folder, root, writeFiles } from "../support/engine.mjs";
 
 const config = 'baseURL = "https://example.org/"\ntitle = "Site"\ndisableKinds = ["taxonomy", "term", "rss", "sitemap", "404"]\n';
 const plain = { "hugo.toml": config, "layouts/all.html": "{{ .Content }}" };

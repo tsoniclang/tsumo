@@ -1,5 +1,5 @@
 // Paints code of word-based languages, HTML and XML.
-import { isDigit, isLetter, isWhite } from "../characters";
+import { isDigit, isLetter, isWhite } from "../text/characters";
 import {
     annotation,
     attribute,

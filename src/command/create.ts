@@ -2,15 +2,15 @@
 import { existsSync } from "node:fs";
 import { basename, extname, join, relative, resolve, sep } from "node:path";
 import { Date } from "js:globals";
-import { readText, writeText } from "../files";
+import { readText, writeText } from "../files/files";
 import { Assets } from "../assets/library";
 import { standardOperations } from "../functions/standard";
 import { Style } from "../markdown/writer";
-import { Source } from "../source";
-import { State } from "../state";
-import { show } from "../template/show";
+import { Source } from "../text/source";
+import { State } from "../values/state";
+import { show } from "../format/show";
 import { Templates } from "../template/templates";
-import { Table, type Value } from "../template/value";
+import { Table, type Value } from "../values/value";
 import { buildTime, inside, placeOf } from "./build";
 
 const archetypeText = `---

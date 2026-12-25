@@ -1,18 +1,18 @@
 // Template functions for Markdown, highlighting, digests and encoding.
-import { digest } from "../digests";
-import { decodeBase64, encodeBase64 } from "../encoding";
+import { digest } from "../files/digests";
+import { decodeBase64, encodeBase64 } from "../text/encoding";
 import { highlight } from "../highlight/highlight";
 import { languageOf } from "../highlight/languages";
 import { settingsOf } from "../highlight/options";
 import { NoHooks } from "../markdown/hooks";
-import { unescape } from "../markdown/scan";
+import { unescape } from "../markdown/html/scan";
 import { renderDocument, type Style as TextStyle } from "../markdown/writer";
-import { plainText } from "../plain";
-import { escapeText } from "../template/escape";
-import { Entry, type Operations } from "../template/operations";
+import { plainText } from "../text/plain";
+import { escapeText } from "../format/escape";
+import { Entry, type Operations } from "../values/operations";
 import type { Arguments } from "../template/run";
-import { show } from "../template/show";
-import { Attribute, Html, Safe, Script, Style, type Table, Url, type Value } from "../template/value";
+import { show } from "../format/show";
+import { Attribute, Html, Safe, Script, Style, type Table, Url, type Value } from "../values/value";
 
 // Markdown for use inside a line.
 export function renderInline(text: string, style: TextStyle): string {

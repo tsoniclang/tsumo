@@ -1,5 +1,5 @@
 // The blocks of a document. New blocks go into the deepest open block that can hold them.
-import { skipBlank, trimEnd } from "../characters";
+import { skipBlank, trimEnd } from "../text/characters";
 import {
     Block,
     type Content,
@@ -16,7 +16,7 @@ import {
     Whole
 } from "./blocks";
 import { References } from "./references";
-import { unescape } from "./scan";
+import { unescape } from "./html/scan";
 import { lastLine } from "./starts";
 
 export class Tree {

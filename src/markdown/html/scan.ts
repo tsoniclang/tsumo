@@ -1,5 +1,5 @@
 // Each scan function returns the end of the construct at start, or null.
-import { isBlank, isDigit, isLetter, isMark, isWhite, skipWhite } from "../characters";
+import { isBlank, isDigit, isLetter, isMark, isWhite, skipWhite } from "../../text/characters";
 import { namedEntity } from "./entities";
 
 function forward(at: Position, count: uint32): Position | null {

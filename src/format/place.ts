@@ -1,6 +1,6 @@
 // The places a template writes in, and the walk that follows HTML text to know each place.
-import { isLetter, isWhite, skipWhite } from "../characters";
-import { Output } from "../output";
+import { isLetter, isWhite, skipWhite } from "../text/characters";
+import { Output } from "../text/output";
 
 export class Content implements ImplicitlyCopyable {}
 export class Tag implements ImplicitlyCopyable {

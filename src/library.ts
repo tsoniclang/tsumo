@@ -5,12 +5,12 @@ import { flagIn, folded, parseData, textIn } from "./data/read";
 import { standardOperations } from "./functions/standard";
 import { buildSite as build } from "./site/build";
 import { Style } from "./markdown/writer";
-import { Request } from "./site/config";
-import { Source } from "./source";
-import { State } from "./state";
-import { jsonOf, show } from "./template/show";
+import { Request } from "./site/pages/config";
+import { Source } from "./text/source";
+import { State } from "./values/state";
+import { jsonOf, show } from "./format/show";
 import { Templates, View } from "./template/templates";
-import type { Table } from "./template/value";
+import type { Table } from "./values/value";
 
 export { renderMarkdown } from "./markdown/writer";
 

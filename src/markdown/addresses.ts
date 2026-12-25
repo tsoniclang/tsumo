@@ -1,6 +1,6 @@
 // Positions where bare addresses and entities start and end in Markdown text.
-import { isDigit, isLetter, isWhite } from "../characters";
-import { encodeUrl } from "../encoding";
+import { isDigit, isLetter, isWhite } from "../text/characters";
+import { encodeUrl } from "../text/encoding";
 
 const trailingMarks = "?!.,:;*_~'\"";
 

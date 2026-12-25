@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { entry } from "./engine.mjs";
+import { entry } from "../support/engine.mjs";
 
 // The outputs were made by Hugo 0.172.4 from the same templates.
 const render = await entry("renderTemplate");
-const { base, cases, parts, refused } = JSON.parse(readFileSync(new URL("data/templates.json", import.meta.url), "utf8"));
+const { base, cases, parts, refused } = JSON.parse(readFileSync(new URL("./templates.json", import.meta.url), "utf8"));
 
 function run(template, extra = {}) {
     const files = { "page.html": template, ...extra };
@@ -22,7 +22,7 @@ test("templates that Hugo refuses", () => {
 });
 
 test("numbers and characters have the forms of Go", () => {
-    const numbers = JSON.parse(readFileSync(new URL("data/numbers.json", import.meta.url), "utf8"));
+    const numbers = JSON.parse(readFileSync(new URL("./numbers.json", import.meta.url), "utf8"));
     const complex = numbers.filter(row => row.number.endsWith("i") && row.output !== null);
     assert.equal(complex.length, 9);
     for (const { number } of complex) assert.throws(() => run(`{{ ${number} }}`), /Complex numbers are not supported|This is not a number/, number);

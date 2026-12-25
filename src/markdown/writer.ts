@@ -1,13 +1,13 @@
 // Writes Markdown documents as HTML.
-import { isLetter, isWhite, skipBlank, skipWhite, trimEnd } from "../characters";
+import { isLetter, isWhite, skipBlank, skipWhite, trimEnd } from "../text/characters";
 import { highlight } from "../highlight/highlight";
 import { settingsOf } from "../highlight/options";
-import { Output } from "../output";
-import { plainText } from "../plain";
-import { clean } from "../source";
+import { Output } from "../text/output";
+import { plainText } from "../text/plain";
+import { clean } from "../text/source";
 import { type Content, Fenced, Grid, Heading as HeadingBlock, Indented, Item, ListBlock, Markup, Meaning, Note,
     Nothing, Paragraph, Quote, Rule, Term, Terms } from "./blocks";
-import { putAttribute, putEscaped, putLine } from "./elements";
+import { putAttribute, putEscaped, putLine } from "./html/elements";
 import { headingId, readHeading } from "./headings";
 import { CodePart, HeadingPart, type Hooks, LinkPart, NoHooks, QuotePart } from "./hooks";
 import { Character, CodeSpan, Element, Emphasis, HardBreak, Image, type InlineContent, Link, NoteMark, SoftBreak,
@@ -16,7 +16,7 @@ import { InlineParser } from "./inlines";
 import { splitLines } from "./lines";
 import { NoteUses } from "./notes";
 import { BlockParser } from "./parser";
-import { unescape } from "./scan";
+import { unescape } from "./html/scan";
 import { alignment, cells } from "./tables";
 
 export class Style implements ImplicitlyCopyable {

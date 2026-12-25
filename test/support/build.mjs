@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), ".."), folder = join(root, ".temp/engine");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../.."), folder = join(root, ".temp/engine");
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });
 cpSync(join(root, "src"), join(folder, "src"), { recursive: true });

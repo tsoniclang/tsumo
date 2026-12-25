@@ -1,6 +1,6 @@
 // Minified CSS and JSON texts.
-import { isWhite, skipWhite } from "../characters";
-import { Output } from "../output";
+import { isWhite, skipWhite } from "../text/characters";
+import { Output } from "../text/output";
 
 function opens(code: uint32): boolean {
     return code === 0 || code === 10 || code === 123 || code === 125

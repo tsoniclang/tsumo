@@ -1,10 +1,10 @@
 // Resources that templates can read, describe and publish.
 import { absoluteAddress, relativeAddress } from "../functions/address";
-import { readBytes, readText } from "../files";
-import { endingOf, firstName, lastName } from "../paths";
+import { readBytes, readText } from "../files/files";
+import { endingOf, firstName, lastName } from "../files/paths";
 import type { Arguments } from "../template/run";
-import { Table, tableOf } from "../template/value";
-import type { Value } from "../template/value";
+import { Table, tableOf } from "../values/value";
+import type { Value } from "../values/value";
 import { sizeOf } from "./images";
 
 // Where the content of a resource comes from.

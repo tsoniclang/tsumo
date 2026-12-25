@@ -1,8 +1,8 @@
 // Template values: text, named numbers, moments, items and tables.
 import type { Resource } from "../assets/resource";
-import { sortedNames } from "../order";
-import type { Moment } from "../time";
-import type { Arguments } from "./run";
+import { sortedNames } from "../text/order";
+import type { Moment } from "../text/time";
+import type { Arguments } from "../template/run";
 
 // The languages a text can be written in. They exist only as type arguments.
 export class Html {}

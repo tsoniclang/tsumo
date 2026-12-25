@@ -4,18 +4,18 @@ import { matchesName } from "../assets/library";
 import { smallCss, smallJson } from "../assets/minify";
 import { Made, Resource, Stored } from "../assets/resource";
 import type { Content } from "../assets/resource";
-import { digest, digestFile } from "../digests";
-import { bytesOfHex, encodeBase64 } from "../encoding";
-import { Output } from "../output";
-import { endingOf } from "../paths";
-import { Source } from "../source";
-import { Entry, type Operations } from "../template/operations";
+import { digest, digestFile } from "../files/digests";
+import { bytesOfHex, encodeBase64 } from "../text/encoding";
+import { Output } from "../text/output";
+import { endingOf } from "../files/paths";
+import { Source } from "../text/source";
+import { Entry, type Operations } from "../values/operations";
 import { parseTemplate } from "../template/parse";
-import { Outside } from "../template/place";
+import { Outside } from "../format/place";
 import type { Arguments } from "../template/run";
-import { show } from "../template/show";
-import { itemsOf } from "../template/value";
-import type { Value } from "../template/value";
+import { show } from "../format/show";
+import { itemsOf } from "../values/value";
+import type { Value } from "../values/value";
 
 function assetAt(input: Arguments, position: uint32): Value {
     const name = input.templates.assets.name(position);

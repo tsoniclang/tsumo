@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { entry } from "./engine.mjs";
+import { entry } from "../support/engine.mjs";
 
 // The recorded values were compared with Python's tomllib and PyYAML and with
 // JSON.parse. They differ on purpose in four places: a repeated YAML key is an
 // error, 12:30 is text, 1e3 is a number and complex YAML keys are an error. A
 // lone surrogate in JSON becomes U+FFFD, and in TOML and YAML it is an error.
 const convert = await entry("convertData");
-const cases = JSON.parse(readFileSync(new URL("data/values.json", import.meta.url), "utf8"));
+const cases = JSON.parse(readFileSync(new URL("./values.json", import.meta.url), "utf8"));
 
 for (const format of ["json", "toml", "yaml"]) {
     test(format + " values and errors", () => {

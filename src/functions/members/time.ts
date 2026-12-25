@@ -1,9 +1,9 @@
 // The time functions that templates can call.
-import { Entry, type Operations } from "../template/operations";
-import type { Arguments } from "../template/run";
-import { Named } from "../template/value";
-import type { Value } from "../template/value";
-import { dayName, Moment, monthName, parseTime } from "../time";
+import { Entry, type Operations } from "../../values/operations";
+import type { Arguments } from "../../template/run";
+import { Named } from "../../values/value";
+import type { Value } from "../../values/value";
+import { dayName, Moment, monthName, parseTime } from "../../text/time";
 
 function timeAt(input: mut<Arguments>, index: uint32): Moment {
     const value = input.at(index);

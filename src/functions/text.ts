@@ -1,10 +1,10 @@
 // The text functions that templates can call.
-import { isSpace, isWhite } from "../characters";
-import { readInteger } from "../numbers";
-import { Entry, type Operations } from "../template/operations";
+import { isSpace, isWhite } from "../text/characters";
+import { readInteger } from "../text/numbers";
+import { Entry, type Operations } from "../values/operations";
 import type { Arguments } from "../template/run";
-import { jsonOf, putJson, show } from "../template/show";
-import { Html, type Items, itemsOf, Safe, type Value } from "../template/value";
+import { jsonOf, putJson, show } from "../format/show";
+import { Html, type Items, itemsOf, Safe, type Value } from "../values/value";
 import { findAll, replacePattern } from "./expressions";
 import { format, printAll } from "./format";
 

@@ -1,14 +1,14 @@
 // Owns the standard template operations and the site's partial, reference and translation functions.
-import { report } from "../files";
-import { Entry, many, Operations } from "../template/operations";
+import { report } from "../files/files";
+import { Entry, many, Operations } from "../values/operations";
 import { Arguments } from "../template/run";
-import { jsonOf, show } from "../template/show";
+import { jsonOf, show } from "../format/show";
 import { storeValue } from "../template/store";
 import type { Templates } from "../template/templates";
-import { type Subject, Table, tableOf, type Value } from "../template/value";
+import { type Subject, Table, tableOf, type Value } from "../values/value";
 import { addAddress } from "./address";
-import { addCollections } from "./collections";
-import { addCompare } from "./compare";
+import { addCollections } from "./members/collections";
+import { addCompare } from "./members/compare";
 import { addMarkup } from "./markup";
 import { addMath } from "./math";
 import { addData } from "./data";
@@ -16,7 +16,7 @@ import { addPaths } from "./paths";
 import { addResources } from "./resources";
 import { addText } from "./text";
 import { format } from "./format";
-import { addTime } from "./time";
+import { addTime } from "./members/time";
 
 function partial(input: mut<Arguments>): Value {
     const name = input.text(0);

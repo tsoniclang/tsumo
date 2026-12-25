@@ -1,7 +1,7 @@
 // Escaping values for each place in a template's output.
-import { isDigit, isLetter } from "../characters";
-import { percentEncode } from "../encoding";
-import { scanElement } from "../markdown/scan";
+import { isDigit, isLetter } from "../text/characters";
+import { percentEncode } from "../text/encoding";
+import { scanElement } from "../markdown/html/scan";
 import type {
     Code,
     Comment,
@@ -18,7 +18,7 @@ import type {
     Tag
 } from "./place";
 import { jsonOf, show } from "./show";
-import type { Attribute, Html, Safe, Script, Style, Url, Value } from "./value";
+import type { Attribute, Html, Safe, Script, Style, Url, Value } from "../values/value";
 
 // What an unsafe value becomes where no escape would make it safe.
 const refused = "ZgotmplZ";

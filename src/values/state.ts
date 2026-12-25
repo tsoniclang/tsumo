@@ -1,9 +1,9 @@
 // The changing state of a site while its pages are written.
-import { Made, Stored } from "./assets/resource";
-import type { Content, Resource } from "./assets/resource";
-import type { Rendered } from "./site/rendered";
-import { Table } from "./template/value";
-import type { Items, Value } from "./template/value";
+import { Made, Stored } from "../assets/resource";
+import type { Content, Resource } from "../assets/resource";
+import type { Rendered } from "./rendered";
+import { Table } from "./value";
+import type { Items, Value } from "./value";
 
 export class Part implements Copyable {
     readonly items: Shared<Items>;

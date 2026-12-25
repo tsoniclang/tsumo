@@ -1,8 +1,8 @@
 // Template values as text, quoted text and JSON.
 import type { Resource } from "../assets/resource";
-import { writeFloat } from "../numbers";
-import { Moment } from "../time";
-import { type Items, Named, type SafeText, safeText, type Table, type Value } from "./value";
+import { writeFloat } from "../text/numbers";
+import { Moment } from "../text/time";
+import { type Items, Named, type SafeText, safeText, type Table, type Value } from "../values/value";
 
 const quote: string = string.fromCode(34) ?? "";
 const slash: string = string.fromCode(92) ?? "";

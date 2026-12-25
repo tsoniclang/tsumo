@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { get } from "node:http";
 import { join } from "node:path";
 import test from "node:test";
-import { filesIn, folder, root, writeFiles } from "./engine.mjs";
+import { filesIn, folder, root, writeFiles } from "../support/engine.mjs";
 
 const program = join(root, "out/js/start.mjs");
 const site = {

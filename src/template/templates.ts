@@ -1,15 +1,15 @@
 // Template files, their definitions, and running them.
-import { skipWhite } from "../characters";
+import { skipWhite } from "../text/characters";
 import type { Assets } from "../assets/library";
 import type { Style } from "../markdown/writer";
-import type { Source } from "../source";
-import type { State } from "../state";
-import { endingOf } from "../paths";
-import type { Operations } from "./operations";
-import { Content, Outside, type Place } from "./place";
+import type { Source } from "../text/source";
+import type { State } from "../values/state";
+import { endingOf } from "../files/paths";
+import type { Operations } from "../values/operations";
+import { Content, Outside, type Place } from "../format/place";
 import { parseTemplate } from "./parse";
 import { Frame, Literal, Return, runAll, type Statement } from "./run";
-import { Html, Safe, type Value } from "./value";
+import { Html, Safe, type Value } from "../values/value";
 
 export class Definition {
     readonly name: string;

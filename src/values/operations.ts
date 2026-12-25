@@ -1,5 +1,5 @@
 // The functions that templates can call.
-import type { Arguments } from "./run";
+import type { Arguments } from "../template/run";
 import type { Value } from "./value";
 
 export type Operation = (input: mut<Arguments>) => Value;

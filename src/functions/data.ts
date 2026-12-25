@@ -1,11 +1,11 @@
 // Data functions for templates: reading text or a resource as a value.
 import type { Resource } from "../assets/resource";
-import { skipWhite } from "../characters";
+import { skipWhite } from "../text/characters";
 import { formatOf, parseData } from "../data/read";
-import { Source } from "../source";
-import { Entry, type Operations } from "../template/operations";
+import { Source } from "../text/source";
+import { Entry, type Operations } from "../values/operations";
 import type { Arguments } from "../template/run";
-import type { Value } from "../template/value";
+import type { Value } from "../values/value";
 
 // The first sign of a text decides its format.
 function likely(text: string): string {

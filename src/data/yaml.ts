@@ -1,9 +1,9 @@
 // The lines and blocks of the part of YAML used by site configuration, front matter and data files: block and flow
 // collections, all scalar styles and comments. Anchors, aliases, tags, complex keys and several documents in one file are
 // errors.
-import { isBlank, skipBlank, trimEnd } from "../characters";
-import { Source } from "../source";
-import { itemsOf, Table, tableOf, type Value } from "../template/value";
+import { isBlank, skipBlank, trimEnd } from "../text/characters";
+import { Source } from "../text/source";
+import { itemsOf, Table, tableOf, type Value } from "../values/value";
 import { Cursor, Yaml } from "./cursor";
 import { closed, flowSpace, hasCode, isQuote, quotedEnd, quotedText, readFlow, scalarOf, trimBefore } from "./flow";
 

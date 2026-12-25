@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { entry } from "./engine.mjs";
+import { entry } from "../support/engine.mjs";
 
 const render = await entry("renderMarkdown");
-const cases = JSON.parse(readFileSync(new URL("data/commonmark-0.31.2.json", import.meta.url), "utf8"));
+const cases = JSON.parse(readFileSync(new URL("./commonmark-0.31.2.json", import.meta.url), "utf8"));
 
 for (const section of new Set(cases.map(c => c.section))) {
     test("CommonMark 0.31.2: " + section, () => {

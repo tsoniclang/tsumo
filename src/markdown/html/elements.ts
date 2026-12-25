@@ -1,5 +1,5 @@
 // Escaping text for HTML and starting lines in an output.
-import { Output } from "../output";
+import { Output } from "../../text/output";
 
 function entity(code: uint32): string | null {
     if (code === "&".code) return "&amp;";

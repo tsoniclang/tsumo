@@ -1,9 +1,9 @@
 // Addresses in templates: base paths, relative and absolute links, and URL names.
-import { isDigit, isLetter, isWhite } from "../characters";
-import { encodeAddress } from "../template/escape";
-import { Entry, type Operations } from "../template/operations";
+import { isDigit, isLetter, isWhite } from "../text/characters";
+import { encodeAddress } from "../format/escape";
+import { Entry, type Operations } from "../values/operations";
 import type { Arguments } from "../template/run";
-import type { Value } from "../template/value";
+import type { Value } from "../values/value";
 
 // The path of a base address, which always ends with a slash.
 export function basePath(base: string): string {

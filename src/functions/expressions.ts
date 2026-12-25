@@ -1,6 +1,6 @@
 // Regular expressions of templates: the form of Go, searching and replacing.
 import type { Arguments } from "../template/run";
-import { itemsOf, type Value } from "../template/value";
+import { itemsOf, type Value } from "../values/value";
 
 const flagPrefixPattern = /^\(\?([ims]+)\)/;
 const goNamedGroupPattern = /\(\?P</;

@@ -1,6 +1,6 @@
 // Blocks of raw HTML have one of seven forms, numbered as in CommonMark.
-import { isDigit, isLetter, isWhite, skipBlank } from "../characters";
-import { scanElement } from "./scan";
+import { isDigit, isLetter, isWhite, skipBlank } from "../text/characters";
+import { scanElement } from "./html/scan";
 
 const htmlNames: string =
     " address article aside base basefont blockquote body caption center col colgroup dd details dialog " +

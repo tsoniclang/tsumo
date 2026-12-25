@@ -1,7 +1,7 @@
 // Reads the numbers and the characters in single quotes of a template, in the forms of Go.
-import { isDigit, isWhite } from "../characters";
+import { isDigit, isWhite } from "../text/characters";
 import type { Cursor } from "../data/cursor";
-import { isOctalTail, readFloat, readInteger } from "../numbers";
+import { isOctalTail, readFloat, readInteger } from "../text/numbers";
 
 function refuse(cursor: mut<Cursor>, start: Position): never {
     cursor.position = start;

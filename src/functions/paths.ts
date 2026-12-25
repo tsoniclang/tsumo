@@ -1,13 +1,13 @@
 // Template functions for paths, addresses, queries and files of the site.
-import { Address } from "../addresses";
-import { decodeUrl } from "../encoding";
-import { isFile, readText } from "../files";
-import { cleanPath, endsWith, follow, joinPath, lastName } from "../paths";
-import { encodeAddress } from "../template/escape";
-import { Entry, type Operations } from "../template/operations";
+import { Address } from "../format/addresses";
+import { decodeUrl } from "../text/encoding";
+import { isFile, readText } from "../files/files";
+import { cleanPath, endsWith, follow, joinPath, lastName } from "../files/paths";
+import { encodeAddress } from "../format/escape";
+import { Entry, type Operations } from "../values/operations";
 import type { Arguments } from "../template/run";
-import { textOf } from "../template/show";
-import { Table, tableOf, type Value } from "../template/value";
+import { textOf } from "../format/show";
+import { Table, tableOf, type Value } from "../values/value";
 import { replaceText } from "./text";
 
 function joined(parts: string[]): string {

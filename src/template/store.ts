@@ -1,7 +1,7 @@
 // Values that templates keep under names, and the sum that Add makes.
 import type { Arguments } from "./run";
-import { show } from "./show";
-import { type Items, itemsOf, type Subject, Table, tableOf, type Value } from "./value";
+import { show } from "../format/show";
+import { type Items, itemsOf, type Subject, Table, tableOf, type Value } from "../values/value";
 
 // The sum that `Add` makes: numbers add up, texts join, and lists grow.
 function together(old: Value, more: Value): Value {

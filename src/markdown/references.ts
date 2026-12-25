@@ -1,6 +1,6 @@
 // Reference definitions and their folded labels.
-import { isWhite, skipWhite } from "../characters";
-import { destination, lineEnd, scanDestination, scanLabel, scanTitle, unescape } from "./scan";
+import { isWhite, skipWhite } from "../text/characters";
+import { destination, lineEnd, scanDestination, scanLabel, scanTitle, unescape } from "./html/scan";
 
 const labelSpacePattern = /[ \t\r\n]+/;
 

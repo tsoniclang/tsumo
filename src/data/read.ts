@@ -1,10 +1,10 @@
 // Reads data files and looks up their values.
-import { filesBelow, readText } from "../files";
-import { endsWith, joinPath } from "../paths";
-import { Source } from "../source";
-import { textOf } from "../template/show";
-import { type Items, itemsOf, Table, tableOf, type Value } from "../template/value";
-import { Moment, noTime, parseTime } from "../time";
+import { filesBelow, readText } from "../files/files";
+import { endsWith, joinPath } from "../files/paths";
+import { Source } from "../text/source";
+import { textOf } from "../format/show";
+import { type Items, itemsOf, Table, tableOf, type Value } from "../values/value";
+import { Moment, noTime, parseTime } from "../text/time";
 import { parseJson } from "./json";
 import { parseToml } from "./toml";
 import { parseYaml } from "./yaml";

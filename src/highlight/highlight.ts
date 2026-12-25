@@ -1,7 +1,7 @@
 // Writes highlighted code as HTML styled by the site's style sheet.
-import { putAttribute, putEscaped } from "../markdown/elements";
-import { Output } from "../output";
-import type { Table } from "../template/value";
+import { putAttribute, putEscaped } from "../markdown/html/elements";
+import { Output } from "../text/output";
+import type { Table } from "../values/value";
 import { Code, Elements } from "./code";
 import { type Language, languageOf } from "./languages";
 import { ChosenLines } from "./options";

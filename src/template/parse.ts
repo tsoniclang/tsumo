@@ -1,11 +1,11 @@
 // Reads a template text into definitions and statements.
-import { isDigit, isLetter, isWhite } from "../characters";
+import { isDigit, isLetter, isWhite } from "../text/characters";
 import { Cursor, Go } from "../data/cursor";
-import { Output } from "../output";
-import type { Source } from "../source";
-import type { Operations } from "./operations";
+import { Output } from "../text/output";
+import type { Source } from "../text/source";
+import type { Operations } from "../values/operations";
 import { readCharacter, readNumber } from "./literals";
-import { afterAction, follow, type Place } from "./place";
+import { afterAction, follow, type Place } from "../format/place";
 import {
     Assign, Call, Choice, Constant, Dot, type Expression, Give, If, Include, Leave, Literal, Member, Pipe, Print,
     Range, type Statement, Variable, With,

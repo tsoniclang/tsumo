@@ -1,10 +1,10 @@
 // The collection functions that templates can call.
-import { compareNames, sortedPositions } from "../order";
-import { Entry, type Operations } from "../template/operations";
-import { Arguments } from "../template/run";
-import { show, textOf } from "../template/show";
-import { Items, itemsOf, Table, tableOf } from "../template/value";
-import type { SafeText, Subject, Value } from "../template/value";
+import { compareNames, sortedPositions } from "../../text/order";
+import { Entry, type Operations } from "../../values/operations";
+import { Arguments } from "../../template/run";
+import { show, textOf } from "../../format/show";
+import { Items, itemsOf, Table, tableOf } from "../../values/value";
+import type { SafeText, Subject, Value } from "../../values/value";
 import { equal, order } from "./compare";
 
 function has(values: Value[], value: Value): boolean {

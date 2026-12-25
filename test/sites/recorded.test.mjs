@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { build, filesIn } from "./engine.mjs";
+import { build, filesIn } from "../support/engine.mjs";
 
 // Tsumo names itself as the generator. XML is compared by its elements and
 // their text: indentation and the way a character is escaped may differ, and
@@ -16,7 +16,7 @@ function comparable(file, text) {
         .replace(/&#(?:xA|43|34|39);/g, found => escapes[found]).replace(/>\s+</g, "><").trim();
 }
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "sites");
+const root = dirname(fileURLToPath(import.meta.url));
 
 for (const site of readdirSync(root, { withFileTypes: true }).filter(entry => entry.isDirectory())) {
     test(`the site ${site.name} is what Hugo makes of it`, context => {

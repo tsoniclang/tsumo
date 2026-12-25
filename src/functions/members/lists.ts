@@ -1,12 +1,12 @@
 // Template methods of lists of pages, such as `.Pages.ByTitle.Reverse`.
-import { matchesName } from "../assets/library";
-import type { Resource } from "../assets/resource";
-import { sortedPositions } from "../order";
-import type { Arguments } from "../template/run";
-import { show } from "../template/show";
-import { itemsOf, Table, tableOf, truth } from "../template/value";
-import type { Items, Subject, Value } from "../template/value";
-import type { Moment } from "../time";
+import { matchesName } from "../../assets/library";
+import type { Resource } from "../../assets/resource";
+import { sortedPositions } from "../../text/order";
+import type { Arguments } from "../../template/run";
+import { show } from "../../format/show";
+import { itemsOf, Table, tableOf, truth } from "../../values/value";
+import type { Items, Subject, Value } from "../../values/value";
+import type { Moment } from "../../text/time";
 import { along } from "./collections";
 import { order } from "./compare";
 

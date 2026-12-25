@@ -1,17 +1,17 @@
 // Template execution: frames, arguments, expressions and statements.
 import type { Resource } from "../assets/resource";
-import { listMember } from "../functions/lists";
-import { momentMember } from "../functions/time";
-import { readFloat, readInteger } from "../numbers";
-import { Output } from "../output";
-import type { Source } from "../source";
-import type { State } from "../state";
-import { Moment } from "../time";
-import { escape } from "./escape";
-import type { Place } from "./place";
-import { show, textOf } from "./show";
+import { listMember } from "../functions/members/lists";
+import { momentMember } from "../functions/members/time";
+import { readFloat, readInteger } from "../text/numbers";
+import { Output } from "../text/output";
+import type { Source } from "../text/source";
+import type { State } from "../values/state";
+import { Moment } from "../text/time";
+import { escape } from "../format/escape";
+import type { Place } from "../format/place";
+import { show, textOf } from "../format/show";
 import type { Definition, Templates, View } from "./templates";
-import { Named, truth, type Items, type SafeText, type Subject, type Table, type Value } from "./value";
+import { Named, truth, type Items, type SafeText, type Subject, type Table, type Value } from "../values/value";
 
 // The state of one running definition.
 export class Frame {

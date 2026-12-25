@@ -1,9 +1,9 @@
 // Values as text by the rules of printf in Go.
-import { isDigit } from "../characters";
-import { writeFixed } from "../numbers";
+import { isDigit } from "../text/characters";
+import { writeFixed } from "../text/numbers";
 import type { Arguments } from "../template/run";
-import { putQuoted, putValue, show } from "../template/show";
-import { type Items, Named, type SafeText, type Table, type Value } from "../template/value";
+import { putQuoted, putValue, show } from "../format/show";
+import { type Items, Named, type SafeText, type Table, type Value } from "../values/value";
 import { characters, offsetOf } from "./text";
 
 function putPadded(output: mut<string[]>, text: string, width: uint32, left: boolean, zeros: boolean): void {

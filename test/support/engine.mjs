@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { entries } = JSON.parse(readFileSync(new URL("../.temp/engine/out/js/manifest.json", import.meta.url), "utf8"));
+const { entries } = JSON.parse(readFileSync(new URL("../../.temp/engine/out/js/manifest.json", import.meta.url), "utf8"));
 
 export async function entry(name) {
     const { module } = entries.find(e => e.name === name);
-    return (await import("../.temp/engine/out/js/" + module))[name];
+    return (await import("../../.temp/engine/out/js/" + module))[name];
 }
 
-export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+export const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 export const now = Date.UTC(2026, 5, 2, 3, 4, 5) / 1000;
 
 // A folder that is removed after the test.
