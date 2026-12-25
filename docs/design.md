@@ -13,6 +13,8 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
 - A text that grows is a `string[]` that is joined at the end, or an `Output`.
 - A name of the language, such as `uint32`, `mut`, `Shared` or `Map`, is used without an import. Files are imported with `./` and without an ending.
 
+The template function `hugo` exposes the contents of `data/` as `hugo.Data` in `src/functions/program.ts`. Hugo 0.172.4 removed `.Site.Data`, so `src/site/views.ts` rejects that lookup like any missing site member. The `Data` of a page still gives its taxonomy fields. The layout `test/sites/pages/site/layouts/partials/site.html` uses `hugo.Data`. The test in `test/site.test.mjs` checks its value and the rejection of the removed site member.
+
 ## 2. Directory structure
 
     tsonic.json               name, target and main module
