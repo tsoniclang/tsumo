@@ -4,7 +4,7 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
 
 ## 1. Rules
 
-- All source is Tsonic. Only `command/web.mjs` has code of a platform. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics from `js:globals`.
+- All source is Tsonic. Only `command/web.mjs` has code of a platform. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
 - **A place in a text is a `Position`**, not a number. A function that reads takes a `Position` and gives a `Position`, or `null` if there is nothing. `p.code` is the character at a place, `null` at the end. No `uint32` stands for a place in a text. A count, a line number or a level stays a `uint32`.
 - A class that reads a text keeps its place in a field of type `Position`, and reads through it.
 - Characters are written as `"x".code`, not as numbers.
@@ -153,7 +153,7 @@ The templates, their functions, the readers for data and the writer for Markdown
 | `template/value.ts` | `Value` | `null`, `boolean`, `int64`, `float64`, `string`, `SafeText`, `Named`, `Moment`, `Shared<Items>`, `Shared<Table>`, `Shared<Resource>`, `Shared<Subject>` |
 | | `Items` | `readonly values: Value[]`. `itemsOf(values: owned<Value[]>): Value` |
 | | `Table` | `private entries: Map<string, Value>` and `private readonly folded: boolean`. `size(): uint32`, `has(name: string): boolean`, `value(name: string): borrow<Value, this>` for a name that is there, `get(name: string): Value`, a copy or `null`, `set(this: mut<Table>, name: string, value: owned<Value>): void`, `names(): string[]`, the names in the order that templates see. A folded table changes the name to small letters in each of these. |
-| `order.ts` | `sortedNames(names: string[]): string[]` | sorted with `compare` |
+| `order.ts` | `sortedNames(names: string[]): string[]` | sorted with `compareNames` |
 
 - A loop over a table goes over `names()` and asks `value(name)`.
 - A `Cursor` knows the `Format` of its text: `Json`, `Toml`, `Yaml` or `Go`, the last for templates. The format says which escapes a text in quotes has. `Cursor.escape` alone decides it.
@@ -176,7 +176,9 @@ The templates, their functions, the readers for data and the writer for Markdown
 
 The command makes a `Request` with typed inputs, without JSON between it and the site builder. `tsonic-js build` writes the program to `out/js`, and `test/build.mjs` builds the functions of `library.ts` as a library of its own in `.temp/engine`.
 
-**The platform.** `node-js` has no `http` and no `watch`, and it does not get them for one program. `web.ts` declares these functions, and `web.mjs` beside it implements them. .NET and Mojo get a file of their own beside it later. Nothing else in Tsumo has code of a platform.
+**The preview.** `command/web.ts` declares six operations. `command/web.mjs` implements them on JavaScript. The preview keeps the open responses for page changes, streams files, watches the site and its mounts recursively, and resets a timer when changes arrive together.
+
+The installed libraries offer `node:http` servers and responses, `node:fs` streams and recursive `watch`, `node:stream` pipelines and `node:timers` timeouts. The response has `onClose` and `writableEnded()` but no synchronous `destroyed` property. The bridge checks both `destroyed` and `writableEnded` before it sends a change. A preview using the libraries must remove closed readers and handle a write that fails while a reader disconnects. The lifetime of a response spans requests and rebuilds.
 
 | Function | |
 | --- | --- |
@@ -187,7 +189,7 @@ The command makes a `Request` with typed inputs, without JSON between it and the
 | `follow(folder: string, changed: owned<(path: string) => void>): void` | calls `changed` with a path below the folder, with `/` between its parts |
 | `later(milliseconds: uint32, action: owned<() => void>): void` | runs the action once. A later call replaces one that has not run. |
 
-Only texts, numbers and functions go through this border, so every platform can offer it. `web.mjs` knows no rule of Tsumo: which file, which type, which methods and the line that reloads a page are decided in `serve.ts`. For `HEAD` it leaves out the content.
+`serve.ts` chooses the file and its type, accepts `GET` and `HEAD` for site files, and inserts the reload script. That script opens `/__tsumo/changes`. The bridge handles this address before dispatch to `serve.ts`, keeps the event stream open until the client closes it, and sends the new-site event on `announce()`. For ordinary replies it omits the body on `HEAD` and sets `Allow: GET, HEAD` on a 405 response.
 
 - A build is written into a new folder beside the destination and takes its place at the end. If it fails, the last good site stays, and the new folder is removed.
 - The destination cannot contain the source or be one of its folders. Paths are compared as real paths.
