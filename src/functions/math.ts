@@ -1,9 +1,9 @@
 // The math functions that templates can call.
 import { Math } from "js:globals";
-import { Entry, type Operations } from "../template/operations";
-import { type Arguments, asFloat } from "../template/run";
+import { Entry, type Operations } from "../values/operations";
+import { type Arguments, asFloat } from "../values/arguments";
 import { joinAll } from "./format";
-import type { Value } from "../template/value";
+import type { Value } from "../values/value";
 
 type Number = int64 | float64;
 type Whole = (left: int64, right: int64) => int64;

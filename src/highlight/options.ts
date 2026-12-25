@@ -1,8 +1,8 @@
 // Options of code blocks: which are for the highlighter and the chosen lines.
-import { isDigit, isWhite } from "../characters";
+import { isDigit, isWhite } from "../text/characters";
 import { parseNumber } from "../data/cursor";
 import { flagIn, integerIn, textIn } from "../data/read";
-import { Table } from "../template/value";
+import { Table } from "../values/value";
 import type { Lines } from "./painter";
 
 const names: string =
@@ -145,7 +145,7 @@ export class ChosenLines implements Lines {
         while (true) {
             const code = at.code;
             if (code !== null && isDigit(code)) {
-                value = digits ? value * 10 + code - 48 : code - 48;
+                value = digits ? value * 10 + code - "0".code : code - "0".code;
                 digits = true;
             } else {
                 const dash = code !== null && code === "-".code;

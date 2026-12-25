@@ -1,6 +1,7 @@
+import { argumentText } from "../format/show";
 // Regular expressions of templates: the form of Go, searching and replacing.
-import type { Arguments } from "../template/run";
-import { itemsOf, type Value } from "../template/value";
+import type { Arguments } from "../values/arguments";
+import { itemsOf, type Value } from "../values/value";
 
 const flagPrefixPattern = /^\(\?([ims]+)\)/;
 const goNamedGroupPattern = /\(\?P</;
@@ -99,10 +100,10 @@ function expandTemplate(template: string, match: Match): string {
 }
 
 export function findAll(input: mut<Arguments>, whole: boolean): Value {
-    const expression = input.text(0);
+    const expression = argumentText(input, 0);
     const pattern = compilePattern(expression);
     const groupCount = captureCount(patternBody(expression));
-    const text = input.text(1);
+    const text = argumentText(input, 1);
     const most = input.size() === 3 ? input.integer(2) : int64(-1);
     let results: Value[] = [];
     let start = text.start;
@@ -132,9 +133,9 @@ export function findAll(input: mut<Arguments>, whole: boolean): Value {
 }
 
 export function replacePattern(input: mut<Arguments>): Value {
-    const pattern = compilePattern(input.text(0));
-    const other = input.text(1);
-    const text = input.text(2);
+    const pattern = compilePattern(argumentText(input, 0));
+    const other = argumentText(input, 1);
+    const text = argumentText(input, 2);
     let left = input.size() === 4 ? input.integer(3) : int64(-1);
     let output: string[] = [];
     let copied = text.start;

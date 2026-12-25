@@ -1,16 +1,16 @@
 // Renders page texts, their summaries and tables of contents.
-import { trimEnd } from "../characters";
+import { trimEnd } from "../text/characters";
 import { Document, Heading, moreMark, renderDocument } from "../markdown/writer";
-import { firstParagraphs, trimmed, withoutLinks } from "../plain";
-import type { Source } from "../source";
-import type { State } from "../state";
+import { firstParagraphs, trimmed, withoutLinks } from "../text/plain";
+import type { Source } from "../text/source";
+import type { State } from "../values/state";
 import type { Templates } from "../template/templates";
-import type { Library } from "./library";
-import { Rendered } from "./rendered";
+import type { Library } from "./pages/library";
+import { Rendered } from "../values/rendered";
 import { PageHooks } from "./hooks";
-import { PageLinks } from "./links";
+import { PageLinks } from "./pages/links";
 import { expandShortcodes } from "./shortcodes";
-import type { Book } from "./views";
+import type { Value } from "../values/value";
 
 function putSpace(output: mut<string[]>, depth: uint32): void {
     output.add("\n");
@@ -66,7 +66,7 @@ function contentsOf(document: Document): string {
 
 const summaryWords: uint32 = 70;
 
-function renderedFrom(document: Document): Rendered {
+export function renderedFrom(document: Document): Rendered {
     const more = document.html.find(moreMark);
     const contents = contentsOf(document);
     if (more === null) {
@@ -84,15 +84,15 @@ function renderedFrom(document: Document): Rendered {
 }
 
 // Renders a text that belongs to a page.
-export function renderText(templates: Templates, book: Book, id: uint32, source: Source, state: mut<State>): Document {
-    const library: borrow<Library> = book.library.value;
+export function renderText(templates: Templates, library: Library, id: uint32, page: Value, source: Source,
+    state: mut<State>): Document {
     const links = new PageLinks(library, library.page(id));
     if (library.documents) {
-        let hooks = new PageHooks(templates, links, book, id, state);
+        let hooks = new PageHooks(templates, links, library.documents, page, state);
         return renderDocument<PageHooks>(source.text, templates.style, hooks);
     }
-    const expanded = expandShortcodes(templates, book, id, source, state);
-    let hooks = new PageHooks(templates, links, book, id, state);
+    const expanded = expandShortcodes(templates, page, source, state);
+    let hooks = new PageHooks(templates, links, library.documents, page, state);
     const document = renderDocument<PageHooks>(expanded.text, templates.style, hooks);
     let headings: Heading[] = [];
     for (let i: uint32 = 0; i < document.headings.count; i += 1) {
@@ -100,11 +100,4 @@ export function renderText(templates: Templates, book: Book, id: uint32, source:
         headings.add(new Heading(heading.level, heading.id, expanded.fill(heading.html)));
     }
     return new Document(expanded.fill(document.html), move(headings));
-}
-
-export function renderTexts(templates: Templates, book: Book, state: mut<State>): void {
-    for (let id: uint32 = 0; id < book.library.value.size(); id += 1) {
-        const text = renderedFrom(renderText(templates, book, id, book.page(id).body, state));
-        state.texts.add(move(text));
-    }
 }

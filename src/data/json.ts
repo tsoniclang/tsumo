@@ -1,6 +1,6 @@
 // Reads JSON values into template values.
-import type { Source } from "../source";
-import { itemsOf, Table, tableOf, type Value } from "../template/value";
+import type { Source } from "../text/source";
+import { itemsOf, Table, tableOf, type Value } from "../values/value";
 import { Cursor, Json, parseNumber } from "./cursor";
 
 function advance(cursor: mut<Cursor>): void {

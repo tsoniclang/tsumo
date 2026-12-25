@@ -1,12 +1,12 @@
 // Reads sites made from mounted folders of documents and their navigation.
-import { pathEnd } from "../addresses";
+import { pathEnd } from "../format/addresses";
 import { folded, readData, textIn } from "../data/read";
 import { firstUpper, replaceText } from "../functions/text";
-import { skipWhite } from "../characters";
+import { skipWhite } from "../text/characters";
 import { splitLines } from "../markdown/lines";
-import { unescape } from "../markdown/scan";
+import { unescape } from "../markdown/html/scan";
 import { renderMarkdown } from "../markdown/writer";
-import { filesBelow, isFile, readText } from "../files";
+import { filesBelow, isFile, readText } from "../files/files";
 import {
     endsWith,
     firstName,
@@ -17,14 +17,14 @@ import {
     lastName,
     split,
     withoutEnding
-} from "../paths";
-import { plainText, trimmed } from "../plain";
-import { Source } from "../source";
-import { type Items, itemsOf, Table, tableOf, type Value } from "../template/value";
-import type { Request } from "./config";
-import { type Library, Mount } from "./library";
-import { findDocument, isOutside, siteAddress } from "./links";
-import { emptyFront, Front, Page, readFront } from "./page";
+} from "../files/paths";
+import { plainText, trimmed } from "../text/plain";
+import { Source } from "../text/source";
+import { type Items, itemsOf, Table, tableOf, type Value } from "../values/value";
+import type { Request } from "./pages/config";
+import { type Library, Mount } from "./pages/library";
+import { findDocument, isOutside, siteAddress } from "./pages/links";
+import { emptyFront, Front, Page, readFront } from "./pages/page";
 
 // Sites made from folders of documents. `tsumo.docs.json` says which folders
 // are mounted, and where. The documents need no settings of their own.

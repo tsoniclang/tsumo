@@ -1,7 +1,7 @@
 # Sites with recorded output
 
 Each folder has a small site and the files that Hugo 0.172.4 makes from it.
-The test `sites.test.mjs` builds the site and compares every file. Tsumo names
+The test `recorded.test.mjs` builds the site and compares every file. Tsumo names
 itself as the generator. HTML and other files have to be equal in every other
 byte. XML has to have the same elements and text; its indentation and escapes
 may differ.

@@ -1,16 +1,15 @@
 // Values as text by the rules of printf in Go.
-import { isDigit } from "../characters";
-import { writeFixed } from "../numbers";
-import type { Arguments } from "../template/run";
-import { putQuoted, putValue, show } from "../template/show";
-import { type Items, Named, type SafeText, type Table, type Value } from "../template/value";
-import { characters, offsetOf } from "./text";
+import { characters, isDigit, offsetOf } from "../text/characters";
+import { writeFixed } from "../text/numbers";
+import type { Arguments } from "../values/arguments";
+import { argumentText, putQuoted, putValue, show } from "../format/show";
+import { type Items, Named, type SafeText, type Table, type Value } from "../values/value";
 
 function putPadded(output: mut<string[]>, text: string, width: uint32, left: boolean, zeros: boolean): void {
     const size = characters(text);
     if (left) output.add(text);
     const first = text.start.code;
-    const sign = zeros && first !== null && first === 45;
+    const sign = zeros && first !== null && first === "-".code;
     if (sign) output.add("-");
     for (let i = size; i < width; i += 1) output.add(zeros && !left ? "0" : " ");
     if (!left) {
@@ -46,24 +45,24 @@ function goName(value: Value): string {
 }
 
 function putVerb(output: mut<string[]>, value: Value, verb: uint32, digits: uint32 | null, wrong: string): void {
-    if (verb === 118) {
+    if (verb === "v".code) {
         putValue(output, value);
         return;
     }
-    if (verb === 84) {
+    if (verb === "T".code) {
         output.add(goName(value));
         return;
     }
-    if (verb === 115 && !is<int64 | float64 | boolean>(value) && value !== null) {
+    if (verb === "s".code && !is<int64 | float64 | boolean>(value) && value !== null) {
         const text = show(value);
         output.add(digits === null ? text : text.slice(text.start, offsetOf(text, digits)));
         return;
     }
-    if (verb === 113 && is<string | SafeText>(value)) {
+    if (verb === "q".code && is<string | SafeText>(value)) {
         putQuoted(output, show(value));
         return;
     }
-    if (verb === 116 && is<boolean>(value)) {
+    if (verb === "t".code && is<boolean>(value)) {
         putValue(output, value);
         return;
     }
@@ -72,19 +71,19 @@ function putVerb(output: mut<string[]>, value: Value, verb: uint32, digits: uint
         return;
     }
     if (is<int64>(value)) {
-        if (verb === 100 || verb === 120 || verb === 88 || verb === 111 || verb === 98) {
-            const base: int64 = verb === 100 ? 10 : verb === 111 ? 8 : verb === 98 ? 2 : 16;
+        if (verb === "d".code || verb === "x".code || verb === "X".code || verb === "o".code || verb === "b".code) {
+            const base: int64 = verb === "d".code ? 10 : verb === "o".code ? 8 : verb === "b".code ? 2 : 16;
             const text = radix(value, base);
-            output.add(verb === 88 ? text.upper() : text);
+            output.add(verb === "X".code ? text.upper() : text);
             return;
         }
     }
     if (is<float64>(value)) {
-        if (verb === 102 || verb === 70) {
+        if (verb === "f".code || verb === "F".code) {
             output.add(writeFixed(value, digits ?? 6));
             return;
         }
-        if (verb === 103) {
+        if (verb === "g".code) {
             putValue(output, value);
             return;
         }
@@ -101,7 +100,7 @@ function putVerb(output: mut<string[]>, value: Value, verb: uint32, digits: uint
 }
 
 export function format(input: mut<Arguments>): string {
-    const layout = input.text(0);
+    const layout = argumentText(input, 0);
     let output: string[] = [];
     let next: uint32 = 1;
     let i = layout.start;
@@ -114,7 +113,7 @@ export function format(input: mut<Arguments>): string {
         if (afterPercent === null) break;
         i = afterPercent;
         const afterCode = i.code;
-        if (afterCode !== null && afterCode === 37) {
+        if (afterCode !== null && afterCode === "%".code) {
             output.add("%");
             const nextChar = i.next();
             if (nextChar === null) break;
@@ -126,10 +125,10 @@ export function format(input: mut<Arguments>): string {
         let plus = false;
         while (i < layout.end) {
             const flag = i.code;
-            if (flag === null || (flag !== 45 && flag !== 48 && flag !== 43 && flag !== 35)) break;
-            if (flag === 45) left = true;
-            if (flag === 48) zeros = true;
-            if (flag === 43) plus = true;
+            if (flag === null || (flag !== "-".code && flag !== "0".code && flag !== "+".code && flag !== "#".code)) break;
+            if (flag === "-".code) left = true;
+            if (flag === "0".code) zeros = true;
+            if (flag === "+".code) plus = true;
             const nextChar = i.next();
             if (nextChar === null) break;
             i = nextChar;
@@ -138,7 +137,7 @@ export function format(input: mut<Arguments>): string {
         while (i < layout.end) {
             const code = i.code;
             if (code === null || !isDigit(code)) break;
-            width = width * 10 + code - 48;
+            width = width * 10 + code - "0".code;
             const nextChar = i.next();
             if (nextChar === null) break;
             i = nextChar;
@@ -146,7 +145,7 @@ export function format(input: mut<Arguments>): string {
         let digits: uint32 | null = null;
         if (i < layout.end) {
             const dotCode = i.code;
-            if (dotCode !== null && dotCode === 46) {
+            if (dotCode !== null && dotCode === ".".code) {
                 const afterDot = i.next();
                 if (afterDot !== null) {
                     i = afterDot;
@@ -154,7 +153,7 @@ export function format(input: mut<Arguments>): string {
                     while (i < layout.end) {
                         const code = i.code;
                         if (code === null || !isDigit(code)) break;
-                        size = size * 10 + code - 48;
+                        size = size * 10 + code - "0".code;
                         const nextChar = i.next();
                         if (nextChar === null) break;
                         i = nextChar;
@@ -183,7 +182,7 @@ export function format(input: mut<Arguments>): string {
         if (plus && is<int64 | float64>(value)) {
             const shown = show(value);
             const firstCode = shown.start.code;
-            if (firstCode === null || firstCode !== 45) part.add("+");
+            if (firstCode === null || firstCode !== "-".code) part.add("+");
         }
         putVerb(part, value, verbCode, digits, verb);
         putPadded(output, part.join(""), width, left, zeros);
@@ -215,6 +214,6 @@ export function printAll(input: mut<Arguments>, line: boolean): string {
 
 export function joinAll(input: mut<Arguments>): string {
     let output: string[] = [];
-    for (let i: uint32 = 0; i < input.size(); i += 1) output.add(input.text(i));
+    for (let i: uint32 = 0; i < input.size(); i += 1) output.add(argumentText(input, i));
     return output.join("");
 }

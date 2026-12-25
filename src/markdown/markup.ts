@@ -1,6 +1,6 @@
 // Blocks of raw HTML have one of seven forms, numbered as in CommonMark.
-import { isDigit, isLetter, isWhite, skipBlank } from "../characters";
-import { scanElement } from "./scan";
+import { isDigit, isLetter, isWhite, skipBlank } from "../text/characters";
+import { scanElement } from "./html/scan";
 
 const htmlNames: string =
     " address article aside base basefont blockquote body caption center col colgroup dd details dialog " +
@@ -27,7 +27,7 @@ function named(names: string, name: string): boolean {
 export function htmlKind(line: string, start: Position, interrupts: boolean): uint32 {
     const first = start.code;
     if (first === null) return 0;
-    if (first !== 60) return 0;
+    if (first !== "<".code) return 0;
     if (start.after("<!--") !== null) return 2;
     if (start.after("<?") !== null) return 3;
     if (start.after("<![CDATA[") !== null) return 5;
@@ -39,13 +39,13 @@ export function htmlKind(line: string, start: Position, interrupts: boolean): ui
     const after = start.next();
     if (after === null) return 0;
     const afterCode = after.code;
-    const closing = afterCode !== null && afterCode === 47;
+    const closing = afterCode !== null && afterCode === "/".code;
     const nameStart = closing ? after.next() : after;
     if (nameStart === null) return 0;
     const nameStop = nameEnd(nameStart);
     const name = line.slice(nameStart, nameStop).lower();
     const code = nameStop.code;
-    const ends = nameStop === line.end || (code !== null && (isWhite(code) || code === 62));
+    const ends = nameStop === line.end || (code !== null && (isWhite(code) || code === ">".code));
     if (!closing && ends && named(" script pre style textarea ", name)) return 1;
     if ((ends || nameStop.after("/>") !== null) && named(htmlNames, name)) return 6;
     if (interrupts) return 0;

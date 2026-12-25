@@ -8,8 +8,8 @@ import {
     isSpace,
     runLength,
     skipWhite
-} from "../characters";
-import { encodeUrl } from "../encoding";
+} from "../text/characters";
+import { encodeUrl } from "../text/encoding";
 import { bareLink } from "./addresses";
 import {
     Text, Character, SoftBreak, HardBreak, CodeSpan, Element, Emphasis, Strong, Strike, Link, Image, NoteMark, InlineContent, Inline, textOf, Inlines
@@ -25,7 +25,7 @@ import {
     scanTag,
     scanTitle,
     unescape
-} from "./scan";
+} from "./html/scan";
 import { isTypographic, Quotes } from "./typography";
 
 class Delimiter {

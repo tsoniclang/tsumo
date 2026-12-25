@@ -1,32 +1,32 @@
 // Builds a site and writes its pages, feeds and files.
 import { Assets } from "../assets/library";
-import { type Content, Stored } from "../assets/resource";
+import { type Content, Stored } from "../values/resource";
 import { flagIn, folded, readData, readFolder, textIn, textsIn } from "../data/read";
 import { programValue } from "../functions/program";
 import { standardOperations } from "../functions/standard";
-import { filesBelow, isFile, report } from "../files";
-import { sortedPositions } from "../order";
-import { endsWith, folderOf, joinPath } from "../paths";
-import { unescape } from "../markdown/scan";
+import { filesBelow, isFile, report } from "../files/files";
+import { sortedPositions } from "../text/order";
+import { endsWith, folderOf, joinPath } from "../files/paths";
+import { unescape } from "../markdown/html/scan";
 import { Style } from "../markdown/writer";
-import { type Part, type Publication, State } from "../state";
-import { putQuoted, show } from "../template/show";
+import { type Part, type Publication, State } from "../values/state";
+import { putQuoted, show } from "../format/show";
 import { Templates, type View } from "../template/templates";
-import { Table, tableOf } from "../template/value";
-import { readConfig, type Request } from "./config";
+import { Table, tableOf } from "../values/value";
+import { readConfig, type Request } from "./pages/config";
 import { readContent } from "./content";
 import { documentsFile, readDocuments, readNavigation } from "./documents";
 import { feedOf, redirectTo, sitemapOf } from "./feeds";
 import { layoutOf, readLayouts } from "./layouts";
 import { readTranslations } from "./translations";
-import { Library } from "./library";
-import { fileAddress, siteAddress } from "./links";
+import { Library } from "./pages/library";
+import { fileAddress, siteAddress } from "./pages/links";
 import { readMenus } from "./menus";
 import { Output, pageFile } from "./output";
-import { emptyFront, Page } from "./page";
+import { emptyFront, Page } from "./pages/page";
 import { partFolder } from "./pager";
-import type { Rendered } from "./rendered";
-import { renderTexts } from "./texts";
+import type { Rendered } from "../values/rendered";
+import { renderedFrom, renderText } from "./texts";
 import { Book, ownStores, pageValue, siteValue } from "./views";
 
 // The page that a server shows for an unknown address. It is in no list.
@@ -212,4 +212,12 @@ export function buildSite(request: Request): uint32 {
     }
     publish(output, state.published);
     return output.size;
+}
+
+function renderTexts(templates: Templates, book: Book, state: mut<State>): void {
+    for (let id: uint32 = 0; id < book.library.value.size(); id += 1) {
+        const text = renderedFrom(renderText(templates, book.library.value, id, pageValue(book, id),
+            book.page(id).body, state));
+        state.texts.add(move(text));
+    }
 }

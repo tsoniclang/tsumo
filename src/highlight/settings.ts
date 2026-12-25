@@ -1,5 +1,5 @@
 // Highlights key-value settings languages and line differences.
-import { isBlank, isDigit, isWhite, skipBlank } from "../characters";
+import { isBlank, isDigit, isWhite, skipBlank } from "../text/characters";
 import { parseNumber } from "../data/cursor";
 import {
     added,

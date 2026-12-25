@@ -1,5 +1,5 @@
 // Typographic quotes, dashes and dots in the way of Hugo.
-import { isDigit, isLetter, isPunctuation, isSpace } from "../characters";
+import { isDigit, isLetter, isPunctuation, isSpace } from "../text/characters";
 
 // A typographic character and the length of the text it stands for.
 export class Typeset {

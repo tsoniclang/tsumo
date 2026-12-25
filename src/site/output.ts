@@ -1,6 +1,6 @@
 // The files of the finished site. Two sources cannot make the same file.
-import { copyFile, writeText } from "../files";
-import { joinPath } from "../paths";
+import { copyFile, writeText } from "../files/files";
+import { joinPath } from "../files/paths";
 
 export class Output {
     private readonly root: string;

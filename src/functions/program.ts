@@ -1,6 +1,6 @@
 // The function `hugo` and what it knows about the program and the current build.
 import { storeValue } from "../template/store";
-import { Html, Safe, Table, tableOf, type Value } from "../template/value";
+import { Html, Safe, Table, tableOf, type Value } from "../values/value";
 
 // The version of Hugo whose behaviour the templates can expect.
 const likeHugo: string = "0.172.4";

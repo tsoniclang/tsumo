@@ -1,5 +1,5 @@
 // The kinds of Markdown blocks and the links between them.
-import { Output } from "../output";
+import { Output } from "../text/output";
 import { Marker } from "./starts";
 
 // The text of a block and its place in the tree are in Block.

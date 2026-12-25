@@ -1,11 +1,11 @@
 // The RSS feeds, sitemap and redirect pages of a site.
-import { absoluteAddress } from "../functions/address";
+import { absoluteAddress } from "../format/links";
 import { replaceText } from "../functions/text";
-import { escapeText } from "../template/escape";
-import type { Library } from "./library";
-import { siteAddress } from "./links";
-import type { Page } from "./page";
-import type { Rendered } from "./rendered";
+import { escapeText } from "../format/escape";
+import type { Library } from "./pages/library";
+import { siteAddress } from "./pages/links";
+import type { Page } from "./pages/page";
+import type { Rendered } from "../values/rendered";
 
 const feedTime: string = 'Mon, 02 Jan 2006 15:04:05 -0700';
 

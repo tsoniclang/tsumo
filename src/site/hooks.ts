@@ -1,26 +1,24 @@
 // Writes the parts of a document with the templates in `layouts/_markup`.
 import { settingsOf } from "../highlight/options";
 import type { CodePart, HeadingPart, Hooks, LinkPart, QuotePart } from "../markdown/hooks";
-import type { State } from "../state";
-import { show } from "../template/show";
+import type { State } from "../values/state";
+import { show } from "../format/show";
 import type { Templates } from "../template/templates";
-import { Html, Safe, Table, tableOf } from "../template/value";
-import type { PageLinks } from "./links";
-import type { Book } from "./views";
-import { pageValue } from "./views";
+import { Html, Safe, Table, tableOf, type Value } from "../values/value";
+import type { PageLinks } from "./pages/links";
 
 export class PageHooks implements Hooks {
     private readonly templates: borrow<Templates, templates>;
     private readonly links: borrow<PageLinks, links>;
-    private readonly book: Book;
-    private readonly page: uint32;
+    private readonly documents: boolean;
+    private readonly page: Value;
     private state: mut<State, state>;
 
-    constructor(templates: Templates, links: PageLinks, book: Book, page: uint32, state: mut<State>) {
+    constructor(templates: Templates, links: PageLinks, documents: boolean, page: Value, state: mut<State>) {
         this.templates = templates;
         this.links = links;
-        this.book = copy(book);
-        this.page = page;
+        this.documents = documents;
+        this.page = copy(page);
         this.state = state;
     }
 
@@ -30,8 +28,8 @@ export class PageHooks implements Hooks {
 
     private context(position: uint32): Table {
         let table = new Table(false);
-        table.set("Page", pageValue(this.book, this.page));
-        table.set("PageInner", pageValue(this.book, this.page));
+        table.set("Page", copy(this.page));
+        table.set("PageInner", copy(this.page));
         table.set("Ordinal", int64(position));
         return move(table);
     }
@@ -42,7 +40,7 @@ export class PageHooks implements Hooks {
 
     // In a site of mounted documents, links have been checked and lead to pages.
     private target(address: string): string {
-        return this.book.library.value.documents ? this.links.resolve(address) : address;
+        return this.documents ? this.links.resolve(address) : address;
     }
 
     private address(this: mut<PageHooks>, name: string, part: LinkPart): string | null {

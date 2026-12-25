@@ -13,8 +13,8 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { argv, env } from "node:process";
 import { Date } from "js:globals";
 import { Arguments } from "./arguments";
-import { copyFile, filesBelow } from "../files";
-import { Request } from "../site/config";
+import { copyFile, filesBelow } from "../files/files";
+import { Request } from "../site/pages/config";
 import { buildSite } from "../site/build";
 
 export function present(path: string): string {

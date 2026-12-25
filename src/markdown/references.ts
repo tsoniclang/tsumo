@@ -1,6 +1,6 @@
 // Reference definitions and their folded labels.
-import { isWhite, skipWhite } from "../characters";
-import { destination, lineEnd, scanDestination, scanLabel, scanTitle, unescape } from "./scan";
+import { isWhite, skipWhite } from "../text/characters";
+import { destination, lineEnd, scanDestination, scanLabel, scanTitle, unescape } from "./html/scan";
 
 const labelSpacePattern = /[ \t\r\n]+/;
 
@@ -40,7 +40,7 @@ export class References {
         if (label === null) return null;
         const labelCode = label.code;
         if (labelCode === null) return null;
-        if (labelCode !== 58) return null;
+        if (labelCode !== ":".code) return null;
         const afterLabel = label.next() ?? text.end;
         const from = skipWhite(afterLabel);
         const to = scanDestination(from);

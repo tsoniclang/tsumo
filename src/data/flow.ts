@@ -1,8 +1,8 @@
 // YAML in brackets and in quotes, and the values of plain texts.
-import { isWhite, skipBlank } from "../characters";
-import { Source } from "../source";
-import { itemsOf, Table, tableOf, type Value } from "../template/value";
-import { parseTime } from "../time";
+import { isWhite, skipBlank } from "../text/characters";
+import { Source } from "../text/source";
+import { itemsOf, Table, tableOf, type Value } from "../values/value";
+import { parseTime } from "../text/time";
 import { Cursor, parseNumber, Yaml } from "./cursor";
 
 export function hasCode(at: Position, code: uint32): boolean {

@@ -1,22 +1,22 @@
 // The views that templates see for pages, menus and the site.
-import { pathEnd } from "../addresses";
-import { Resource, Stored } from "../assets/resource";
+import { pathEnd } from "../format/addresses";
+import { Resource, Stored } from "../values/resource";
 import { textIn } from "../data/read";
-import { absoluteAddress } from "../functions/address";
+import { absoluteAddress } from "../format/links";
 import { withoutParagraph } from "../functions/markup";
-import { endingOf, firstName, folderOf, joinPath, lastName, withoutEnding } from "../paths";
-import { Source } from "../source";
-import type { Arguments } from "../template/run";
-import { show } from "../template/show";
+import { endingOf, firstName, folderOf, joinPath, lastName, withoutEnding } from "../files/paths";
+import { Source } from "../text/source";
+import type { Arguments } from "../values/arguments";
+import { argumentText, show } from "../format/show";
 import { storeValue } from "../template/store";
-import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../template/value";
-import { pageAt, settingOf } from "./finding";
-import type { Library, MenuEntry } from "./library";
-import { fileAddress, siteAddress } from "./links";
-import type { Page } from "./page";
+import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../values/value";
+import { pageAt, settingOf } from "./pages/finding";
+import type { Library, MenuEntry } from "./pages/library";
+import { fileAddress, siteAddress } from "./pages/links";
+import type { Page } from "./pages/page";
 import { Pager } from "./pager";
 import { usesShortcode } from "./shortcodes";
-import type { Rendered } from "./rendered";
+import type { Rendered } from "../values/rendered";
 import { renderText } from "./texts";
 
 // The pages of a site in their final order. Views share one.
@@ -78,7 +78,7 @@ class PageView implements Subject {
         const given = input.at(0);
         const address = is<Shared<Table>>(given)
             ? textIn(given.value, "path")
-            : is<Shared<Items>>(given) ? show(given.value.values[0]) : input.text(0);
+            : is<Shared<Items>>(given) ? show(given.value.values[0]) : argumentText(input, 0);
         const end = pathEnd(address);
         const page = this.book.page(this.id);
         const relative = page.path.slice(page.path.start.next() ?? page.path.end);
@@ -94,8 +94,9 @@ class PageView implements Subject {
         const last = input.size() - 1;
         const options = input.at(0);
         const whole = last !== 0 && is<Shared<Table>>(options) && textIn(options.value, "display") === "block";
-        const source = new Source(this.book.page(this.id).body.name, input.text(last), 1);
-        const document = renderText(input.templates, this.book, this.id, source, input.state);
+        const source = new Source(this.book.page(this.id).body.name, argumentText(input, last), 1);
+        const document = renderText(input.templates, this.library(), this.id,
+            pageValue(this.book, this.id), source, input.state);
         return new Safe<Html>(whole ? document.html : withoutParagraph(document.html));
     }
 
@@ -306,19 +307,19 @@ class PageView implements Subject {
         if (name === "RenderString") return this.render(input);
         if (name === "RelRef") return this.reference(input, false);
         if (name === "Ref") return this.reference(input, true);
-        if (name === "HasShortcode") return usesShortcode(page.body, input.text(0));
-        if (name === "GetTerms") return this.terms(input.text(0));
+        if (name === "HasShortcode") return usesShortcode(page.body, argumentText(input, 0));
+        if (name === "GetTerms") return this.terms(argumentText(input, 0));
         if (name === "Tags") return this.names("tags");
         if (name === "Categories") return this.names("categories");
         if (name === "GetPage") {
             const path = page.path.slice(page.path.start.next() ?? page.path.end);
-            return optionalPage(this.book, pageAt(this.library(), input.text(0), path));
+            return optionalPage(this.book, pageAt(this.library(), argumentText(input, 0), path));
         }
         if (name === "Resources") return this.resources();
         if (name === "Data") return this.data();
         if (name === "File") return this.fileTable();
         if (name === "Params") return copy(page.params);
-        if (name === "Param") return this.param(input.text(0));
+        if (name === "Param") return this.param(argumentText(input, 0));
         if (name === "Site") return siteValue(this.book);
         if (name === "Page") return pageValue(this.book, this.id);
         if (name === "Language") return languageOf(library);
@@ -348,7 +349,7 @@ class PageView implements Subject {
     }
 
     private current(input: mut<Arguments>, inside: boolean): boolean {
-        const menu = input.text(0);
+        const menu = argumentText(input, 0);
         const label = labelOf(input.at(1));
         const library = this.library();
         for (let i: uint32 = 0; i < library.menus.count; i += 1) {
@@ -541,8 +542,7 @@ class SiteView implements Subject {
         if (name === "LanguageCode") return library.config.language;
         if (name === "Copyright") return library.config.copyright;
         if (name === "Params") return copy(library.config.params);
-        if (name === "Param") return settingOf(library.config.params.value, input.text(0));
-        if (name === "Data") return copy(library.data);
+        if (name === "Param") return settingOf(library.config.params.value, argumentText(input, 0));
         if (name === "Home") return pageValue(this.book, home);
         if (name === "Pages" || name === "AllPages") return pagesOf(this.book, library.order, every);
         if (name === "RegularPages") return pagesOf(this.book, library.order, regular);
@@ -555,7 +555,7 @@ class SiteView implements Subject {
         if (name === "Language") return languageOf(library);
         if (name === "Languages") return itemsOf([]);
         if (name === "Lastmod" || name === "LastChange") return library.page(home).changed;
-        if (name === "GetPage") return optionalPage(this.book, pageAt(library, input.text(0), ""));
+        if (name === "GetPage") return optionalPage(this.book, pageAt(library, argumentText(input, 0), ""));
         if (name === "Mounts") return this.mounts();
         if (name === "Store") return storeValue(1);
         if (name === "IsServer") return false;

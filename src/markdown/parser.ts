@@ -1,5 +1,5 @@
 // The reading of a Markdown document, line by line, into a tree of blocks.
-import { isBlank, runLength, skipBlank } from "../characters";
+import { isBlank, runLength, skipBlank } from "../text/characters";
 import {
     Content, Fenced, Grid, Heading, holdsLines, Indented, Item, ListBlock, Markup, Meaning, Note,
     Paragraph, Quote, Rule, Term, Terms

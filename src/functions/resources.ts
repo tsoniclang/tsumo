@@ -1,21 +1,22 @@
+import { resourceEnding, resourceText } from "../assets/resource";
 // Template functions that find, combine and publish resources.
 
 import { matchesName } from "../assets/library";
 import { smallCss, smallJson } from "../assets/minify";
-import { Made, Resource, Stored } from "../assets/resource";
-import type { Content } from "../assets/resource";
-import { digest, digestFile } from "../digests";
-import { bytesOfHex, encodeBase64 } from "../encoding";
-import { Output } from "../output";
-import { endingOf } from "../paths";
-import { Source } from "../source";
-import { Entry, type Operations } from "../template/operations";
+import { Made, Resource, Stored } from "../values/resource";
+import type { Content } from "../values/resource";
+import { digest, digestFile } from "../files/digests";
+import { bytesOfHex, encodeBase64 } from "../text/encoding";
+import { Output } from "../text/output";
+import { endingOf } from "../files/paths";
+import { Source } from "../text/source";
+import { Entry, type Operations } from "../values/operations";
 import { parseTemplate } from "../template/parse";
-import { Outside } from "../template/place";
-import type { Arguments } from "../template/run";
-import { show } from "../template/show";
-import { itemsOf } from "../template/value";
-import type { Value } from "../template/value";
+import { Outside } from "../format/place";
+import type { Arguments } from "../values/arguments";
+import { argumentText, show } from "../format/show";
+import { itemsOf } from "../values/value";
+import type { Value } from "../values/value";
 
 function assetAt(input: Arguments, position: uint32): Value {
     const name = input.templates.assets.name(position);
@@ -24,12 +25,12 @@ function assetAt(input: Arguments, position: uint32): Value {
 }
 
 function get(input: mut<Arguments>): Value {
-    const position = input.templates.assets.find(input.text(0));
+    const position = input.templates.assets.find(argumentText(input, 0));
     return position === null ? null : assetAt(input, position);
 }
 
 function match(input: mut<Arguments>): Value {
-    const pattern = input.text(0);
+    const pattern = argumentText(input, 0);
     let values: Value[] = [];
     for (let i: uint32 = 0; i < input.templates.assets.size(); i += 1) {
         if (matchesName(pattern, input.templates.assets.name(i))) values.add(assetAt(input, i));
@@ -38,7 +39,7 @@ function match(input: mut<Arguments>): Value {
 }
 
 function firstMatch(input: mut<Arguments>): Value {
-    const pattern = input.text(0);
+    const pattern = argumentText(input, 0);
     for (let i: uint32 = 0; i < input.templates.assets.size(); i += 1) {
         if (matchesName(pattern, input.templates.assets.name(i))) return assetAt(input, i);
     }
@@ -64,15 +65,15 @@ function joined(input: mut<Arguments>): Value {
         if (!is<Shared<Resource>>(part)) input.fail("only resources can be joined");
         const last = output.lastCode();
         if (last !== null && last !== "\0".code && last !== "\n".code) output.put("\n");
-        output.put(part.value.text());
+        output.put(resourceText(part.value));
     }
-    return made(input.text(0), output.finish());
+    return made(argumentText(input, 0), output.finish());
 }
 
 function renamed(input: mut<Arguments>): Value {
     const old = resourceAt(input, 1);
     const content: borrow<Content> = old.value.content;
-    const name = input.text(0);
+    const name = argumentText(input, 0);
     if (is<Stored>(content)) {
         return new Shared<Resource>(new Resource(name, name, new Stored(content.path), old.value.integrity));
     }
@@ -97,7 +98,7 @@ function withPart(path: string, part: string): string {
 function fingerprint(input: mut<Arguments>): Value {
     const last = input.size() - 1;
     const old = resourceAt(input, last);
-    const algorithm = last === 0 ? "sha256" : input.text(0);
+    const algorithm = last === 0 ? "sha256" : argumentText(input, 0);
     if (algorithm !== "md5" && algorithm !== "sha256"
         && algorithm !== "sha384" && algorithm !== "sha512") {
         input.fail("this is not a known digest");
@@ -115,19 +116,19 @@ function fingerprint(input: mut<Arguments>): Value {
 // Style sheets and JSON become shorter. Other files stay as they are.
 function minify(input: mut<Arguments>): Value {
     const old = resourceAt(input, 0);
-    const ending = old.value.ending();
+    const ending = resourceEnding(old.value);
     if (ending !== "css" && ending !== "json") return copy(input.at(0));
-    const text = old.value.text();
+    const text = resourceText(old.value);
     const small = ending === "css" ? smallCss(text) : smallJson(text);
     return new Shared<Resource>(new Resource(old.value.name, withPart(old.value.path, "min"), new Made(small), ""));
 }
 
 function executed(input: mut<Arguments>): Value {
     const old = resourceAt(input, 2);
-    const source = new Source(old.value.name, old.value.text(), 1);
+    const source = new Source(old.value.name, resourceText(old.value), 1);
     const template = parseTemplate(source, input.templates.operations, new Outside());
     const result = input.templates.runLoose(template, input.value(1), input.state);
-    return made(input.text(0), show(result));
+    return made(argumentText(input, 0), show(result));
 }
 
 export function addResources(operations: mut<Operations>): void {
@@ -135,7 +136,7 @@ export function addResources(operations: mut<Operations>): void {
     operations.entries.add(new Entry("resources.Match", 1, 1, match));
     operations.entries.add(new Entry("resources.GetMatch", 1, 1, firstMatch));
     operations.entries.add(new Entry("resources.FromString", 2, 2, (input: mut<Arguments>): Value => {
-        return made(input.text(0), input.text(1));
+        return made(argumentText(input, 0), argumentText(input, 1));
     }));
     operations.entries.add(new Entry("resources.Concat", 2, 2, joined));
     operations.entries.add(new Entry("resources.Copy", 2, 2, renamed));

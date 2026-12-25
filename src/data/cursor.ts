@@ -1,7 +1,7 @@
 // Reads a text by position, with the escapes of its format, and parses numbers.
-import { isDigit, isLetter } from "../characters";
-import { readFloat, readInteger } from "../numbers";
-import type { Source } from "../source";
+import { isDigit, isLetter } from "../text/characters";
+import { readFloat, readInteger } from "../text/numbers";
+import type { Source } from "../text/source";
 
 // The formats whose texts in quotes are read here. Go stands for templates.
 export class Json {}

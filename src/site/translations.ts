@@ -1,11 +1,11 @@
 // Reads a language's translations as templates.
 import { formatOf, readData, textIn } from "../data/read";
-import { isFile } from "../files";
-import { joinPath } from "../paths";
-import { Source } from "../source";
-import { show } from "../template/show";
+import { isFile } from "../files/files";
+import { joinPath } from "../files/paths";
+import { Source } from "../text/source";
+import { show } from "../format/show";
 import type { Templates } from "../template/templates";
-import { type Items, type Table, type Value } from "../template/value";
+import { type Items, type Table, type Value } from "../values/value";
 
 function add(templates: mut<Templates>, name: string, file: string, text: string): void {
     const full = "i18n/" + name;

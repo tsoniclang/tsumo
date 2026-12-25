@@ -1,5 +1,5 @@
 // The starts of Markdown blocks: rules, headings, fences and list markers.
-import { behindRun, isBlank, isDigit, runLength, skipBlank, trimEnd } from "../characters";
+import { behindRun, isBlank, isDigit, runLength, skipBlank, trimEnd } from "../text/characters";
 
 export class Marker implements ImplicitlyCopyable {
     readonly code: uint32;

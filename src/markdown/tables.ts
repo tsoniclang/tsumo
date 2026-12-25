@@ -1,5 +1,5 @@
 // Rows and delimiters of Markdown tables.
-import { isBlank, skipBlank, trimEnd } from "../characters";
+import { isBlank, skipBlank, trimEnd } from "../text/characters";
 
 const pipeCode = "|".code;
 const backslashCode = "\\".code;

@@ -1,7 +1,7 @@
 // Files in the assets folders of a site and matching their names.
 
-import { filesBelow } from "../files";
-import { joinPath } from "../paths";
+import { filesBelow } from "../files/files";
+import { joinPath } from "../files/paths";
 
 class Asset {
     readonly name: string;

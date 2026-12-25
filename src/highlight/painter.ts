@@ -1,6 +1,6 @@
 // Kinds of highlighted code and a painter that writes them into lines.
-import { putEscaped } from "../markdown/elements";
-import { Output } from "../output";
+import { putEscaped } from "../markdown/html/elements";
+import { Output } from "../text/output";
 
 // The part that a piece of code plays. Style sheets know it by the class
 // names that Pygments and Chroma use.
