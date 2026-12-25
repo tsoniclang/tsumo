@@ -1,5 +1,6 @@
 {
   "name": "tsumo",
+  "private": true,
   "version": "0.1.0",
   "description": "Static site generator with the templates and content rules of Hugo, written in Tsonic",
   "type": "module",
