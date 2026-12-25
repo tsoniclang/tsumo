@@ -9,8 +9,8 @@ Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, i
 - All source is Tsonic. Only `src/command/web.mjs` has code of a platform. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
 - **A place in a text is a `Position`**, not a number. A function that reads takes a `Position` and gives a `Position`, or `null` if there is nothing. `p.code` is the character at a place, `null` at the end. No `uint32` stands for a place in a text. A count, a line number or a level stays a `uint32`.
 - A class that reads a text keeps its place in a field of type `Position`, and reads through it.
-- Characters are written as `"x".code`, not as numbers.
-- **A list is `T[]`**, and it has one owner. A function that only reads takes `T[]`, one that changes it takes `mut<T[]>`, one that keeps it takes `owned<T[]>`. A list that several objects share is a field of a class that is `@reference`.
+- Write each printable character as `"x".code` where its code is needed. Write a single character of text as a text literal. Control codes, numerical limits, counts and arithmetic offsets remain numbers.
+- **A list is `T[]`**, and it has one owner. A function that only reads takes `T[]`, one that changes it takes `mut<T[]>`, one that keeps it takes `owned<T[]>`. For a list of template values that several objects share, `Items` owns the list and `Shared<Items>` gives access to that owner.
 - **A map is `Map<string, T>`**.
 - A text that grows is a `string[]` that is joined at the end, or an `Output`.
 - A name of the language, such as `uint32`, `mut`, `Shared` or `Map`, is used without an import. Files are imported with `./` and without an ending.
