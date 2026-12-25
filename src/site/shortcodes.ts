@@ -4,7 +4,7 @@ import { isWhite, skipWhite } from "../characters";
 import { Output } from "../output";
 import type { Source } from "../source";
 import type { State } from "../state";
-import type { Arguments } from "../template/run";
+import type { Arguments } from "../values/arguments";
 import { show } from "../template/show";
 import { storeValue } from "../template/store";
 import type { Templates } from "../template/templates";
@@ -18,7 +18,6 @@ import {
     tableOf,
     type Value
 } from "../template/value";
-import { type Book, pageValue } from "./views";
 
 // `{{< name "input" >}}`, or `{{% name %}}` for one whose result is Markdown.
 class Opening {
@@ -240,8 +239,7 @@ function pair(marks: mut<Mark[]>, source: Source): void {
 
 // What the template of a shortcode sees.
 class ShortcodeView implements Subject {
-    private readonly book: Book;
-    private readonly page: uint32;
+    private readonly page: Value;
     private readonly name: string;
     private readonly inputs: Value;
     private readonly inner: string;
@@ -250,10 +248,9 @@ class ShortcodeView implements Subject {
     private readonly store: Value;
     private readonly place: string;
 
-    constructor(book: owned<Book>, page: uint32, name: string, inputs: owned<Value>, inner: string, ordinal: uint32,
+    constructor(page: owned<Value>, name: string, inputs: owned<Value>, inner: string, ordinal: uint32,
         parent: owned<Value>, store: owned<Value>, place: string) {
-        this.book = move(book);
-        this.page = page;
+        this.page = move(page);
         this.name = name;
         this.inputs = move(inputs);
         this.inner = inner;
@@ -281,11 +278,11 @@ class ShortcodeView implements Subject {
         if (name === "Name") return this.name;
         if (name === "Ordinal") return int64(this.ordinal);
         if (name === "Parent") return copy(this.parent);
-        if (name === "Page") return pageValue(this.book, this.page);
+        if (name === "Page") return copy(this.page);
         if (name === "Position") return this.place;
         if (name === "Store" || name === "Scratch") return copy(this.store);
         if (name === "Site" || name === "Ref" || name === "RelRef") {
-            const page = pageValue(this.book, this.page);
+            const page = copy(this.page);
             if (is<Shared<Subject>>(page)) return page.value.member(name, input);
         }
         input.unknown("shortcode");
@@ -353,17 +350,15 @@ const markEnd: string = "END";
 // until the text around them is HTML, and a mark stands in for them.
 class Runner {
     private readonly templates: borrow<Templates, templates>;
-    private readonly book: Book;
-    private readonly page: uint32;
+    private readonly page: Value;
     private readonly source: Source;
     private state: mut<State, state>;
     private results: mut<string[], results>;
 
-    constructor(templates: Templates, book: Book, page: uint32, source: Source,
+    constructor(templates: Templates, page: Value, source: Source,
         state: mut<State>, results: mut<string[]>) {
         this.templates = templates;
-        this.book = copy(book);
-        this.page = page;
+        this.page = copy(page);
         this.source = source;
         this.state = state;
         this.results = results;
@@ -372,7 +367,7 @@ class Runner {
     private view(opening: Opening, inner: string, ordinal: uint32, parent: Value,
         store: Value, start: Position): Value {
         const place = `"${this.source.name}:${this.source.lineAt(start)}"`;
-        return new Shared<Subject>(new ShortcodeView(copy(this.book), this.page, opening.name,
+        return new Shared<Subject>(new ShortcodeView(copy(this.page), opening.name,
             copy(opening.inputs), inner, ordinal, copy(parent), copy(store), place));
     }
 
@@ -474,7 +469,7 @@ export class Expanded {
     }
 }
 
-export function expandShortcodes(templates: Templates, book: Book, page: uint32, source: Source,
+export function expandShortcodes(templates: Templates, page: Value, source: Source,
     state: mut<State>): Expanded {
     const text = source.text;
     if (text.find("{{<") === null && text.find("{{%") === null) return new Expanded(text, []);
@@ -485,7 +480,7 @@ export function expandShortcodes(templates: Templates, book: Book, page: uint32,
     let marks = marksOf(source);
     pair(marks, source);
     let results: string[] = [];
-    let runner = new Runner(templates, book, page, source, state, results);
+    let runner = new Runner(templates, page, source, state, results);
     const expanded = runner.expand(marks, 0, marks.count, text.start, text.end, null);
     return new Expanded(expanded, move(results));
 }

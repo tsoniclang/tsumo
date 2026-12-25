@@ -1,10 +1,9 @@
 // Values as text by the rules of printf in Go.
-import { isDigit } from "../text/characters";
+import { characters, isDigit, offsetOf } from "../text/characters";
 import { writeFixed } from "../text/numbers";
-import type { Arguments } from "../template/run";
-import { putQuoted, putValue, show } from "../format/show";
+import type { Arguments } from "../values/arguments";
+import { argumentText, putQuoted, putValue, show } from "../format/show";
 import { type Items, Named, type SafeText, type Table, type Value } from "../values/value";
-import { characters, offsetOf } from "./text";
 
 function putPadded(output: mut<string[]>, text: string, width: uint32, left: boolean, zeros: boolean): void {
     const size = characters(text);
@@ -101,7 +100,7 @@ function putVerb(output: mut<string[]>, value: Value, verb: uint32, digits: uint
 }
 
 export function format(input: mut<Arguments>): string {
-    const layout = input.text(0);
+    const layout = argumentText(input, 0);
     let output: string[] = [];
     let next: uint32 = 1;
     let i = layout.start;
@@ -215,6 +214,6 @@ export function printAll(input: mut<Arguments>, line: boolean): string {
 
 export function joinAll(input: mut<Arguments>): string {
     let output: string[] = [];
-    for (let i: uint32 = 0; i < input.size(); i += 1) output.add(input.text(i));
+    for (let i: uint32 = 0; i < input.size(); i += 1) output.add(argumentText(input, i));
     return output.join("");
 }

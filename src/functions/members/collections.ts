@@ -1,8 +1,8 @@
 // The collection functions that templates can call.
 import { compareNames, sortedPositions } from "../../text/order";
 import { Entry, type Operations } from "../../values/operations";
-import { Arguments } from "../../template/run";
-import { show, textOf } from "../../format/show";
+import { Arguments } from "../../values/arguments";
+import { argumentText, show, textOf } from "../../format/show";
 import { Items, itemsOf, Table, tableOf } from "../../values/value";
 import type { SafeText, Subject, Value } from "../../values/value";
 import { equal, order } from "./compare";
@@ -36,7 +36,7 @@ function all(input: mut<Arguments>): Value {
 function table(input: mut<Arguments>): Value {
     if (input.size() % 2 !== 0) input.fail("every name needs a value");
     let result = new Table(false);
-    for (let i: uint32 = 0; i < input.size(); i += 2) result.set(input.text(i), input.value(i + 1));
+    for (let i: uint32 = 0; i < input.size(); i += 2) result.set(argumentText(input, i), input.value(i + 1));
     return tableOf(move(result));
 }
 
@@ -108,7 +108,7 @@ function size(input: mut<Arguments>): Value {
 
 function isSet(input: mut<Arguments>): Value {
     const owner = input.at(0);
-    if (is<Shared<Table>>(owner)) return owner.value.has(input.text(1));
+    if (is<Shared<Table>>(owner)) return owner.value.has(argumentText(input, 1));
     if (is<Shared<Items>>(owner)) {
         const position = input.integer(1);
         return position >= 0 && position < int64(owner.value.values.count);
@@ -120,7 +120,7 @@ function inside(input: mut<Arguments>): Value {
     const owner = input.at(0);
     if (is<Shared<Items>>(owner)) return has(owner.value.values, input.at(1));
     if (is<string | SafeText>(owner)) {
-        const needle = input.text(1);
+        const needle = argumentText(input, 1);
         return !needle.isEmpty && show(owner).contains(needle);
     }
     return false;
@@ -265,8 +265,8 @@ function comesBefore(left: Value, right: Value): boolean {
 function sort(input: mut<Arguments>): Value {
     const source = input.value(0);
     if (source === null) return null;
-    const path = input.size() > 1 ? input.text(1) : "";
-    const descending = input.size() > 2 && input.text(2).lower() === "desc";
+    const path = input.size() > 1 ? argumentText(input, 1) : "";
+    const descending = input.size() > 2 && argumentText(input, 2).lower() === "desc";
     const whole = path === "" || path === "value";
     let keys: Value[] = [];
     let values: Value[] = [];
@@ -319,8 +319,8 @@ function matches(actual: Value, operator: string, wanted: Value, input: mut<Argu
 function where(input: mut<Arguments>): Value {
     if (input.at(0) === null) return null;
     const items = input.items(0);
-    const path = input.text(1);
-    const operator = input.size() === 4 ? input.text(2).lower() : "=";
+    const path = argumentText(input, 1);
+    const operator = input.size() === 4 ? argumentText(input, 2).lower() : "=";
     const wanted = input.value(input.size() - 1);
     let result: Value[] = [];
     for (let i: uint32 = 0; i < items.value.values.count; i += 1) {
@@ -343,7 +343,7 @@ function delimit(input: mut<Arguments>): Value {
     const total = values.count;
     let output: string[] = [];
     for (let i: uint32 = 0; i < total; i += 1) {
-        if (i !== 0) output.add(i === total - 1 && input.size() === 3 ? input.text(2) : input.text(1));
+        if (i !== 0) output.add(i === total - 1 && input.size() === 3 ? argumentText(input, 2) : argumentText(input, 1));
         output.add(textOf(values[i]));
     }
     return output.join("");

@@ -1,6 +1,6 @@
 // Builds a site and writes its pages, feeds and files.
 import { Assets } from "../assets/library";
-import { type Content, Stored } from "../assets/resource";
+import { type Content, Stored } from "../values/resource";
 import { flagIn, folded, readData, readFolder, textIn, textsIn } from "../data/read";
 import { programValue } from "../functions/program";
 import { standardOperations } from "../functions/standard";
@@ -26,7 +26,7 @@ import { Output, pageFile } from "./output";
 import { emptyFront, Page } from "./page";
 import { partFolder } from "./pager";
 import type { Rendered } from "./rendered";
-import { renderTexts } from "./texts";
+import { renderedFrom, renderText } from "./texts";
 import { Book, ownStores, pageValue, siteValue } from "./views";
 
 // The page that a server shows for an unknown address. It is in no list.
@@ -212,4 +212,12 @@ export function buildSite(request: Request): uint32 {
     }
     publish(output, state.published);
     return output.size;
+}
+
+function renderTexts(templates: Templates, book: Book, state: mut<State>): void {
+    for (let id: uint32 = 0; id < book.library.value.size(); id += 1) {
+        const text = renderedFrom(renderText(templates, book.library.value, id, pageValue(book, id),
+            book.page(id).body, state));
+        state.texts.add(move(text));
+    }
 }

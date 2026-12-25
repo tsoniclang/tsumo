@@ -1,6 +1,7 @@
+import { argumentText } from "../../format/show";
 // The time functions that templates can call.
 import { Entry, type Operations } from "../../values/operations";
-import type { Arguments } from "../../template/run";
+import type { Arguments } from "../../values/arguments";
 import { Named } from "../../values/value";
 import type { Value } from "../../values/value";
 import { dayName, Moment, monthName, parseTime } from "../../text/time";
@@ -9,7 +10,7 @@ function timeAt(input: mut<Arguments>, index: uint32): Moment {
     const value = input.at(index);
     if (is<Moment>(value)) return value;
     if (is<int64>(value)) return new Moment(value, 0, 0);
-    const time = parseTime(input.text(index));
+    const time = parseTime(argumentText(input, index));
     if (time === null) input.fail("this is not a date or time");
     return time;
 }
@@ -27,7 +28,7 @@ function layoutOf(name: string): string {
 }
 
 export function momentMember(time: Moment, name: string, input: mut<Arguments>): Value {
-    if (name === "Format") return time.format(layoutOf(input.text(0)));
+    if (name === "Format") return time.format(layoutOf(argumentText(input, 0)));
     if (name === "Year") return time.date().year;
     if (name === "Month") return new Named(time.date().month, monthName(time.date().month));
     if (name === "Day") return time.date().day;
@@ -54,6 +55,6 @@ export function addTime(operations: mut<Operations>): void {
     operations.entries.add(new Entry("time time.AsTime", 1, 2, (input: mut<Arguments>): Value => timeAt(input, 0)));
     operations.entries.add(new Entry("dateFormat time.Format", 2, 2, (input: mut<Arguments>): Value => {
         const moment = timeAt(input, 1);
-        return moment.format(layoutOf(input.text(0)));
+        return moment.format(layoutOf(argumentText(input, 0)));
     }));
 }

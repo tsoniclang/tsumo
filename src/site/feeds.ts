@@ -1,5 +1,5 @@
 // The RSS feeds, sitemap and redirect pages of a site.
-import { absoluteAddress } from "../functions/address";
+import { absoluteAddress } from "../format/links";
 import { replaceText } from "../functions/text";
 import { escapeText } from "../template/escape";
 import type { Library } from "./library";

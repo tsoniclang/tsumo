@@ -1,6 +1,6 @@
 // The changing state of a site while its pages are written.
-import { Made, Stored } from "../assets/resource";
-import type { Content, Resource } from "../assets/resource";
+import { Made, Stored } from "./resource";
+import type { Content, Resource } from "./resource";
 import type { Rendered } from "./rendered";
 import { Table } from "./value";
 import type { Items, Value } from "./value";

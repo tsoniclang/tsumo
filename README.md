@@ -131,6 +131,10 @@ CommonMark specification.
 
 | Folder | Contents |
 | --- | --- |
+| `src/text/` | characters, positions, numbers, dates and ordering |
+| `src/files/` | file operations, paths and digests |
+| `src/values/` | values, arguments and rendering state |
+| `src/format/` | displaying and escaping values and addresses |
 | `src/markdown/` | Markdown to HTML |
 | `src/data/` | JSON, TOML and YAML |
 | `src/template/` | the template language |

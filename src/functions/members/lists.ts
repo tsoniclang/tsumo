@@ -1,9 +1,10 @@
+import { resourceKind } from "../../assets/resource";
 // Template methods of lists of pages, such as `.Pages.ByTitle.Reverse`.
 import { matchesName } from "../../assets/library";
-import type { Resource } from "../../assets/resource";
+import type { Resource } from "../../values/resource";
 import { sortedPositions } from "../../text/order";
-import type { Arguments } from "../../template/run";
-import { show } from "../../format/show";
+import type { Arguments } from "../../values/arguments";
+import { argumentText, show } from "../../format/show";
 import { itemsOf, Table, tableOf, truth } from "../../values/value";
 import type { Items, Subject, Value } from "../../values/value";
 import type { Moment } from "../../text/time";
@@ -88,13 +89,13 @@ function groupsOf(items: Value[], keys: Value[], descending: boolean, sort: bool
 
 function descends(input: mut<Arguments>, position: uint32, usual: boolean): boolean {
     if (input.size() <= position) return usual;
-    const text = input.text(position);
+    const text = argumentText(input, position);
     return text === "desc" || text === "reverse";
 }
 
 // Pages in groups by date, with the newest group first.
 function byDate(items: Value[], path: string, input: mut<Arguments>): Value {
-    const layout = input.text(0);
+    const layout = argumentText(input, 0);
     const dates = sorted(items, path, input);
     if (!is<Shared<Items>>(dates)) return null;
     const descending = descends(input, 1, true);
@@ -126,7 +127,7 @@ function resourcesIn(items: Value[], name: string, wanted: string, input: Argume
     for (let i: uint32 = 0; i < items.count; i += 1) {
         const item: borrow<Value> = items[i];
         if (!is<Shared<Resource>>(item)) input.fail("this is not a list of resources");
-        const fits = name === "ByType" ? item.value.kind() === wanted
+        const fits = name === "ByType" ? resourceKind(item.value) === wanted
             : name === "Get" ? item.value.name.lower() === wanted.lower()
             : matchesName(wanted, item.value.name);
         if (fits && (name === "Get" || name === "GetMatch")) return copy(item);
@@ -139,7 +140,7 @@ export function listMember(list: Items, name: string, input: mut<Arguments>): Va
     const items: borrow<Value[]> = list.values;
     if (name === "Len" || name === "Count") return int64(items.count);
     if (name === "Get" || name === "GetMatch" || name === "Match" || name === "ByType") {
-        return resourcesIn(items, name, input.text(0), input);
+        return resourcesIn(items, name, argumentText(input, 0), input);
     }
     if (name === "Reverse") return turned(items);
     if (name === "Pages") {
@@ -155,7 +156,7 @@ export function listMember(list: Items, name: string, input: mut<Arguments>): Va
     }
     if (name === "Next") return neighbour(items, input, false);
     if (name === "Prev") return neighbour(items, input, true);
-    if (name === "ByParam") return sorted(items, "Params." + input.text(0), input);
+    if (name === "ByParam") return sorted(items, "Params." + argumentText(input, 0), input);
     if (name === "ByLastmod") return sorted(items, "Lastmod", input);
     if (name === "ByTitle" || name === "ByLinkTitle" || name === "ByDate"
         || name === "ByWeight" || name === "ByPublishDate") {
@@ -166,7 +167,7 @@ export function listMember(list: Items, name: string, input: mut<Arguments>): Va
     if (name === "GroupByPublishDate") return byDate(items, "PublishDate", input);
     if (name === "GroupByLastmod") return byDate(items, "Lastmod", input);
     if (name === "GroupBy" || name === "GroupByParam") {
-        const path = name === "GroupByParam" ? "Params." + input.text(0) : input.text(0);
+        const path = name === "GroupByParam" ? "Params." + argumentText(input, 0) : argumentText(input, 0);
         const keys = keysOf(items, path, input);
         return groupsOf(items, keys, descends(input, 1, false), true);
     }

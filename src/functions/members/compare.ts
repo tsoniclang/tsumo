@@ -1,9 +1,9 @@
 // Equality and ordering of template values, and the comparisons that templates can call.
-import type { Resource } from "../../assets/resource";
+import type { Resource } from "../../values/resource";
 import { readFloat } from "../../text/numbers";
 import { Entry, type Operations } from "../../values/operations";
-import { asFloat } from "../../template/run";
-import type { Arguments } from "../../template/run";
+import { asFloat } from "../../values/arguments";
+import type { Arguments } from "../../values/arguments";
 import { show } from "../../format/show";
 import { Named, truth } from "../../values/value";
 import type { Items, SafeText, Subject, Table, Value } from "../../values/value";

@@ -1,6 +1,6 @@
 // Values that templates keep under names, and the sum that Add makes.
-import type { Arguments } from "./run";
-import { show } from "../format/show";
+import type { Arguments } from "../values/arguments";
+import { argumentText, show } from "../format/show";
 import { type Items, itemsOf, type Subject, Table, tableOf, type Value } from "../values/value";
 
 // The sum that `Add` makes: numbers add up, texts join, and lists grow.
@@ -41,13 +41,13 @@ class Store implements Subject {
 
     // A table inside the store. Holders of the old one do not see it change.
     private inner(input: mut<Arguments>): Table {
-        const old = input.state.kept(this.id, input.text(0));
+        const old = input.state.kept(this.id, argumentText(input, 0));
         return is<Shared<Table>>(old) ? copied(old.value) : new Table(false);
     }
 
     member(name: string, input: mut<Arguments>): Value {
         if (name === "Values") return tableOf(copied(input.state.stores[this.id]));
-        const key = input.text(0);
+        const key = argumentText(input, 0);
         if (name === "Get") return input.state.kept(this.id, key);
         if (name === "GetSortedMapValues") return sorted(this.inner(input));
         if (name === "Set") {
@@ -59,7 +59,7 @@ class Store implements Subject {
         } else if (name === "Delete") input.state.keep(this.id, key, null);
         else if (name === "SetInMap" || name === "DeleteInMap") {
             let table = this.inner(input);
-            table.set(input.text(1), name === "SetInMap" ? input.value(2) : null);
+            table.set(argumentText(input, 1), name === "SetInMap" ? input.value(2) : null);
             input.state.keep(this.id, key, tableOf(move(table)));
         } else input.unknown("store");
         return "";

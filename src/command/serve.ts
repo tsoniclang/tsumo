@@ -5,7 +5,7 @@ import { exit, stdout } from "node:process";
 import { folded, readData, textIn } from "../data/read";
 import { bytesOfHex } from "../text/encoding";
 import { isFile, readText, report } from "../files/files";
-import { basePath } from "../functions/address";
+import { basePath } from "../format/links";
 import type { Request } from "../site/pages/config";
 import { documentsFile } from "../site/documents";
 import type { Items, Table } from "../values/value";

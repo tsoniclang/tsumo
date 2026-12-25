@@ -1,6 +1,6 @@
 // Reads the content folder and builds the pages of a site.
 import { textIn, textsIn, timeIn } from "../data/read";
-import { pathName } from "../functions/address";
+import { pathName } from "../format/links";
 import { replaceText, titleCase } from "../functions/text";
 import { filesBelow, readText } from "../files";
 import { endsWith, firstName, folderOf, isMarkdown, joinPath, lastName, withoutEnding } from "../paths";

@@ -94,3 +94,18 @@ export function runLength(from: Position): uint32 {
     }
     return count;
 }
+
+export function characters(text: string): uint32 {
+    return text.characterCount;
+}
+
+// The position of a character counted from the start.
+export function offsetOf(text: string, character: uint32): Position {
+    let at = text.start;
+    for (let i: uint32 = 0; i < character && at < text.end; i += 1) {
+        const next = at.next();
+        if (next === null) return at;
+        at = next;
+    }
+    return at;
+}

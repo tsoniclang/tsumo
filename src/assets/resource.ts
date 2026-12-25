@@ -1,22 +1,12 @@
 // Resources that templates can read, describe and publish.
-import { absoluteAddress, relativeAddress } from "../functions/address";
+import { absoluteAddress, relativeAddress } from "../format/links";
 import { readBytes, readText } from "../files/files";
 import { endingOf, firstName, lastName } from "../files/paths";
-import type { Arguments } from "../template/run";
+import type { Arguments } from "../values/arguments";
 import { Table, tableOf } from "../values/value";
 import type { Value } from "../values/value";
+import { type Content, Made, type Resource, Stored } from "../values/resource";
 import { sizeOf } from "./images";
-
-// Where the content of a resource comes from.
-export class Stored {
-    readonly path: string;
-    constructor(path: string) { this.path = path; }
-}
-export class Made {
-    readonly text: string;
-    constructor(text: string) { this.text = text; }
-}
-export type Content = Stored | Made;
 
 function mediaOf(ending: string): string {
     if (ending === "css") return "text/css";
@@ -38,68 +28,53 @@ function mediaOf(ending: string): string {
     return "application/octet-stream";
 }
 
-// A file that templates can use, change and publish.
-export class Resource {
-    readonly name: string;
-    readonly path: string;          // where it is published, below the address of the home page
-    readonly content: Content;
-    readonly integrity: string;
+export function resourceEnding(resource: Resource): string { return endingOf(resource.path).lower(); }
 
-    constructor(name: string, path: string, content: owned<Content>, integrity: string) {
-        this.name = name;
-        this.path = path;
-        this.content = move(content);
-        this.integrity = integrity;
-    }
+// The kind of file, such as `image` or `text`.
+export function resourceKind(resource: Resource): string { return firstName(mediaOf(resourceEnding(resource))); }
 
-    ending(): string { return endingOf(this.path).lower(); }
+export function resourceText(resource: Resource): string {
+    const content: borrow<Content> = resource.content;
+    return is<Made>(content) ? content.text : readText(content.path);
+}
 
-    // The kind of file, such as `image` or `text`.
-    kind(): string { return firstName(mediaOf(this.ending())); }
+function side(resource: Resource, wide: boolean, input: Arguments): Value {
+    const content: borrow<Content> = resource.content;
+    const size = is<Stored>(content) ? sizeOf(readBytes(content.path)) : null;
+    if (size === null) input.fail("the size of this file is not known: " + resource.name);
+    return int64(wide ? size.width : size.height);
+}
 
-    text(): string {
-        const content: borrow<Content> = this.content;
-        return is<Made>(content) ? content.text : readText(content.path);
-    }
+function media(resource: Resource): Value {
+    let table = new Table(false);
+    const media = mediaOf(resourceEnding(resource));
+    table.set("Type", media);
+    table.set("MainType", firstName(media));
+    table.set("SubType", lastName(media));
+    return tableOf(move(table));
+}
 
-    private side(wide: boolean, input: Arguments): Value {
-        const content: borrow<Content> = this.content;
-        const size = is<Stored>(content) ? sizeOf(readBytes(content.path)) : null;
-        if (size === null) input.fail("the size of this file is not known: " + this.name);
-        return int64(wide ? size.width : size.height);
-    }
-
-    private media(): Value {
+export function resourceMember(resource: Resource, name: string, input: mut<Arguments>): Value {
+    if (name === "Name" || name === "Title") return resource.name;
+    if (name === "ResourceType") return resourceKind(resource);
+    if (name === "MediaType") return media(resource);
+    if (name === "Content") return resourceText(resource);
+    if (name === "Width") return side(resource, true, input);
+    if (name === "Height") return side(resource, false, input);
+    if (name === "Params") return tableOf(new Table(true));
+    if (name === "Data") {
         let table = new Table(false);
-        const media = mediaOf(this.ending());
-        table.set("Type", media);
-        table.set("MainType", firstName(media));
-        table.set("SubType", lastName(media));
+        table.set("Integrity", resource.integrity);
         return tableOf(move(table));
     }
-
-    member(name: string, input: mut<Arguments>): Value {
-        if (name === "Name" || name === "Title") return this.name;
-        if (name === "ResourceType") return this.kind();
-        if (name === "MediaType") return this.media();
-        if (name === "Content") return this.text();
-        if (name === "Width") return this.side(true, input);
-        if (name === "Height") return this.side(false, input);
-        if (name === "Params") return tableOf(new Table(true));
-        if (name === "Data") {
-            let table = new Table(false);
-            table.set("Integrity", this.integrity);
-            return tableOf(move(table));
-        }
-        if (name === "RelPermalink" || name === "Permalink" || name === "Publish") {
-            input.state.publish(this);
-            const address = relativeAddress(input.templates.base, this.path);
-            return name === "Publish" ? "" : name === "Permalink" ? absoluteAddress(input.templates.base, address) : address;
-        }
-        if (name === "Resize" || name === "Fit" || name === "Fill" || name === "Crop"
-            || name === "Process" || name === "Filter") {
-            input.fail("Tsumo does not change images");
-        }
-        input.unknown("resource");
+    if (name === "RelPermalink" || name === "Permalink" || name === "Publish") {
+        input.state.publish(resource);
+        const address = relativeAddress(input.templates.base, resource.path);
+        return name === "Publish" ? "" : name === "Permalink" ? absoluteAddress(input.templates.base, address) : address;
     }
+    if (name === "Resize" || name === "Fit" || name === "Fill" || name === "Crop"
+        || name === "Process" || name === "Filter") {
+        input.fail("Tsumo does not change images");
+    }
+    input.unknown("resource");
 }

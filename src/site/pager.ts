@@ -1,5 +1,5 @@
 // The pager view of a divided list of pages.
-import type { Arguments } from "../template/run";
+import type { Arguments } from "../values/arguments";
 import { itemsOf } from "../template/value";
 import type { Subject, Value } from "../template/value";
 import type { Part } from "../state";

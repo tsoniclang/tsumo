@@ -1,8 +1,9 @@
 // Template values as text, quoted text and JSON.
-import type { Resource } from "../assets/resource";
+import { type Arguments, typeName } from "../values/arguments";
+import type { Resource } from "../values/resource";
 import { writeFloat } from "../text/numbers";
 import { Moment } from "../text/time";
-import { type Items, Named, type SafeText, safeText, type Table, type Value } from "../values/value";
+import { type Items, Named, type SafeText, safeText, type Subject, type Table, type Value } from "../values/value";
 
 const quote: string = string.fromCode(34) ?? "";
 const slash: string = string.fromCode(92) ?? "";
@@ -59,6 +60,15 @@ export function show(value: Value): string {
 export function textOf(value: Value): string {
     if (is<float64>(value) && value > -1e21 && value < 1e21 && (value >= 1e-6 || value <= -1e-6)) return `${value}`;
     return show(value);
+}
+
+// A template argument can stand for a scalar text only.
+export function argumentText(input: Arguments, index: uint32): string {
+    const value = input.at(index);
+    if (is<Shared<Items>>(value) || is<Shared<Table>>(value) || is<Shared<Subject>>(value)) {
+        input.fail(`expected text, found ${typeName(value)}`);
+    }
+    return textOf(value);
 }
 
 function hexDigit(value: uint32): string {

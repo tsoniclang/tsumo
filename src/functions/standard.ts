@@ -1,8 +1,8 @@
 // Owns the standard template operations and the site's partial, reference and translation functions.
 import { report } from "../files/files";
 import { Entry, many, Operations } from "../values/operations";
-import { Arguments } from "../template/run";
-import { jsonOf, show } from "../format/show";
+import { Arguments } from "../values/arguments";
+import { argumentText, jsonOf, show } from "../format/show";
 import { storeValue } from "../template/store";
 import type { Templates } from "../template/templates";
 import { type Subject, Table, tableOf, type Value } from "../values/value";
@@ -19,7 +19,7 @@ import { format } from "./format";
 import { addTime } from "./members/time";
 
 function partial(input: mut<Arguments>): Value {
-    const name = input.text(0);
+    const name = argumentText(input, 0);
     const plain = "partials/" + name;
     const file = input.templates.find(plain) ?? input.templates.find(plain + ".html");
     if (file === null) input.fail("there is no partial named " + name);
@@ -29,7 +29,7 @@ function partial(input: mut<Arguments>): Value {
 // Runs a partial once for each set of the inputs after its value.
 function keptPartial(input: mut<Arguments>): Value {
     let parts: string[] = [];
-    parts.add(input.text(0));
+    parts.add(argumentText(input, 0));
     for (let i: uint32 = 2; i < input.size(); i += 1) {
         parts.add("\n");
         parts.add(jsonOf(input.at(i)));
@@ -54,7 +54,7 @@ function ask(input: mut<Arguments>, member: string): Value {
 
 // A text in the language of the site, from the files in `i18n`.
 function translation(input: mut<Arguments>): Value {
-    const name = "i18n/" + input.text(0);
+    const name = "i18n/" + argumentText(input, 0);
     const templates: borrow<Templates> = input.templates;
     const given = input.size() > 1 ? input.value(1) : null;
     const number = is<Shared<Table>>(given) ? given.value.get("Count") : copy(given);
@@ -86,7 +86,7 @@ export function standardOperations(): Operations {
     operations.entries.add(new Entry("partial partials.Include", 1, 2, partial));
     operations.entries.add(new Entry("partialCached partials.IncludeCached", 2, many, keptPartial));
     operations.entries.add(new Entry("templates.Exists", 1, 1,
-        (input: mut<Arguments>): Value => input.templates.find(input.text(0)) !== null));
+        (input: mut<Arguments>): Value => input.templates.find(argumentText(input, 0)) !== null));
     operations.entries.add(new Entry("newScratch collections.NewScratch", 0, 0,
         (input: mut<Arguments>): Value => storeValue(input.state.addStore())));
     operations.entries.add(new Entry("ref urls.Ref", 2, 2, (input: mut<Arguments>): Value => ask(input, "Ref")));

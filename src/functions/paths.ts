@@ -5,8 +5,8 @@ import { isFile, readText } from "../files/files";
 import { cleanPath, endsWith, follow, joinPath, lastName } from "../files/paths";
 import { encodeAddress } from "../format/escape";
 import { Entry, type Operations } from "../values/operations";
-import type { Arguments } from "../template/run";
-import { textOf } from "../format/show";
+import type { Arguments } from "../values/arguments";
+import { argumentText, textOf } from "../format/show";
 import { Table, tableOf, type Value } from "../values/value";
 import { replaceText } from "./text";
 
@@ -18,7 +18,7 @@ function joined(parts: string[]): string {
 
 function textsOf(input: Arguments): string[] {
     let texts: string[] = [];
-    for (let i: uint32 = 0; i < input.size(); i += 1) texts.add(input.text(i));
+    for (let i: uint32 = 0; i < input.size(); i += 1) texts.add(argumentText(input, i));
     return move(texts);
 }
 
@@ -56,7 +56,7 @@ function baseName(path: string): string {
 
 // The parts go behind the path of the address, and its query and fragment stay behind them.
 function joinedAddress(input: mut<Arguments>): Value {
-    const text = input.text(0);
+    const text = argumentText(input, 0);
     const address = new Address(text);
     if (address.opaque !== "") return text;
     // A relative path is joined as if it had a slash, so no `..` leads out of it.
@@ -73,7 +73,7 @@ function joinedAddress(input: mut<Arguments>): Value {
 }
 
 function parsed(input: mut<Arguments>): Value {
-    const text = input.text(0);
+    const text = argumentText(input, 0);
     const address = new Address(text);
     const path = decodeUrl(address.path);
     const fragment = decodeUrl(address.fragment);
@@ -107,7 +107,7 @@ function query(input: mut<Arguments>): Value {
     } else {
         if (input.size() % 2 !== 0) input.fail("every name needs a value");
         for (let i: uint32 = 0; i < input.size(); i += 2) {
-            table.set(input.text(i), input.value(i + 1));
+            table.set(argumentText(input, i), input.value(i + 1));
         }
     }
     let parts: string[] = [];
@@ -124,24 +124,24 @@ function query(input: mut<Arguments>): Value {
 
 // The place of a file of the site. Templates cannot read anything else.
 function fileOf(input: Arguments): string {
-    const path = follow("", input.text(0));
+    const path = follow("", argumentText(input, 0));
     if (path === null) input.fail("this path leads out of the site");
     return joinPath(input.templates.root, path);
 }
 
 function readFile(input: mut<Arguments>): Value {
     const path = fileOf(input);
-    if (!isFile(path)) input.fail("there is no file " + input.text(0));
+    if (!isFile(path)) input.fail("there is no file " + argumentText(input, 0));
     return readText(path);
 }
 
 export function addPaths(operations: mut<Operations>, many: uint32): void {
     operations.entries.add(new Entry("path.Join", 1, many, (input: mut<Arguments>): Value => joined(textsOf(input))));
-    operations.entries.add(new Entry("path.Clean", 1, 1, (input: mut<Arguments>): Value => cleanPath(input.text(0))));
-    operations.entries.add(new Entry("path.Base", 1, 1, (input: mut<Arguments>): Value => base(input.text(0))));
-    operations.entries.add(new Entry("path.BaseName", 1, 1, (input: mut<Arguments>): Value => baseName(input.text(0))));
-    operations.entries.add(new Entry("path.Dir", 1, 1, (input: mut<Arguments>): Value => folder(input.text(0))));
-    operations.entries.add(new Entry("path.Ext", 1, 1, (input: mut<Arguments>): Value => ending(input.text(0))));
+    operations.entries.add(new Entry("path.Clean", 1, 1, (input: mut<Arguments>): Value => cleanPath(argumentText(input, 0))));
+    operations.entries.add(new Entry("path.Base", 1, 1, (input: mut<Arguments>): Value => base(argumentText(input, 0))));
+    operations.entries.add(new Entry("path.BaseName", 1, 1, (input: mut<Arguments>): Value => baseName(argumentText(input, 0))));
+    operations.entries.add(new Entry("path.Dir", 1, 1, (input: mut<Arguments>): Value => folder(argumentText(input, 0))));
+    operations.entries.add(new Entry("path.Ext", 1, 1, (input: mut<Arguments>): Value => ending(argumentText(input, 0))));
     operations.entries.add(new Entry("urls.JoinPath", 1, many, joinedAddress));
     operations.entries.add(new Entry("urls.Parse", 1, 1, parsed));
     operations.entries.add(new Entry("querify collections.Querify", 1, many, query));
