@@ -4,6 +4,8 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
 
 ## 1. Rules
 
+Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The minimum in `package.json` is `>=26.13.1`, matching the JavaScript compiler.
+
 - All source is Tsonic. Only `command/web.mjs` has code of a platform. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
 - **A place in a text is a `Position`**, not a number. A function that reads takes a `Position` and gives a `Position`, or `null` if there is nothing. `p.code` is the character at a place, `null` at the end. No `uint32` stands for a place in a text. A count, a line number or a level stays a `uint32`.
 - A class that reads a text keeps its place in a field of type `Position`, and reads through it.
