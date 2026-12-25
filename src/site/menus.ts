@@ -1,9 +1,9 @@
 // Site menus: entries from the configuration and from page settings.
 import { integerIn, textIn } from "../data/read";
-import { compareNames, sortedPositions } from "../order";
-import { type Items, Table, type Value } from "../template/value";
-import { type Library, MenuEntry } from "./library";
-import { siteAddress } from "./links";
+import { compareNames, sortedPositions } from "../text/order";
+import { type Items, Table, type Value } from "../values/value";
+import { type Library, MenuEntry } from "./pages/library";
+import { siteAddress } from "./pages/links";
 
 function entryFrom(library: Library, menu: string, table: Table, owner: uint32 | null): MenuEntry {
     const reference = textIn(table, "pageRef");

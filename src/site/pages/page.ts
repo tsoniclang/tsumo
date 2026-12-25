@@ -1,11 +1,11 @@
 // Reading page settings and the pages of a site.
-import { Cursor, Json } from "../data/cursor";
-import { readJson } from "../data/json";
-import { flagIn, folded, integerIn, parseData, textIn, timeIn } from "../data/read";
-import { compareNames } from "../order";
-import { Source } from "../source";
-import { Table, type Value } from "../template/value";
-import { type Moment } from "../time";
+import { Cursor, Json } from "../../data/cursor";
+import { readJson } from "../../data/json";
+import { flagIn, folded, integerIn, parseData, textIn, timeIn } from "../../data/read";
+import { compareNames } from "../../text/order";
+import { Source } from "../../text/source";
+import { Table, type Value } from "../../values/value";
+import { type Moment } from "../../text/time";
 
 // The settings at the top of a content file and the text below them.
 export class Front {

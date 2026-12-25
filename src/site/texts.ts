@@ -1,14 +1,14 @@
 // Renders page texts, their summaries and tables of contents.
-import { trimEnd } from "../characters";
+import { trimEnd } from "../text/characters";
 import { Document, Heading, moreMark, renderDocument } from "../markdown/writer";
-import { firstParagraphs, trimmed, withoutLinks } from "../plain";
-import type { Source } from "../source";
-import type { State } from "../state";
+import { firstParagraphs, trimmed, withoutLinks } from "../text/plain";
+import type { Source } from "../text/source";
+import type { State } from "../values/state";
 import type { Templates } from "../template/templates";
-import type { Library } from "./library";
-import { Rendered } from "./rendered";
+import type { Library } from "./pages/library";
+import { Rendered } from "../values/rendered";
 import { PageHooks } from "./hooks";
-import { PageLinks } from "./links";
+import { PageLinks } from "./pages/links";
 import { expandShortcodes } from "./shortcodes";
 import type { Value } from "../values/value";
 

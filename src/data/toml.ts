@@ -1,10 +1,10 @@
 // TOML documents: tables, keys and values.
-import { isDigit } from '../characters';
-import type { Source } from '../source';
-import { itemsOf, Table, tableOf } from '../template/value';
-import type { Value } from '../template/value';
-import { parseClock, parseTime } from '../time';
-import { Cursor, isName, parseNumber, Toml } from './cursor';
+import { isDigit } from "../text/characters";
+import type { Source } from "../text/source";
+import { itemsOf, Table, tableOf } from "../values/value";
+import type { Value } from "../values/value";
+import { parseClock, parseTime } from "../text/time";
+import { Cursor, isName, parseNumber, Toml } from "./cursor";
 
 class OpenTable implements ImplicitlyCopyable {
     readonly id: uint32;

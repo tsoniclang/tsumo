@@ -1,11 +1,11 @@
 // Shortcodes in content: reading them, running them and filling their results.
 import { parseNumber } from "../data/cursor";
-import { isWhite, skipWhite } from "../characters";
-import { Output } from "../output";
-import type { Source } from "../source";
-import type { State } from "../state";
+import { isWhite, skipWhite } from "../text/characters";
+import { Output } from "../text/output";
+import type { Source } from "../text/source";
+import type { State } from "../values/state";
 import type { Arguments } from "../values/arguments";
-import { show } from "../template/show";
+import { show } from "../format/show";
 import { storeValue } from "../template/store";
 import type { Templates } from "../template/templates";
 import {
@@ -17,7 +17,7 @@ import {
     Table,
     tableOf,
     type Value
-} from "../template/value";
+} from "../values/value";
 
 // `{{< name "input" >}}`, or `{{% name %}}` for one whose result is Markdown.
 class Opening {

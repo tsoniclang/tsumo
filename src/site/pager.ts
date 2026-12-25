@@ -1,8 +1,8 @@
 // The pager view of a divided list of pages.
 import type { Arguments } from "../values/arguments";
-import { itemsOf } from "../template/value";
-import type { Subject, Value } from "../template/value";
-import type { Part } from "../state";
+import { itemsOf } from "../values/value";
+import type { Subject, Value } from "../values/value";
+import type { Part } from "../values/state";
 
 // Where a numbered part of a page stands, below the address of the page.
 export function partFolder(number: uint32): string {

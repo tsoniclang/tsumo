@@ -1,9 +1,9 @@
 // The settings of a site, from the command line and its files.
-import { flagIn, folded, formatOf, readData, tableIn, textIn, textsIn } from "../data/read";
-import { filesBelow, isFile } from "../files";
-import { endsWith, joinPath, split, withoutEnding } from "../paths";
-import { show } from "../template/show";
-import { Table, type Value } from "../template/value";
+import { flagIn, folded, formatOf, readData, tableIn, textIn, textsIn } from "../../data/read";
+import { filesBelow, isFile } from "../../files/files";
+import { endsWith, joinPath, split, withoutEnding } from "../../files/paths";
+import { show } from "../../format/show";
+import { Table, type Value } from "../../values/value";
 
 function taxonomiesOf(table: Table): Taxonomy[] {
     let list: Taxonomy[] = [];

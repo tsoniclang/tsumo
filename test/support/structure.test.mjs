@@ -71,7 +71,7 @@ function imports(files, modules) {
     for (const file of files) {
         if (!/\.(ts|mjs)$/.test(file)) continue;
         const folder = posix.dirname(file);
-        for (const [row, name] of text(file).matchAll(/^(?:import|export)\s+[^;]*?\bfrom\s+"(\.[^"]+)";/gm)) {
+        for (const [row, name] of text(file).matchAll(/^(?:import|export)\s+[^;]*?\bfrom\s+["'](\.[^"']+)["'];/gm)) {
             const path = posix.join(folder, name) + (file.endsWith(".ts") ? ".ts" : "");
             assert.ok(files.includes(path), file + " imports absent " + name);
             const other = posix.dirname(path);

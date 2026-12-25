@@ -1,9 +1,9 @@
 // The layouts of a site and which one each page uses.
-import { filesBelow, readText } from "../files";
-import { joinPath } from "../paths";
-import { Source } from "../source";
+import { filesBelow, readText } from "../files/files";
+import { joinPath } from "../files/paths";
+import { Source } from "../text/source";
 import { type Templates, View } from "../template/templates";
-import type { Page } from "./page";
+import type { Page } from "./pages/page";
 
 // Older and newer sites name the folders of partials and shortcodes differently.
 function layoutName(file: string): string {

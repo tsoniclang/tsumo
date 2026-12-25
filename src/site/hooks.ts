@@ -1,11 +1,11 @@
 // Writes the parts of a document with the templates in `layouts/_markup`.
 import { settingsOf } from "../highlight/options";
 import type { CodePart, HeadingPart, Hooks, LinkPart, QuotePart } from "../markdown/hooks";
-import type { State } from "../state";
-import { show } from "../template/show";
+import type { State } from "../values/state";
+import { show } from "../format/show";
 import type { Templates } from "../template/templates";
-import { Html, Safe, Table, tableOf, type Value } from "../template/value";
-import type { PageLinks } from "./links";
+import { Html, Safe, Table, tableOf, type Value } from "../values/value";
+import type { PageLinks } from "./pages/links";
 
 export class PageHooks implements Hooks {
     private readonly templates: borrow<Templates, templates>;

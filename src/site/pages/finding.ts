@@ -1,6 +1,6 @@
 // Finds what a template names by a path: a setting or a page.
-import { endingOf, folderOf, follow, lastName, split, withoutEnding } from "../paths";
-import type { Table, Value } from "../template/value";
+import { endingOf, folderOf, follow, lastName, split, withoutEnding } from "../../files/paths";
+import type { Table, Value } from "../../values/value";
 import type { Library } from "./library";
 
 // Finds a setting by a path such as `author.name`.

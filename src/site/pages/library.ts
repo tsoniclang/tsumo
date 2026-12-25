@@ -1,7 +1,7 @@
 // Pages, menus, mounts and the links between them.
-import { compareNames, sortedPositions } from "../order";
-import { folderOf } from "../paths";
-import type { Value } from "../template/value";
+import { compareNames, sortedPositions } from "../../text/order";
+import { folderOf } from "../../files/paths";
+import type { Value } from "../../values/value";
 import type { Config } from "./config";
 import { comesBefore, type Page } from "./page";
 

@@ -1,7 +1,7 @@
 // The addresses of site pages and files and the resolution of links.
-import { pathEnd } from "../addresses";
-import { basePath } from "../functions/address";
-import { follow, folderOf, isMarkdown, lastName, withoutEnding } from "../paths";
+import { pathEnd } from "../../format/addresses";
+import { basePath } from "../../format/links";
+import { follow, folderOf, isMarkdown, lastName, withoutEnding } from "../../files/paths";
 import type { Library, Mount } from "./library";
 import type { Page } from "./page";
 

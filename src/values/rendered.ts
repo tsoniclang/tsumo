@@ -1,5 +1,5 @@
 // What the text of one page became.
-import { countWords, plainText } from "../plain";
+import { countWords, plainText } from "../text/plain";
 
 export class Rendered implements Copyable {
     readonly html: string;

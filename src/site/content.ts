@@ -2,14 +2,14 @@
 import { textIn, textsIn, timeIn } from "../data/read";
 import { pathName } from "../format/links";
 import { replaceText, titleCase } from "../functions/text";
-import { filesBelow, readText } from "../files";
-import { endsWith, firstName, folderOf, isMarkdown, joinPath, lastName, withoutEnding } from "../paths";
-import { Source } from "../source";
-import { show } from "../template/show";
-import { Moment } from "../time";
-import { type Request } from "./config";
-import { type Library } from "./library";
-import { emptyFront, Page, readFront } from "./page";
+import { filesBelow, readText } from "../files/files";
+import { endsWith, firstName, folderOf, isMarkdown, joinPath, lastName, withoutEnding } from "../files/paths";
+import { Source } from "../text/source";
+import { show } from "../format/show";
+import { Moment } from "../text/time";
+import { type Request } from "./pages/config";
+import { type Library } from "./pages/library";
+import { emptyFront, Page, readFront } from "./pages/page";
 
 // A name in the tree of pages: lower case, with a hyphen for a blank.
 function pageKey(path: string): string {

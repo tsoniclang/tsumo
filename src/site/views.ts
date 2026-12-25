@@ -1,22 +1,22 @@
 // The views that templates see for pages, menus and the site.
-import { pathEnd } from "../addresses";
+import { pathEnd } from "../format/addresses";
 import { Resource, Stored } from "../values/resource";
 import { textIn } from "../data/read";
 import { absoluteAddress } from "../format/links";
 import { withoutParagraph } from "../functions/markup";
-import { endingOf, firstName, folderOf, joinPath, lastName, withoutEnding } from "../paths";
-import { Source } from "../source";
+import { endingOf, firstName, folderOf, joinPath, lastName, withoutEnding } from "../files/paths";
+import { Source } from "../text/source";
 import type { Arguments } from "../values/arguments";
-import { argumentText, show } from "../template/show";
+import { argumentText, show } from "../format/show";
 import { storeValue } from "../template/store";
-import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../template/value";
-import { pageAt, settingOf } from "./finding";
-import type { Library, MenuEntry } from "./library";
-import { fileAddress, siteAddress } from "./links";
-import type { Page } from "./page";
+import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../values/value";
+import { pageAt, settingOf } from "./pages/finding";
+import type { Library, MenuEntry } from "./pages/library";
+import { fileAddress, siteAddress } from "./pages/links";
+import type { Page } from "./pages/page";
 import { Pager } from "./pager";
 import { usesShortcode } from "./shortcodes";
-import type { Rendered } from "./rendered";
+import type { Rendered } from "../values/rendered";
 import { renderText } from "./texts";
 
 // The pages of a site in their final order. Views share one.
