@@ -11,16 +11,17 @@ it serves the preview and follows changes.
 
 ## Use
 
-Node 26 is supported from 26.13.1. Each later LTS line, starting with
-Node 28, is added after it passes the tests.
+Tsumo is a private test project for the compiler and libraries. Use Node 26
+starting with 26.13.1. [Build the project](#build-and-test) in this checkout,
+then run the generated command from the repository root.
 
 ```sh
-npm install --global tsumo
-tsumo new site my-site
+tsumo="$PWD/out/js/start.mjs"
+node "$tsumo" new site my-site
 cd my-site
-tsumo new posts/first.md
-tsumo server --buildDrafts
-tsumo build
+node "$tsumo" new posts/first.md
+node "$tsumo" build
+node "$tsumo" server --buildDrafts
 ```
 
 `tsumo build` writes the site to `public/`. The new files are made beside the
@@ -114,13 +115,18 @@ show `{{ }}` as text.
 
 ## Build and test
 
-Tsumo is compiled with the npm package
-[`@tsonic/javascript`](https://www.npmjs.com/package/@tsonic/javascript).
+The [release check](https://github.com/tsoniclang/tsonic-js/blob/main/docs/release.md#3-archives)
+builds Tsumo with the candidate compiler and libraries. To run all the tests
+with those packages, put their archives in `../archives` and run these commands
+in this checkout.
 
 ```sh
-npm install
+npm install --no-save --no-package-lock --ignore-scripts ../archives/tsonic-node-js-0.1.0.tgz ../archives/tsonic-globals-js-0.1.0.tgz ../archives/tsonic-javascript-0.3.0.tgz
 npm test
 ```
+
+When the exact versions in `package.json` are on npm, `npm install` also
+installs the compiler and libraries.
 
 `npm run build` writes the program to `out/js`. The tests also build the functions
 of `src/library.ts` in `.temp/engine`.
