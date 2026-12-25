@@ -130,7 +130,7 @@ export function titleCase(text: string): string {
         while (end < text.end) {
             const code = end.code;
             if (code === null) break;
-            if (isWhite(code) || code === 45 || code === 47) break;
+            if (isWhite(code) || code === "-".code || code === "/".code) break;
             const next = end.next();
             if (next === null) break;
             end = next;
@@ -162,9 +162,9 @@ function ordinal(digits: string): string {
     let teen = false;
     if (beforeLastAt !== null) {
         const beforeCode = beforeLastAt.code;
-        if (beforeCode !== null && beforeCode === 49) teen = true;
+        if (beforeCode !== null && beforeCode === "1".code) teen = true;
     }
-    return digits + (teen ? "th" : last === 49 ? "st" : last === 50 ? "nd" : last === 51 ? "rd" : "th");
+    return digits + (teen ? "th" : last === "1".code ? "st" : last === "2".code ? "nd" : last === "3".code ? "rd" : "th");
 }
 
 export function humanize(text: string): string {
@@ -177,7 +177,7 @@ export function humanize(text: string): string {
         if (next === null) break;
         const code = at.code;
         if (code === null) break;
-        output.add(code === 45 || code === 95 ? " " : text.slice(at, next));
+        output.add(code === "-".code || code === "_".code ? " " : text.slice(at, next));
         at = next;
     }
     return firstUpper(output.join(""));

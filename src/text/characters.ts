@@ -4,24 +4,24 @@ const spacePattern = /\s/;
 const punctuationPattern = /[\p{P}\p{S}]/;
 
 export function isBlank(code: uint32): boolean {
-    return code === 32 || code === 9;
+    return code === " ".code || code === 9;
 }
 
 export function isWhite(code: uint32): boolean {
-    return code === 32 || (code >= 9 && code <= 13);
+    return code === " ".code || (code >= 9 && code <= 13);
 }
 
 export function isDigit(code: uint32): boolean {
-    return code >= 48 && code <= 57;
+    return code >= "0".code && code <= "9".code;
 }
 
 export function isLetter(code: uint32): boolean {
-    return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+    return (code >= "A".code && code <= "Z".code) || (code >= "a".code && code <= "z".code);
 }
 
 export function isMark(code: uint32): boolean {
-    return (code >= 33 && code <= 47) || (code >= 58 && code <= 64)
-        || (code >= 91 && code <= 96) || (code >= 123 && code <= 126);
+    return (code >= "!".code && code <= "/".code) || (code >= ":".code && code <= "@".code)
+        || (code >= "[".code && code <= "`".code) || (code >= "{".code && code <= "~".code);
 }
 
 export function isSpace(code: uint32): boolean {

@@ -128,9 +128,9 @@ function space(cursor: mut<Cursor>, lines: boolean): void {
     while (true) {
         const code = cursor.code();
         if (code === null) return;
-        if (code === 32 || code === 9 || (lines && (code === 10 || code === 13))) {
+        if (code === " ".code || code === 9 || (lines && (code === 10 || code === 13))) {
             step(cursor);
-        } else if (code === 35) {
+        } else if (code === "#".code) {
             while (!cursor.done()) {
                 const comment = cursor.code();
                 if (comment === null || comment === 10) break;
@@ -144,7 +144,7 @@ function space(cursor: mut<Cursor>, lines: boolean): void {
 }
 
 function isHex(code: uint32): boolean {
-    return isDigit(code) || (code >= 65 && code <= 70) || (code >= 97 && code <= 102);
+    return isDigit(code) || (code >= "A".code && code <= "F".code) || (code >= "a".code && code <= "f".code);
 }
 
 function endLine(cursor: mut<Cursor>): void {
@@ -158,18 +158,18 @@ function literal(cursor: mut<Cursor>): string {
     while (true) {
         const code = cursor.code();
         if (code === null || code === 10) cursor.fail("The string has no closing quote");
-        if (code === 39) break;
+        if (code === "'".code) break;
         step(cursor);
     }
     const end = cursor.position;
-    cursor.take(39);
+    cursor.take("'".code);
     return cursor.text.slice(start, end);
 }
 
 function readKey(cursor: mut<Cursor>): string {
     cursor.blanks();
-    if (cursor.take(34)) return cursor.quoted();
-    if (cursor.take(39)) return literal(cursor);
+    if (cursor.take('"'.code)) return cursor.quoted();
+    if (cursor.take("'".code)) return literal(cursor);
     const start = cursor.position;
     while (true) {
         const code = cursor.code();
@@ -195,7 +195,7 @@ function withoutSeparators(text: string): string | null {
         const next = at.next();
         if (next === null) break;
         const code = at.code;
-        if (code !== null && code === 95) {
+        if (code !== null && code === "_".code) {
             if (!digitAt(at.previous(), hex) || !digitAt(next, hex)) return null;
             at = next;
             continue;
@@ -207,13 +207,13 @@ function withoutSeparators(text: string): string | null {
 }
 
 function isDateTimeSpace(cursor: Cursor, start: Position, code: uint32): boolean {
-    if (code !== 32) return false;
+    if (code !== " ".code) return false;
     const at = afterCount(start, 10);
     if (at === null || at !== cursor.position) return false;
     const dash = afterCount(start, 4);
     if (dash === null) return false;
     const dashCode = dash.code;
-    if (dashCode === null || dashCode !== 45) return false;
+    if (dashCode === null || dashCode !== "-".code) return false;
     const next = cursor.position.next();
     if (next === null) return false;
     const nextCode = next.code;
@@ -226,7 +226,7 @@ function readPlain(cursor: mut<Cursor>): Value {
         const code = cursor.code();
         if (code === null) break;
         const allowSpace = isDateTimeSpace(cursor, start, code);
-        if (!isName(code) && code !== 43 && code !== 46 && code !== 58 && !allowSpace) break;
+        if (!isName(code) && code !== "+".code && code !== ".".code && code !== ":".code && !allowSpace) break;
         step(cursor);
     }
     const text = cursor.text.slice(start, cursor.position);
@@ -251,11 +251,11 @@ function readPlain(cursor: mut<Cursor>): Value {
 function readList(cursor: mut<Cursor>, depth: uint32): Value {
     let values: Value[] = [];
     space(cursor, true);
-    while (!cursor.take(93)) {
+    while (!cursor.take("]".code)) {
         values.add(readValue(cursor, depth + 1));
         space(cursor, true);
-        if (cursor.take(93)) break;
-        cursor.expect(44, 'Expected a comma or a closing bracket');
+        if (cursor.take("]".code)) break;
+        cursor.expect(",".code, 'Expected a comma or a closing bracket');
         space(cursor, true);
     }
     return itemsOf(move(values));
@@ -264,12 +264,12 @@ function readList(cursor: mut<Cursor>, depth: uint32): Value {
 function readInline(cursor: mut<Cursor>, depth: uint32): Value {
     let inner = new TomlDocument();
     cursor.blanks();
-    if (cursor.take(125)) return inner.value(0);
+    if (cursor.take("}".code)) return inner.value(0);
     while (true) {
         readPair(cursor, inner, 0, depth + 1);
         cursor.blanks();
-        if (cursor.take(125)) return inner.value(0);
-        cursor.expect(44, 'Expected a comma or a closing brace');
+        if (cursor.take("}".code)) return inner.value(0);
+        cursor.expect(",".code, 'Expected a comma or a closing brace');
     }
 }
 
@@ -282,10 +282,10 @@ function readValue(cursor: mut<Cursor>, depth: uint32): Value {
         cursor.position = opened;
         return cursor.block(quote);
     }
-    if (cursor.take(34)) return cursor.quoted();
-    if (cursor.take(39)) return literal(cursor);
-    if (cursor.take(91)) return readList(cursor, depth);
-    if (cursor.take(123)) return readInline(cursor, depth);
+    if (cursor.take('"'.code)) return cursor.quoted();
+    if (cursor.take("'".code)) return literal(cursor);
+    if (cursor.take("[".code)) return readList(cursor, depth);
+    if (cursor.take("{".code)) return readInline(cursor, depth);
     return readPlain(cursor);
 }
 
@@ -293,29 +293,29 @@ function readPair(cursor: mut<Cursor>, document: mut<TomlDocument>, table: uint3
     let owner = table;
     let key = readKey(cursor);
     cursor.blanks();
-    while (cursor.take(46)) {
+    while (cursor.take(".".code)) {
         owner = document.through(cursor, owner, key, true);
         key = readKey(cursor);
         cursor.blanks();
     }
     if (document.has(owner, key)) cursor.fail('This key is already defined');
-    cursor.expect(61, 'Expected an equals sign');
+    cursor.expect("=".code, 'Expected an equals sign');
     const value = readValue(cursor, depth);
     document.put(owner, key, move(value));
 }
 
 function readHeader(cursor: mut<Cursor>, document: mut<TomlDocument>): uint32 {
-    const array = cursor.take(91);
+    const array = cursor.take("[".code);
     let owner: uint32 = 0;
     let key = readKey(cursor);
     cursor.blanks();
-    while (cursor.take(46)) {
+    while (cursor.take(".".code)) {
         owner = document.through(cursor, owner, key, false);
         key = readKey(cursor);
         cursor.blanks();
     }
-    cursor.expect(93, 'Expected a closing bracket');
-    if (array) cursor.expect(93, 'Expected two closing brackets');
+    cursor.expect("]".code, 'Expected a closing bracket');
+    if (array) cursor.expect("]".code, 'Expected two closing brackets');
     return array ? document.element(cursor, owner, key) : document.header(cursor, owner, key);
 }
 
@@ -327,7 +327,7 @@ function checkCharacters(source: Source): void {
         if (code === null) return;
         const next = at.next() ?? at;
         const lineEnd = code === 10 || (code === 13 && (next.code ?? 0) === 10);
-        if (code === 127 || (code < 32 && code !== 9 && !lineEnd)) source.fail(at, 'This control character is not allowed');
+        if (code === 127 || (code < " ".code && code !== 9 && !lineEnd)) source.fail(at, 'This control character is not allowed');
         at = next;
     }
 }
@@ -340,7 +340,7 @@ export function parseToml(source: Source): Value {
     while (true) {
         space(cursor, true);
         if (cursor.done()) break;
-        if (cursor.take(91)) table = readHeader(cursor, document);
+        if (cursor.take("[".code)) table = readHeader(cursor, document);
         else readPair(cursor, document, table, 0);
         endLine(cursor);
     }

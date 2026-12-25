@@ -5,8 +5,8 @@ import { writeFloat } from "../text/numbers";
 import { Moment } from "../text/time";
 import { type Items, Named, type SafeText, safeText, type Subject, type Table, type Value } from "../values/value";
 
-const quote: string = string.fromCode(34) ?? "";
-const slash: string = string.fromCode(92) ?? "";
+const quote: string = '"';
+const slash: string = "\\";
 
 function putItems(output: mut<string[]>, items: Items): void {
     output.add("[");
@@ -72,18 +72,18 @@ export function argumentText(input: Arguments, index: uint32): string {
 }
 
 function hexDigit(value: uint32): string {
-    const base: uint32 = value < 10 ? 48 : 87;
+    const base: uint32 = value < 10 ? "0".code : 87;
     return string.fromCode(base + value) ?? "";
 }
 
 function isPlainCode(code: uint32): boolean {
-    return code >= 32 && code !== 34 && code !== 92 && code !== 38
-        && code !== 60 && code !== 62 && code !== 0x2028 && code !== 0x2029;
+    return code >= " ".code && code !== '"'.code && code !== "\\".code && code !== "&".code
+        && code !== "<".code && code !== ">".code && code !== 0x2028 && code !== 0x2029;
 }
 
 function escapeCode(code: uint32): string {
-    if (code === 34) return slash + quote;
-    if (code === 92) return slash + slash;
+    if (code === '"'.code) return slash + quote;
+    if (code === "\\".code) return slash + slash;
     if (code === 10) return slash + "n";
     if (code === 13) return slash + "r";
     if (code === 9) return slash + "t";

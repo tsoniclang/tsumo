@@ -6,7 +6,7 @@ export function encodeUrl(text: string): string {
     let parts: string[] = [];
     for (let i: uint32 = 0; i < data.count; i += 1) {
         const code = uint32(data[i]);
-        if (code === 37) {
+        if (code === "%".code) {
             if (i + 2 < data.count && isHex(uint32(data[i + 1])) && isHex(uint32(data[i + 2]))) {
                 parts.add("%");
                 continue;
@@ -99,11 +99,11 @@ export function decodeBase64(text: string): uint8[] | null {
             continue;
         }
         if (c === 64) {
-            if (cCode !== 61 || dCode !== 61) return null;
+            if (cCode !== "=".code || dCode !== "=".code) return null;
             out.add(uint8((a << 2) | (b >> 4)));
             continue;
         }
-        if (dCode === 61) {
+        if (dCode === "=".code) {
             out.add(uint8((a << 2) | (b >> 4)));
             out.add(uint8(((b & 15) << 4) | (c >> 2)));
             continue;
@@ -134,11 +134,11 @@ function isUrlByte(code: uint32): boolean {
 }
 
 function isHex(code: uint32): boolean {
-    return (code >= 48 && code <= 57) || (code >= 65 && code <= 70) || (code >= 97 && code <= 102);
+    return (code >= "0".code && code <= "9".code) || (code >= "A".code && code <= "F".code) || (code >= "a".code && code <= "f".code);
 }
 
 function base64Letter(value: uint32): string {
-    if (value < 26) return codeText(value + 65);
+    if (value < 26) return codeText(value + "A".code);
     if (value < 52) return codeText(value + 71);
     if (value < 62) return codeText(value - 4);
     if (value === 62) return "+";
@@ -146,24 +146,24 @@ function base64Letter(value: uint32): string {
 }
 
 function base64Value(code: uint32): uint32 {
-    if (code >= 65 && code <= 90) return code - 65;
-    if (code >= 97 && code <= 122) return code - 71;
-    if (code >= 48 && code <= 57) return code + 4;
-    if (code === 43) return 62;
-    if (code === 47) return 63;
+    if (code >= "A".code && code <= "Z".code) return code - "A".code;
+    if (code >= "a".code && code <= "z".code) return code - 71;
+    if (code >= "0".code && code <= "9".code) return code + 4;
+    if (code === "+".code) return 62;
+    if (code === "/".code) return 63;
     return 64;
 }
 
 function hexText(value: uint32, upper: boolean): string {
-    if (value < 10) return codeText(value + 48);
+    if (value < 10) return codeText(value + "0".code);
     if (upper) return codeText(value + 55);
     return codeText(value + 87);
 }
 
 function hexValue(code: uint32): uint32 {
-    if (code >= 48 && code <= 57) return code - 48;
-    if (code >= 65 && code <= 70) return code - 55;
-    if (code >= 97 && code <= 102) return code - 87;
+    if (code >= "0".code && code <= "9".code) return code - "0".code;
+    if (code >= "A".code && code <= "F".code) return code - 55;
+    if (code >= "a".code && code <= "f".code) return code - 87;
     return 16;
 }
 

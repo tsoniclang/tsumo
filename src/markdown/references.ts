@@ -40,7 +40,7 @@ export class References {
         if (label === null) return null;
         const labelCode = label.code;
         if (labelCode === null) return null;
-        if (labelCode !== 58) return null;
+        if (labelCode !== ":".code) return null;
         const afterLabel = label.next() ?? text.end;
         const from = skipWhite(afterLabel);
         const to = scanDestination(from);

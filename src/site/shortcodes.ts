@@ -57,7 +57,7 @@ class Mark {
 }
 
 function isNameEnd(code: uint32): boolean {
-    return code === 0 || isWhite(code) || code === 61 || code === 47 || code === 62 || code === 37;
+    return code === 0 || isWhite(code) || code === "=".code || code === "/".code || code === ">".code || code === "%".code;
 }
 
 // Reads the inside of one mark.
@@ -436,8 +436,8 @@ export class Expanded {
             let number: uint32 = 0;
             while (true) {
                 const code = end.code;
-                if (code === null || code < 48 || code > 57) break;
-                number = number * 10 + (code - 48);
+                if (code === null || code < "0".code || code > "9".code) break;
+                number = number * 10 + (code - "0".code);
                 const next = end.next();
                 if (next === null) break;
                 end = next;

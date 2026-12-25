@@ -48,16 +48,16 @@ export function absoluteAddress(base: string, address: string): string {
 export function pathName(text: string): string {
     let parts: string[] = [];
     let pending = false;
-    let last: uint32 = 45;
+    let last: uint32 = "-".code;
     for (const code of text) {
-        const hyphen = isWhite(code) || code === 45;
-        const kept = isLetter(code) || isDigit(code) || code > 127 || code === 46 || code === 47
-            || code === 92 || code === 95 || code === 43 || code === 126 || code === 37 || code === 64;
+        const hyphen = isWhite(code) || code === "-".code;
+        const kept = isLetter(code) || isDigit(code) || code > 127 || code === ".".code || code === "/".code
+            || code === "\\".code || code === "_".code || code === "+".code || code === "~".code || code === "%".code || code === "@".code;
         if (hyphen) {
-            pending = code !== 45 && last !== 45;
-            if (code !== 45 || (last === 45 && parts.count === 0)) continue;
+            pending = code !== "-".code && last !== "-".code;
+            if (code !== "-".code || (last === "-".code && parts.count === 0)) continue;
             parts.add("-");
-            last = 45;
+            last = "-".code;
         } else if (kept) {
             if (pending) parts.add("-");
             pending = false;

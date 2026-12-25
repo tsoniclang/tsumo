@@ -104,7 +104,7 @@ class Parser {
 
     private close(this: mut<Parser>): void {
         this.white();
-        this.trims = this.cursor.take(45);
+        this.trims = this.cursor.take("-".code);
         if (!this.cursor.sees("}}")) this.cursor.fail("Expected the end of the action");
         this.cursor.position = advance(advance(this.cursor.position));
     }
@@ -114,7 +114,7 @@ class Parser {
         while (true) {
             const code = this.cursor.code();
             if (code === null) break;
-            if (!isLetter(code) && !isDigit(code) && code !== 95) break;
+            if (!isLetter(code) && !isDigit(code) && code !== "_".code) break;
             this.cursor.position = advance(this.cursor.position);
         }
         return this.cursor.text.slice(start, this.cursor.position);
@@ -122,8 +122,8 @@ class Parser {
 
     private name(this: mut<Parser>): string {
         this.white();
-        if (this.cursor.take(34)) return this.cursor.quoted();
-        if (this.cursor.take(96)) return this.rawText();
+        if (this.cursor.take('"'.code)) return this.cursor.quoted();
+        if (this.cursor.take("`".code)) return this.rawText();
         this.cursor.fail("Expected a name in quotes");
     }
 
@@ -158,7 +158,7 @@ class Parser {
             const afterDash = afterOpen === null ? null : afterOpen.next();
             const openCode = afterOpen === null ? uint32(0) : (afterOpen.code ?? 0);
             const dashCode = afterDash === null ? uint32(0) : (afterDash.code ?? 0);
-            if (openCode === 45 && isWhite(dashCode)) {
+            if (openCode === "-".code && isWhite(dashCode)) {
                 end = trimBack(open, start);
                 this.cursor.position = afterDash ?? open;
             } else {
@@ -270,16 +270,16 @@ class Parser {
     private binding(this: mut<Parser>): Binding | null {
         const start = this.cursor.position;
         let names: string[] = [];
-        while (this.cursor.take(36)) {
+        while (this.cursor.take("$".code)) {
             const name = this.word();
             names.add(name);
             this.white();
-            if (!this.cursor.take(44)) break;
+            if (!this.cursor.take(",".code)) break;
             this.white();
         }
         const declares = this.cursor.sees(":=");
         const code = this.cursor.code() ?? 0;
-        if (names.count !== 0 && (declares || code === 61)) {
+        if (names.count !== 0 && (declares || code === "=".code)) {
             if (declares) this.cursor.position = advance(advance(this.cursor.position));
             else this.cursor.position = advance(this.cursor.position);
             return new Binding(move(names), declares);
@@ -356,12 +356,12 @@ class Parser {
     private pipeline(this: mut<Parser>, scope: mut<Scope>): Expression {
         const first = this.operand(scope, null, true);
         this.white();
-        if ((this.cursor.code() ?? 0) !== 124) return move(first);
+        if ((this.cursor.code() ?? 0) !== "|".code) return move(first);
         const names = scope.names.count;
         const slot = scope.declare("|");
         let commands: Expression[] = [];
         commands.add(move(first));
-        while (this.cursor.take(124)) {
+        while (this.cursor.take("|".code)) {
             commands.add(this.operand(scope, new Variable(slot), true));
             this.white();
         }
@@ -379,7 +379,7 @@ class Parser {
         while (true) {
             this.white();
             const code = this.cursor.code() ?? 0;
-            if (this.cursor.done() || code === 124 || code === 41 || this.closes()) break;
+            if (this.cursor.done() || code === "|".code || code === ")".code || this.closes()) break;
             const input = this.operand(scope, null, false);
             inputs.add(move(input));
         }
@@ -396,7 +396,7 @@ class Parser {
         const start = this.cursor.position;
         const code = this.cursor.code() ?? 0;
         if (isLetter(code)) return this.call(scope, move(piped), command);
-        if (code === 36) {
+        if (code === "$".code) {
             this.cursor.position = advance(this.cursor.position);
             const name = this.word();
             const slot = scope.find(name);
@@ -406,7 +406,7 @@ class Parser {
             }
             return this.members(new Variable(slot), scope, move(piped), command);
         }
-        if (code === 46) {
+        if (code === ".".code) {
             const after = start.next();
             const nextCode = after === null ? uint32(0) : (after.code ?? 0);
             if (!isDigit(nextCode)) {
@@ -414,10 +414,10 @@ class Parser {
                 return this.members(new Dot(), scope, move(piped), command);
             }
         }
-        if (this.cursor.take(40)) {
+        if (this.cursor.take("(".code)) {
             const inner = this.pipeline(scope);
             this.white();
-            this.cursor.expect(41, "Expected a closing parenthesis");
+            this.cursor.expect(")".code, "Expected a closing parenthesis");
             return this.members(move(inner), scope, move(piped), command);
         }
         const value = this.constant();
@@ -425,16 +425,16 @@ class Parser {
     }
 
     private constant(this: mut<Parser>): Expression {
-        if (this.cursor.take(34)) return new Constant(this.cursor.quoted());
-        if (this.cursor.take(96)) return new Constant(this.rawText());
+        if (this.cursor.take('"'.code)) return new Constant(this.cursor.quoted());
+        if (this.cursor.take("`".code)) return new Constant(this.rawText());
         const first = this.cursor.code() ?? 0;
-        if (first === 39) return new Constant(readCharacter(this.cursor));
-        if (!isDigit(first) && first !== 43 && first !== 45 && first !== 46) this.cursor.fail("Expected a value");
+        if (first === "'".code) return new Constant(readCharacter(this.cursor));
+        if (!isDigit(first) && first !== "+".code && first !== "-".code && first !== ".".code) this.cursor.fail("Expected a value");
         return new Constant(readNumber(this.cursor));
     }
 
     private memberDot(): boolean {
-        if ((this.cursor.code() ?? 0) !== 46) return false;
+        if ((this.cursor.code() ?? 0) !== ".".code) return false;
         const after = this.cursor.position.next();
         if (after === null) return false;
         return isLetter(after.code ?? 0);
@@ -453,7 +453,7 @@ class Parser {
             const start = this.cursor.position;
             this.cursor.position = advance(this.cursor.position);
             const name = this.word();
-            if (command && (this.cursor.code() ?? 0) !== 46) {
+            if (command && (this.cursor.code() ?? 0) !== ".".code) {
                 let inputs: Expression[] = [];
                 inputs.add(move(value));
                 this.inputs(scope, move(piped), inputs);
@@ -505,7 +505,7 @@ class Parser {
             this.cursor.position = start;
             this.cursor.fail(`There is no function named "${name}"`);
         }
-        if (!command || (this.cursor.code() ?? 0) === 46) {
+        if (!command || (this.cursor.code() ?? 0) === ".".code) {
             let none: Expression[] = [];
             const value = this.checked(operation, name, move(none), start);
             return this.members(move(value), scope, move(piped), command);
