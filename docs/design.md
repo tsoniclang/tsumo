@@ -161,7 +161,11 @@ A function has at most 60 lines, including its declaration, and at most five exp
 
 ### Tests and their inputs
 
-`test/support/build.mjs` builds the library in its own folder. `test/support/engine.mjs` loads the operations, fixes the time and provides temporary sites. `test/support/structure.test.mjs` enforces the module rules. The data, Markdown and template tests use the recorded answers beside them. The site tests run the command, test the page model and compare every file with the recorded Hugo result. The names below the four site inputs and their expected output are part of those examples.
+`test/support/build.mjs` builds the JavaScript library in its own folder.
+`test/support/engine.mjs` loads the operations for JavaScript, fixes the
+time and provides temporary sites. For tests of the Mojo executable it
+builds the same sites by calling the command, with no JavaScript build
+or manifest. Both targets compare the same files to the recorded sites. `test/support/structure.test.mjs` enforces the module rules. The data, Markdown and template tests use the recorded answers beside them. The site tests run the command, test the page model and compare every file with the recorded Hugo result. The names below the four site inputs and their expected output are part of those examples.
 
 | Folder | Test files |
 | --- | --- |
@@ -303,7 +307,22 @@ The template engine, its functions, data readers and Markdown writer share the t
 
 ## 6. The command
 
-The command builds a typed `Request` directly. `tsonic-js build` writes the program to `out/js`. `tsonic-mojo build` writes it to `out/mojo`, with `mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo` producing the executable. The command finds its built-in layouts two levels above the program directory on both targets. `test/support/build.mjs` builds the functions of `src/library.ts` as a JavaScript library in `.temp/engine` for the rendering tests.
+The command builds a typed `Request` directly. The package lists both
+pairs of libraries as npm dependencies and the two compilers as optional
+peers. Each test command needs only its own compiler. The project's
+`pixi.toml` names the native libraries required by the two Mojo providers.
+
+- `npm test` uses `tsonic build js` for the program in `out/js`.
+  `test/support/build.mjs` builds the functions of `src/library.ts` as
+  a JavaScript library in `.temp/engine` for the rendering tests.
+- `npm run test:mojo` uses `tsonic build mojo` in the Pixi environment,
+  then `mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo`.
+  Run the command, site and recorded Hugo tests with `TSUMO_EXECUTABLE`
+  set to the absolute path of this executable. Pass source and destination
+  paths, the fixed build time and any draft or future selection to each build.
+
+Both programs find the built-in layouts two levels above their directory.
+The release check runs the two test commands separately.
 
 ### Preview lifetime
 
