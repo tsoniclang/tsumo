@@ -13,7 +13,8 @@ The `node:` and `js:` libraries supply the platform operations.
 
 Tsumo is a private test project for the compiler and libraries. For JavaScript, use
 Node 26 starting with 26.13.1. For the native executable use
-Mojo 1.3.0 on Linux x64 with glibc 2.38 or later. [Build the project](#build-and-test) in this checkout,
+Mojo 1.3.0 on Linux x64 with glibc 2.38 or later, or macOS on Apple
+silicon. [Build the project](#build-and-test) in this checkout,
 then run the generated command from the repository root. The example
 below uses JavaScript. On Mojo, set `tsumo="$PWD/out/mojo/tsumo"`
 and run `"$tsumo"` directly in place of `node "$tsumo"`.
@@ -136,7 +137,7 @@ the functions of `src/library.ts` in `.temp/engine`.
 
 ### Mojo
 
-Use [Pixi](https://pixi.sh/) on Linux x64. The project declares Mojo
+Use [Pixi](https://pixi.sh/) on either supported host. The project declares Mojo
 1.3.0 and the native dependencies in `pixi.toml`.
 
 ```sh

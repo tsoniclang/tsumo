@@ -310,7 +310,9 @@ The template engine, its functions, data readers and Markdown writer share the t
 The command builds a typed `Request` directly. The package lists both
 pairs of libraries as npm dependencies and the two compilers as optional
 peers. Each test command needs only its own compiler. The project's
-`pixi.toml` names the native libraries required by the two Mojo providers.
+`pixi.toml` names the native libraries required by the two Mojo providers
+on Linux x64 and macOS on Apple silicon. Both hosts run the same site
+and recorded output checks.
 
 - `npm test` uses `tsonic build js` for the program in `out/js`.
   `test/support/build.mjs` builds the functions of `src/library.ts` as
