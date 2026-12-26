@@ -1,7 +1,8 @@
 // The preview: which file an address means, and when a change starts a build.
-import { existsSync, statSync } from "node:fs";
+import { existsSync, FSWatcher, statSync } from "node:fs";
+import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, relative, resolve, sep } from "node:path";
-import { exit, stdout } from "node:process";
+import { stdout } from "node:process";
 import { folded, readData, textIn } from "../data/read";
 import { bytesOfHex } from "../text/encoding";
 import { isFile, readText, report } from "../files/files";
@@ -10,7 +11,7 @@ import type { Request } from "../site/pages/config";
 import { documentsFile } from "../site/documents";
 import type { Items, Table } from "../values/value";
 import { buildInto, inside } from "./build";
-import { announce, follow, later, listen, sendFile, sendText } from "./web";
+import { follow, Reload, sendFile, sendText } from "./web";
 
 const reload: string = '<script>new EventSource("/__tsumo/changes").onmessage = () => location.reload();</script>';
 const plain: string = "text/plain; charset=utf-8";
@@ -72,6 +73,7 @@ function fileFor(root: string, address: string): string | null {
 class Preview {
     readonly request: Request;
     readonly watch: boolean;
+    readonly reload: Reload;
     private readonly base: string;      // the path of the home page
     private readonly own: string;       // the destination below the source
 
@@ -79,37 +81,38 @@ class Preview {
         this.base = basePath(request.base);
         this.own = relative(request.source, request.target).split(sep()).join("/");
         this.watch = watch;
+        this.reload = new Reload();
         this.request = move(request);
     }
 
-    answer(request: uint32, method: string, address: string): void {
-        if (method !== "GET" && method !== "HEAD") {
-            sendText(request, 405, plain, "");
-            return;
+    answer(input: IncomingMessage, output: owned<ServerResponse>): Task<void> {
+        const method = input.method ?? "";
+        const address = input.url ?? "";
+        if (method !== "GET" && method !== "HEAD") return sendText(output, 405, plain, "");
+        if (address === "/__tsumo/changes") {
+            if (method === "HEAD") return sendText(output, 200, "text/event-stream", "");
+            return this.reload.subscribe(move(output));
         }
         const rest = address.start.after(this.base);
         const found = rest === null ? null : fileFor(this.request.target, "/" + address.slice(rest));
         const file = found ?? fileFor(this.request.target, "/404.html");
         if (file === null) {
-            sendText(request, 404, plain, "There is no such page.\n");
-            return;
+            return sendText(output, 404, plain, method === "HEAD" ? "" : "There is no such page.\n");
         }
         const status: uint32 = found === null ? 404 : 200;
         const ending = extname(file).lower();
-        if (ending !== ".html" || !this.watch) {
-            sendFile(request, status, kindOf(ending), file);
-            return;
-        }
+        if (method === "HEAD") return sendText(output, status, kindOf(ending), "");
+        if (ending !== ".html" || !this.watch) return sendFile(move(output), status, kindOf(ending), file);
         const text = readText(file);
         const end = text.findLast("</body>") ?? text.end;
-        sendText(request, status, kindOf(ending), text.slice(text.start, end) + reload + text.slice(end));
+        return sendText(output, status, kindOf(ending), text.slice(text.start, end) + reload + text.slice(end));
     }
 
     // A mistake is shown, and the last good site stays.
     rebuild(): void {
         try {
             stdout().write(buildInto(this.request, true) + "\n");
-            announce();
+            this.reload.announce();
         } catch (error) {
             report(error.message);
         }
@@ -120,17 +123,22 @@ class Preview {
     }
 }
 
-function followFolder(preview: Shared<Preview>, folder: string): void {
-    const kept = copy(preview);
-    follow(folder, move((path: string): void => {
-        if (!kept.value.concerns(path)) return;
-        const next = copy(kept);
-        later(60, move((): void => next.value.rebuild()));
+function followFolder(preview: Shared<Preview>, folder: string, watchers: mut<FSWatcher[]>): void {
+    const owner = preview.weak();
+    const watcher = follow(folder, move((path: string): void => {
+        const live = owner.upgrade();
+        if (live === null || !live.value.concerns(path)) return;
+        const next = copy(owner);
+        live.value.reload.later(move((): void => {
+            const current = next.upgrade();
+            if (current !== null) current.value.rebuild();
+        }));
     }));
+    if (watcher !== null) watchers.add(move(watcher));
 }
 
 // Mounts can be outside of the source.
-function followMounts(preview: Shared<Preview>): void {
+function followMounts(preview: Shared<Preview>, watchers: mut<FSWatcher[]>): void {
     const source = preview.value.request.source;
     const file = join(source, documentsFile);
     if (!isFile(file)) return;
@@ -142,30 +150,36 @@ function followMounts(preview: Shared<Preview>): void {
         const mount = copy(mounts.value.values[i]);
         if (!is<Shared<Table>>(mount)) continue;
         const folder = resolve(source, textIn(mount.value, "source"));
-        if (relative(source, folder).startsWith("..") && existsSync(folder)) followFolder(preview, folder);
+        if (relative(source, folder).startsWith("..") && existsSync(folder)) followFolder(preview, folder, watchers);
     }
 }
 
-function start(preview: Shared<Preview>): void {
+function start(preview: Shared<Preview>, watchers: mut<FSWatcher[]>): void {
     preview.value.rebuild();
     const request: borrow<Request> = preview.value.request;
     stdout().write(`Serving ${request.base} from ${request.source}. Stop with Ctrl+C.\n`);
     if (!preview.value.watch) return;
-    followFolder(preview, request.source);
+    followFolder(preview, request.source, watchers);
     try {
-        followMounts(preview);
+        followMounts(preview, watchers);
     } catch (error) {
         report(error.message);
     }
 }
 
-export function serve(request: owned<Request>, bind: string, port: uint32, watch: boolean): void {
+export async function serve(request: owned<Request>, bind: owned<string>, port: uint32, watch: boolean): Task<void> {
     const preview = new Shared<Preview>(new Preview(move(request), watch));
     const answering = copy(preview);
-    listen(bind, port, move((): void => start(preview)),
-        move((message: string): void => {
-            report(message);
-            exit(1);
-        }),
-        move((id: uint32, method: string, address: string): void => answering.value.answer(id, method, address)));
+    const server = createServer(move((input: owned<IncomingMessage>, output: owned<ServerResponse>): Task<void> => {
+        return answering.value.answer(input, move(output));
+    }));
+    await server.listen(port, bind);
+    let watchers: FSWatcher[] = [];
+    try {
+        start(preview, watchers);
+        await server.closed();
+    } finally {
+        for (const watcher of watchers) watcher.close();
+        preview.value.reload.close();
+    }
 }

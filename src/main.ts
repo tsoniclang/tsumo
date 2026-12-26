@@ -6,16 +6,16 @@ import { buildInto, requestFrom } from "./command/build";
 import { newPage, newSite } from "./command/create";
 import { serve } from "./command/serve";
 
-export function main(): void {
+export async function main(): Task<void> {
     try {
-        run();
+        await run();
     } catch (error) {
         stderr().write(error.message + "\n");
         exit(1);
     }
 }
 
-function run(): void {
+async function run(): Task<void> {
     let args = readArguments(argv(), 2);
     const command = args.words.count === 0 ? "build" : args.words[0];
     if (args.help || command === "help") {
@@ -41,10 +41,10 @@ function run(): void {
         printLine(buildInto(requestFrom(args, false), args.clean));
         return;
     }
-    runServer(args);
+    await runServer(args);
 }
 
-function runServer(args: mut<Arguments>): void {
+function runServer(args: mut<Arguments>): Task<void> {
     const port = readPort(args.port);
     const bind = args.bind === "" ? "127.0.0.1" : args.bind;
     if (args.destination === "") {
@@ -56,7 +56,7 @@ function runServer(args: mut<Arguments>): void {
         args.base = `http://${host}:${port}/`;
     }
     const request = requestFrom(args, true);
-    serve(move(request), bind, port, args.watch);
+    return serve(move(request), copy(bind), port, args.watch);
 }
 
 function readPort(text: string): uint32 {

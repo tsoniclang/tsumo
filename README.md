@@ -5,9 +5,9 @@ Tsumo makes websites from Markdown files and templates. It is a port of
 listed below. It can also make a documentation site from the Markdown folders
 of other repositories.
 
-Tsumo is written in Tsonic and compiled to JavaScript. Files and processes come
-from the library `node:`. One small file, `src/command/web.mjs`, is JavaScript:
-it serves the preview and follows changes.
+Tsumo is written in Tsonic. JavaScript and Mojo use the same command,
+including the preview server, file streams and recursive watches.
+The `node:` and `js:` libraries supply the platform operations.
 
 ## Use
 
@@ -130,6 +130,21 @@ installs the compiler and libraries.
 
 `npm run build` writes the program to `out/js`. The tests also build the functions
 of `src/library.ts` in `.temp/engine`.
+
+For the Mojo build, use a Pixi environment with `tsonic-mojo`,
+`node-mojo`, `globals-mojo` and Mojo 1.3.0 on Linux x64. The
+[Mojo compiler instructions](https://github.com/tsoniclang/tsonic-mojo)
+describe how to set up the environment. Keep the executable in
+`out/mojo` so it finds the built-in layouts.
+
+```sh
+pixi run tsonic-mojo build
+pixi run mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo
+pixi run ./out/mojo/tsumo version
+```
+
+After the JavaScript test build, run the same command tests on the
+native executable with `TSUMO_EXECUTABLE="$PWD/out/mojo/tsumo" node --test test/sites/cli.test.mjs`.
 
 `test/sites` has whole sites and the files that Hugo 0.172.4 makes from them.
 The tests compare every file. The Markdown tests are the examples of the
