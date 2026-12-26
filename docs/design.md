@@ -48,7 +48,9 @@ Each module can import the listed modules, and only their public files. The grap
 
 Folders have at most 20 units directly in them, preferably no more than 15. Each file and its companions of the same name form a unit. Three files with the same first word before a hyphen become a folder of that name. The five names `render-blockquote.html`, `render-codeblock.html`, `render-heading.html`, `render-image.html` and `render-link.html` are fixed by Hugo at `test/sites/features/site/layouts/_markup`. This one folder must contain exactly those five files. Source and test code have a limit of 600 lines per file.
 
-A folder has one subject. The names `internal`, `misc`, `common` and `helpers` cannot identify it. Only test tools use `support`. No file lies directly in `test`. The structure test reads this map and checks the paths in both directions, the limits and each import between modules, including types and paths quoted with single or double quotes. The paths of site modules are checked like all other source paths. The root file `tsonic.json` names the target and main module. The standard layouts are in `layouts` and the two demonstration sites in `examples`.
+A folder has one subject. The names `internal`, `misc`, `common` and `helpers` cannot identify it. Only test tools use `support`. No file lies directly in `test`. The structure test reads this map and checks the paths in both directions, the file and folder limits and each import between modules, including types and paths quoted with single or double quotes. The paths of site modules are checked like all other source paths. The root file `tsonic.json` names the target and main module. The standard layouts are in `layouts` and the two demonstration sites in `examples`.
+
+A function has at most 60 lines, including its declaration, and at most five explicit inputs, excluding the receiver. Data constructors may take the fields they initialize directly. Independent inputs may also stay separate where a group would have no meaning outside the argument list. For example, a shortcode view takes the opening, inner text, ordinal, parent, store and source position. Its parent and store have different lifetimes, and its ordinal and source position describe different orders.
 
 | File | Responsibility |
 | --- | --- |
@@ -78,7 +80,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/functions/address.ts` | Registration of the template operations on addresses |
 | `src/functions/data.ts` | data functions for templates: reading text or a resource as a value |
 | `src/functions/expressions.ts` | regular expressions of templates: the form of Go, searching and replacing |
-| `src/functions/format.ts` | values as text by the rules of printf in Go |
+| `src/functions/format.ts` | reads flags, width and precision of each printf directive, then writes its value by the rules of Go |
 | `src/functions/markup.ts` | template functions for Markdown, highlighting, digests and encoding |
 | `src/functions/math.ts` | the math functions that templates can call |
 | `src/functions/members/collections.ts` | the collection functions that templates can call |
@@ -89,7 +91,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/functions/program.ts` | the function `hugo` and what it knows about the program and the current build |
 | `src/functions/resources.ts` | template functions that find, combine and publish resources |
 | `src/functions/standard.ts` | the functions of the language of templates, and those for partials, references and translations |
-| `src/functions/text.ts` | the text functions that templates can call |
+| `src/functions/text.ts` | registers text transformations, searches, counts and formatting for templates |
 | `src/highlight/code.ts` | paints code of word-based languages, HTML and XML |
 | `src/highlight/highlight.ts` | writes highlighted code as HTML styled by the site's style sheet |
 | `src/highlight/languages.ts` | which languages are known, and how each one is highlighted |
@@ -130,12 +132,12 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/site/pages/config.ts` | the settings of a site, from the command line and its files |
 | `src/site/pages/finding.ts` | finds what a template names by a path: a setting or a page |
 | `src/site/pages/library.ts` | pages, menus, mounts and the links between them |
-| `src/site/pages/links.ts` | the addresses of site pages and files and the resolution of links |
+| `src/site/pages/links.ts` | the addresses of site pages and files, the page and library for each link, and the resolution of links in mounted documents |
 | `src/site/pages/page.ts` | reading page settings and the pages of a site |
-| `src/site/shortcodes.ts` | shortcodes in content: reading them, running them and filling their results |
+| `src/site/shortcodes.ts` | pairs shortcode marks and expands each range using the positions of its enclosing marks |
 | `src/site/texts.ts` | renders page texts, their summaries and tables of contents |
 | `src/site/translations.ts` | reads a language's translations as templates |
-| `src/site/views.ts` | the views that templates see for pages, menus and the site |
+| `src/site/views.ts` | the views for pages, menus and the site, including page navigation and access to page metadata |
 | `src/template/literals.ts` | numbers and single characters of a template, in the forms of Go |
 | `src/template/parse.ts` | reads a template text into definitions and statements |
 | `src/template/run.ts` | Frames, expressions, statements and control transfers of templates |
