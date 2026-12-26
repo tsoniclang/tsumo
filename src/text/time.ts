@@ -10,7 +10,7 @@ function divideDown(value: int64, by: int64): int64 {
 
 // Days since 1970-01-01 in the Gregorian calendar, counted from March so
 // that a leap day is the last day of its year.
-export function dayNumber(year: int64, month: int64, day: int64): int64 {
+function dayNumber(year: int64, month: int64, day: int64): int64 {
     const shifted = month > 2 ? year : year - 1;
     const era = divideDown(shifted, 400);
     const yearOfEra = shifted - era * 400;

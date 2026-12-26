@@ -5,7 +5,7 @@ import { Moment } from "../text/time";
 import type { Templates } from "../template/templates";
 import type { Resource } from "./resource";
 import type { State } from "./state";
-import { Named, type Items, type SafeText, type Subject, type Table, type Value } from "./value";
+import { Named, type Items, type SafeText, type Table, type Value } from "./value";
 
 // The name of a type in error messages.
 export function typeName(value: Value): string {

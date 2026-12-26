@@ -44,7 +44,7 @@ export class Frame {
 
 export type Expression = Constant | Dot | Variable | Call | Member | Choice | Pipe;
 
-export function evaluate(expression: Expression, dot: Value, frame: mut<Frame>): Value {
+function evaluate(expression: Expression, dot: Value, frame: mut<Frame>): Value {
     if (is<Constant>(expression)) return copy(expression.value);
     if (is<Dot>(expression)) return copy(dot);
     if (is<Variable>(expression)) return copy(frame.slots[expression.slot]);

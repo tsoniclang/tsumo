@@ -15,7 +15,7 @@ import { argumentText, show } from "../format/show";
 import { Attribute, Html, Safe, Script, Style, type Table, Url, type Value } from "../values/value";
 
 // Markdown for use inside a line.
-export function renderInline(text: string, style: TextStyle): string {
+function renderInline(text: string, style: TextStyle): string {
     let hooks = new NoHooks();
     const document = renderDocument<NoHooks>(text, style, hooks);
     return withoutParagraph(document.html);

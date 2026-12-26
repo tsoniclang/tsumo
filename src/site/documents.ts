@@ -1,7 +1,7 @@
 // Reads sites made from mounted folders of documents and their navigation.
 import { pathEnd } from "../format/addresses";
 import { folded, readData, textIn } from "../data/read";
-import { firstUpper, replaceText } from "../functions/text";
+import { firstUpper } from "../functions/text";
 import { skipWhite } from "../text/characters";
 import { splitLines } from "../markdown/lines";
 import { unescape } from "../markdown/html/scan";

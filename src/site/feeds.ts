@@ -9,7 +9,7 @@ import type { Rendered } from "../values/rendered";
 
 const feedTime: string = 'Mon, 02 Jan 2006 15:04:05 -0700';
 
-export function permalink(library: Library, address: string): string {
+function permalink(library: Library, address: string): string {
     return absoluteAddress(library.config.base, siteAddress(library, address));
 }
 

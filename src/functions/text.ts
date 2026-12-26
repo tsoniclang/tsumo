@@ -167,7 +167,7 @@ function ordinal(digits: string): string {
     return digits + (teen ? "th" : last === "1".code ? "st" : last === "2".code ? "nd" : last === "3".code ? "rd" : "th");
 }
 
-export function humanize(text: string): string {
+function humanize(text: string): string {
     const number = readInteger(text);
     if (number !== null) return ordinal(text);
     let output: string[] = [];

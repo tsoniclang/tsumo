@@ -17,7 +17,7 @@ import { copyFile, filesBelow } from "../files/files";
 import { Request } from "../site/pages/config";
 import { buildSite } from "../site/build";
 
-export function present(path: string): string {
+function present(path: string): string {
     const full = resolve(path);
     if (!existsSync(full)) throw new Error(`There is no folder ${full}`);
     return full;
@@ -46,7 +46,7 @@ export function buildTime(): int64 {
     return parsed;
 }
 
-export function layoutsFolder(): string {
+function layoutsFolder(): string {
     return join(dirname(realpathSync(argv()[1])), "..", "..", "layouts");
 }
 
