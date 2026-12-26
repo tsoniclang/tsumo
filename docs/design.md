@@ -6,7 +6,7 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
 
 Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The minimum in `package.json` is `>=26.13.1`, matching the JavaScript compiler.
 
-- All source is Tsonic. Only `src/command/web.mjs` has code of a platform. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
+- All source is Tsonic. JavaScript and Mojo compile the same command and preview server. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
 - **A place in a text is a `Position`**, not a number. A function that reads takes a `Position` and gives a `Position`, or `null` if there is nothing. `p.code` is the character at a place, `null` at the end. No `uint32` stands for a place in a text. A count, a line number or a level stays a `uint32`.
 - A class that reads a text keeps its place in a field of type `Position`, and reads through it.
 - Write each printable character as `"x".code` where its code is needed. Write a single character of text as a text literal. Control codes, numerical limits, counts and arithmetic offsets remain numbers.
@@ -60,9 +60,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/command/build.ts` | the site build beside the old output, the request and the paths |
 | `src/command/create.ts` | writes new sites and pages for the command |
 | `src/command/serve.ts` | the preview: which file an address means, and when a change starts a build |
-| `src/command/web.mjs` | the same for JavaScript, with `node:http` and `fs.watch` |
-| `src/command/web.rules.json` | how `web.mjs` calls the functions that it gets |
-| `src/command/web.ts` | declares what the preview needs from the platform |
+| `src/command/web.ts` | ordinary HTTP responses, live reload connections, recursive watches and the timer for coalescing changes |
 | `src/data/cursor.ts` | reads a text by position, with the escapes of its format, and parses numbers |
 | `src/data/flow.ts` | YAML in brackets and in quotes, and the values of plain texts |
 | `src/data/json.ts` | reads JSON values into template values |
@@ -303,22 +301,19 @@ The template engine, its functions, data readers and Markdown writer share the t
 
 ## 6. The command
 
-The command makes a `Request` with typed inputs, without JSON between it and the site builder. `tsonic-js build` writes the program to `out/js`, and `test/support/build.mjs` builds the functions of `src/library.ts` as a library of its own in `.temp/engine`.
+The command builds a typed `Request` directly. `tsonic-js build` writes the program to `out/js`. `tsonic-mojo build` writes it to `out/mojo`, with `mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo` producing the executable. The command finds its built-in layouts two levels above the program directory on both targets. `test/support/build.mjs` builds the functions of `src/library.ts` as a JavaScript library in `.temp/engine` for the rendering tests.
 
-**The preview.** `src/command/web.ts` declares six operations. `src/command/web.mjs` implements them on JavaScript. The preview keeps the open responses for page changes, streams files, watches the site and its mounts recursively, and resets a timer when changes arrive together.
+### Preview lifetime
 
-The installed libraries offer `node:http` servers and responses, `node:fs` streams and recursive `watch`, `node:stream` pipelines and `node:timers` timeouts. The response has `onClose` and `writableEnded()` but no synchronous `destroyed` property. The bridge checks both `destroyed` and `writableEnded` before it sends a change. A preview using the libraries must remove closed readers and handle a write that fails while a reader disconnects. The lifetime of a response spans requests and rebuilds.
+`main` waits for the command. `serve` creates one `node:http` server, awaits its listener, starts the initial build and watches, and awaits `server.closed()`. A failed listen reaches the command error handler. Keep the shared preview and all its `node:fs` watchers for this interval. Close each watcher and the pending timer when serving ends. All state belongs to this preview. There is no table of unanswered request numbers.
 
-| Function | |
-| --- | --- |
-| `listen(host: string, port: uint32, ready: owned<() => void>, failed: owned<(message: string) => void>, asked: owned<(request: uint32, method: string, address: string) => void>): void` | serves. `asked` is called for every request except the one for changes, which `web.mjs` answers itself. |
-| `sendText(request: uint32, status: uint32, kind: string, text: string): void` | answers a request with a text. `kind` is the content type. |
-| `sendFile(request: uint32, status: uint32, kind: string, path: string): void` | answers a request with the bytes of a file |
-| `announce(): void` | tells every open page that there is a new site |
-| `follow(folder: string, changed: owned<(path: string) => void>): void` | calls `changed` with a path below the folder, with `/` between its parts |
-| `later(milliseconds: uint32, action: owned<() => void>): void` | runs the action once. A later call replaces one that has not run. |
+`src/command/serve.ts` selects a file, media type and status and inserts the reload script in watched HTML. The script connects to `/__tsumo/changes`. `src/command/web.ts` sets `Cache-Control: no-store` on responses. Ordinary requests accept GET and HEAD. Send no body for HEAD. Otherwise send text or await the `node:stream` pipeline from `createReadStream` to the response. A 405 response supplies `Allow: GET, HEAD`.
 
-`serve.ts` chooses the file and its type, accepts `GET` and `HEAD` for site files, and inserts the reload script. That script opens `/__tsumo/changes`. The bridge handles this address before dispatch to `serve.ts`, keeps the event stream open until the client closes it, and sends the new-site event on `announce()`. For ordinary replies it omits the body on `HEAD` and sets `Allow: GET, HEAD` on a 405 response.
+A change request keeps its own response alive in its handler. Write the opening newline of a `text/event-stream` and await each `data: new` record, separated by an empty line. The preview publishes a notification through `node:events` only after a successful build. Each reader waits on one stream of notifications and its own close event. Unsubscribe on close or failed write. A disconnected reader cannot end another reader's stream or cause the next rebuild to fail.
+
+Register recursive `node:fs` watches for the site and each external document mount. Normalize the separator before applying the output and temporary directory exclusions. A watch failure is reported to standard error and does not stop the server. All watches use the same 60 ms `node:timers` timeout. Refresh a pending timeout on another change and keep only a weak reference back to the preview in its callback.
+
+The command tests exercise the same server against both targets by selecting the compiled command with `TSUMO_EXECUTABLE`. They check file bytes, headers, HEAD, the live change stream, reader disconnects, a failed build and a later successful one.
 
 - A build is written into a new folder beside the destination and takes its place at the end. If it fails, the last good site stays, and the new folder is removed.
 - The destination cannot contain the source or be one of its folders. Paths are compared as real paths.
