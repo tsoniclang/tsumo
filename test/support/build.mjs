@@ -12,6 +12,6 @@ cpSync(join(root, "package.json"), join(folder, "package.json"));
 symlinkSync(join(root, "node_modules"), join(folder, "node_modules"), "dir");
 const functions = ["renderMarkdown", "convertData", "renderTemplate", "buildSite"];
 writeFileSync(join(folder, "tsonic.json"), JSON.stringify({ name: "tsumo-test", targets: { js: { exports: { "src/library.ts": functions } } } }));
-const run = spawnSync("tsonic-js", ["build"], { cwd: folder, stdio: "inherit" });
+const run = spawnSync("tsonic", ["build", "js"], { cwd: folder, stdio: "inherit" });
 if (run.error) throw run.error;
 process.exitCode = run.status ?? 1;

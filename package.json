@@ -20,15 +20,31 @@
     "layouts"
   ],
   "scripts": {
-    "build": "tsonic-js build",
+    "build": "tsonic build js",
     "prepack": "npm run build",
-    "test": "npm run build && node test/support/build.mjs && node --test \"test/**/*.test.mjs\""
+    "test": "npm run build && node test/support/build.mjs && node --test \"test/**/*.test.mjs\"",
+    "build:mojo": "pixi run tsonic build mojo && pixi run mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo",
+    "test:mojo": "npm run build:mojo && TSUMO_EXECUTABLE=\"$PWD/out/mojo/tsumo\" pixi run node --test \"test/sites/*.test.mjs\""
   },
   "devDependencies": {
-    "@tsonic/javascript": "0.3.0"
+    "tsonic": "0.3.0"
   },
   "dependencies": {
-    "@tsonic/globals-js": "0.1.0",
-    "@tsonic/node-js": "0.1.0"
+    "@tsonic/globals-js": "0.3.0",
+    "@tsonic/globals-mojo": "0.3.0",
+    "@tsonic/node-js": "0.3.0",
+    "@tsonic/node-mojo": "0.3.0"
+  },
+  "peerDependencies": {
+    "@tsonic/javascript": "0.3.0",
+    "@tsonic/mojo": "0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@tsonic/javascript": {
+      "optional": true
+    },
+    "@tsonic/mojo": {
+      "optional": true
+    }
   }
 }

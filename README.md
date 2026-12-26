@@ -118,36 +118,37 @@ show `{{ }}` as text.
 
 ## Build and test
 
-The [release check](https://github.com/tsoniclang/tsonic-js/blob/main/docs/release.md#3-archives)
-builds Tsumo with the candidate compiler and libraries. To run all the tests
-with those packages, put their archives in `../archives` and run these commands
-in this checkout.
+Install the libraries and launcher with npm. Each test run uses one
+backend. Install the backend for the run you want, or install both for
+the release check. The commands below use version 0.3.0. Before release,
+install the matching local npm archives, including the platform binary
+for the selected backend.
+
+### JavaScript
 
 ```sh
-npm install --no-save --no-package-lock --ignore-scripts ../archives/tsonic-node-js-0.1.0.tgz ../archives/tsonic-globals-js-0.1.0.tgz ../archives/tsonic-javascript-0.3.0.tgz
+npm install --no-save @tsonic/javascript@0.3.0
 npm test
 ```
 
-When the exact versions in `package.json` are on npm, `npm install` also
-installs the compiler and libraries.
+`npm run build` writes the program to `out/js`. The tests also build
+the functions of `src/library.ts` in `.temp/engine`.
 
-`npm run build` writes the program to `out/js`. The tests also build the functions
-of `src/library.ts` in `.temp/engine`.
+### Mojo
 
-For the Mojo build, use a Pixi environment with `tsonic-mojo`,
-`node-mojo`, `globals-mojo` and Mojo 1.3.0 on Linux x64. The
-[Mojo compiler instructions](https://github.com/tsoniclang/tsonic-mojo)
-describe how to set up the environment. Keep the executable in
-`out/mojo` so it finds the built-in layouts.
+Use [Pixi](https://pixi.sh/) on Linux x64. The project declares Mojo
+1.3.0 and the native dependencies in `pixi.toml`.
 
 ```sh
-pixi run tsonic-mojo build
-pixi run mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo
-pixi run ./out/mojo/tsumo version
+npm install --no-save @tsonic/mojo@0.3.0
+pixi install
+npm run test:mojo
 ```
 
-After the JavaScript test build, run the same command tests on the
-native executable with `TSUMO_EXECUTABLE="$PWD/out/mojo/tsumo" node --test test/sites/cli.test.mjs`.
+`npm run build:mojo` writes `out/mojo/tsumo`. Keep the executable in
+that directory so it finds the built-in layouts. The Mojo run uses
+the compiled executable for command, site and recorded output tests.
+It can run before the JavaScript tests.
 
 `test/sites` has whole sites and the files that Hugo 0.172.4 makes from them.
 The tests compare every file. The Markdown tests are the examples of the

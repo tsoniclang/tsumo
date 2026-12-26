@@ -1,11 +1,11 @@
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const { exports } = JSON.parse(readFileSync(new URL("../../.temp/engine/out/js/manifest.json", import.meta.url), "utf8"));
-
 export async function entry(name) {
+    const { exports } = JSON.parse(readFileSync(new URL("../../.temp/engine/out/js/manifest.json", import.meta.url), "utf8"));
     const { module } = exports.find(e => e.name === name);
     return (await import("../../.temp/engine/out/js/" + module))[name];
 }
@@ -30,12 +30,24 @@ export function writeFiles(path, files) {
 export const filesIn = path =>
     readdirSync(path, { recursive: true }).filter(name => statSync(join(path, name)).isFile()).map(name => name.replaceAll("\\", "/")).sort();
 
-const buildSite = await entry("buildSite");
+const executable = process.env.TSUMO_EXECUTABLE;
+const buildSite = executable ? null : await entry("buildSite");
+
+function nativeSite(source, target, { drafts, future }) {
+    const args = ["build", "-s", source, "-d", target];
+    if (drafts) args.push("--buildDrafts");
+    if (future) args.push("--buildFuture");
+    const env = { ...process.env, SOURCE_DATE_EPOCH: String(now) };
+    const run = spawnSync(executable, args, { env, encoding: "utf8" });
+    if (run.error) throw run.error;
+    if (run.status !== 0) throw new Error(run.stderr || "Tsumo stopped on " + run.signal);
+}
 
 // Builds a site into a new folder and returns the folder.
 export function build(context, source, options = {}) {
     const target = join(folder(context), "public");
-    buildSite(JSON.stringify({ source, target, standard: join(root, "layouts"), environment: "production", ...options }), now);
+    if (executable) nativeSite(source, target, options);
+    else buildSite(JSON.stringify({ source, target, standard: join(root, "layouts"), environment: "production", ...options }), now);
     return target;
 }
 
