@@ -11,9 +11,12 @@ The `node:` and `js:` libraries supply the platform operations.
 
 ## Use
 
-Tsumo is a private test project for the compiler and libraries. Use Node 26
-starting with 26.13.1. [Build the project](#build-and-test) in this checkout,
-then run the generated command from the repository root.
+Tsumo is a private test project for the compiler and libraries. For JavaScript, use
+Node 26 starting with 26.13.1. For the native executable use
+Mojo 1.3.0 on Linux x64 with glibc 2.38 or later. [Build the project](#build-and-test) in this checkout,
+then run the generated command from the repository root. The example
+below uses JavaScript. On Mojo, set `tsumo="$PWD/out/mojo/tsumo"`
+and run `"$tsumo"` directly in place of `node "$tsumo"`.
 
 ```sh
 tsumo="$PWD/out/js/start.mjs"
