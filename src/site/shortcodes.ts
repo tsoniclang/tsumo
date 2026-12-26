@@ -372,8 +372,9 @@ class Runner {
     }
 
     // The text between two positions, with the marks of a range.
-    expand(this: mut<Runner>, marks: Mark[], first: uint32, last: uint32,
-        start: Position, end: Position, parent: Value): string {
+    expand(this: mut<Runner>, marks: Mark[], first: uint32, last: uint32, parent: Value): string {
+        const start = first === 0 ? this.source.text.start : marks[first - 1].end;
+        const end = last === marks.count ? this.source.text.end : marks[last].start;
         let output = new Output();
         let position = start;
         let i = first;
@@ -391,7 +392,7 @@ class Runner {
             const partner = content.partner;
             if (partner !== 0) {
                 const outer = this.view(content, "", ordinal, parent, store, mark.start);
-                inner = this.expand(marks, i, partner, mark.end, marks[partner].start, outer);
+                inner = this.expand(marks, i, partner, outer);
                 position = marks[partner].end;
                 i = partner + 1;
             }
@@ -481,7 +482,7 @@ export function expandShortcodes(templates: Templates, page: Value, source: Sour
     pair(marks, source);
     let results: string[] = [];
     let runner = new Runner(templates, page, source, state, results);
-    const expanded = runner.expand(marks, 0, marks.count, text.start, text.end, null);
+    const expanded = runner.expand(marks, 0, marks.count, null);
     return new Expanded(expanded, move(results));
 }
 

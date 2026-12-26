@@ -12,7 +12,7 @@ import { storeValue } from "../template/store";
 import { Html, Items, itemsOf, Safe, type Subject, Table, tableOf, type Value } from "../values/value";
 import { pageAt, settingOf } from "./pages/finding";
 import type { Library, MenuEntry } from "./pages/library";
-import { fileAddress, siteAddress } from "./pages/links";
+import { fileAddress, PageLinks, siteAddress } from "./pages/links";
 import type { Page } from "./pages/page";
 import { Pager } from "./pager";
 import { usesShortcode } from "./shortcodes";
@@ -95,8 +95,8 @@ class PageView implements Subject {
         const options = input.at(0);
         const whole = last !== 0 && is<Shared<Table>>(options) && textIn(options.value, "display") === "block";
         const source = new Source(this.book.page(this.id).body.name, argumentText(input, last), 1);
-        const document = renderText(input.templates, this.library(), this.id,
-            pageValue(this.book, this.id), source, input.state);
+        const links = new PageLinks(this.library(), this.book.page(this.id));
+        const document = renderText(input.templates, links, pageValue(this.book, this.id), source, input.state);
         return new Safe<Html>(whole ? document.html : withoutParagraph(document.html));
     }
 
@@ -301,6 +301,10 @@ class PageView implements Subject {
             if (parent === null) return null;
             return this.neighbour(this.book.page(parent).children, true);
         }
+        return this.details(page, name, input);
+    }
+
+    private details(page: Page, name: string, input: mut<Arguments>): Value {
         if (name === "Paginator") return this.ownPager(page, input);
         if (name === "Paginate") return this.pager(input.items(0), input, 1);
         if (name === "Store" || name === "Scratch") return storeValue(this.id + ownStores);
@@ -322,7 +326,7 @@ class PageView implements Subject {
         if (name === "Param") return this.param(argumentText(input, 0));
         if (name === "Site") return siteValue(this.book);
         if (name === "Page") return pageValue(this.book, this.id);
-        if (name === "Language") return languageOf(library);
+        if (name === "Language") return languageOf(this.library());
         if (name === "Eq") return input.at(0) !== null && labelOf(input.at(0)) === this.label();
         if (name === "IsAncestor") return this.related(input.at(0), page.path, true);
         if (name === "IsDescendant" || name === "InSection") return this.related(input.at(0), page.path, false);

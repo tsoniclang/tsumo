@@ -269,6 +269,11 @@ export function addText(operations: mut<Operations>, many: uint32): void {
         const cut = characters(text) - characters(suffix);
         return text.slice(text.start, offsetOf(text, cut));
     }));
+    addSearches(operations);
+    addFormats(operations, many);
+}
+
+function addSearches(operations: mut<Operations>): void {
     operations.entries.add(new Entry("hasPrefix strings.HasPrefix", 2, 2, (input: mut<Arguments>): Value =>
         argumentText(input, 0).startsWith(argumentText(input, 1))));
     operations.entries.add(new Entry("hasSuffix strings.HasSuffix", 2, 2, (input: mut<Arguments>): Value =>
@@ -321,6 +326,9 @@ export function addText(operations: mut<Operations>, many: uint32): void {
     operations.entries.add(new Entry("findRESubmatch strings.FindRESubmatch", 2, 3, (input: mut<Arguments>): Value =>
         findAll(input, false)));
     operations.entries.add(new Entry("replaceRE strings.ReplaceRE", 3, 4, replacePattern));
+}
+
+function addFormats(operations: mut<Operations>, many: uint32): void {
     operations.entries.add(new Entry("printf fmt.Printf", 1, many, (input: mut<Arguments>): Value => format(input)));
     operations.entries.add(new Entry("print fmt.Print", 0, many, (input: mut<Arguments>): Value => printAll(input, false)));
     operations.entries.add(new Entry("println fmt.Println", 0, many, (input: mut<Arguments>): Value => printAll(input, true)));

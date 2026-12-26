@@ -64,17 +64,9 @@ export function newPage(source: string, path: string): string {
     const firstSlash = inner.find("/");
     let section = "";
     if (firstSlash !== null) section = inner.slice(inner.start, firstSlash);
-    const lastSlash = inner.findLast("/");
-    let folder = "";
-    if (lastSlash !== null) {
-        const after = lastSlash.next();
-        folder = after === null ? inner : inner.slice(inner.start, after);
-    }
-    const fileName = basename(place, ".md");
-    const name = fileName === "index" && folder !== "" ? basename(folder) : fileName;
     const own = archetypeOf(base, section);
     const time = buildTime();
-    const data = pageData(name, isoDate(time), section, inner, folder, fileName);
+    const data = pageData(isoDate(time), section, inner, basename(place, ".md"));
     const text = own === null ? archetypeText : readText(own);
     writeNew(place, fill(text, own ?? "archetype", move(data), time));
     return place;
@@ -105,7 +97,14 @@ function isoDate(time: int64): string {
     return text.slice(text.start, end) + "Z";
 }
 
-function pageData(name: string, date: string, section: string, inner: string, folder: string, file: string): Value {
+function pageData(date: string, section: string, inner: string, file: string): Value {
+    const lastSlash = inner.findLast("/");
+    let folder = "";
+    if (lastSlash !== null) {
+        const after = lastSlash.next();
+        folder = after === null ? inner : inner.slice(inner.start, after);
+    }
+    const name = file === "index" && folder !== "" ? basename(folder) : file;
     let place = new Table(false);
     place.set("Path", inner);
     place.set("Dir", folder === "" ? "/" : folder);
