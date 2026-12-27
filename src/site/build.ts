@@ -11,7 +11,7 @@ import { unescape } from "../markdown/html/scan";
 import { Style } from "../markdown/writer";
 import { type Part, type Publication, State } from "../values/state";
 import { putQuoted, show } from "../format/show";
-import { Templates, type View } from "../template/templates";
+import { Templates } from "../template/templates";
 import { Table, tableOf } from "../values/value";
 import { readConfig, type Request } from "./pages/config";
 import { readContent } from "./content";
@@ -20,7 +20,7 @@ import { feedOf, redirectTo, sitemapOf } from "./feeds";
 import { layoutOf, readLayouts } from "./layouts";
 import { readTranslations } from "./translations";
 import { Library } from "./pages/library";
-import { fileAddress, siteAddress } from "./pages/links";
+import { fileAddress, PageLinks, siteAddress } from "./pages/links";
 import { readMenus } from "./menus";
 import { Output, pageFile } from "./output";
 import { emptyFront, Page } from "./pages/page";
@@ -71,23 +71,6 @@ function searchIndex(library: Library, texts: Rendered[]): string {
     return output.join("");
 }
 
-// Writes a page. If its template divides a list, there is a file for each part.
-function writeParts(output: mut<Output>, templates: Templates, view: View, book: Book, id: uint32, owner: string,
-    state: mut<State>): void {
-    const page = book.page(id);
-    state.start(1);
-    output.write(pageFile(page.address), show(templates.render(view, pageValue(book, id), state)), owner);
-    const part: borrow<Part | null> = state.part;
-    const total: uint32 = part === null || !page.node() ? 0 : part.total();
-    if (total === 0) return;
-    output.write(pageFile(page.address + partFolder(1)), redirectTo(book.library.value, page), owner);
-    for (let number: uint32 = 2; number <= total; number += 1) {
-        state.start(number);
-        output.write(pageFile(page.address + partFolder(number)),
-            show(templates.render(view, pageValue(book, id), state)), owner);
-    }
-}
-
 function writePages(output: mut<Output>, templates: Templates, book: Book, state: mut<State>): void {
     const library: borrow<Library> = book.library.value;
     for (let id: uint32 = 0; id < library.size(); id += 1) {
@@ -103,7 +86,18 @@ function writePages(output: mut<Output>, templates: Templates, book: Book, state
             if (view === null) {
                 report("There is no layout for the " + page.kind + " " + page.path);
             } else {
-                writeParts(output, templates, view, book, id, owner, state);
+                state.start(1);
+                output.write(pageFile(page.address), show(templates.render(view, pageValue(book, id), state)), owner);
+                const part: borrow<Part | null> = state.part;
+                const total: uint32 = part === null || !page.node() ? 0 : part.total();
+                if (total !== 0) {
+                    output.write(pageFile(page.address + partFolder(1)), redirectTo(library, page), owner);
+                    for (let number: uint32 = 2; number <= total; number += 1) {
+                        state.start(number);
+                        output.write(pageFile(page.address + partFolder(number)),
+                            show(templates.render(view, pageValue(book, id), state)), owner);
+                    }
+                }
             }
         }
         for (let j: uint32 = 0; j < page.files.count; j += 1) {
@@ -216,8 +210,8 @@ export function buildSite(request: Request): uint32 {
 
 function renderTexts(templates: Templates, book: Book, state: mut<State>): void {
     for (let id: uint32 = 0; id < book.library.value.size(); id += 1) {
-        const text = renderedFrom(renderText(templates, book.library.value, id, pageValue(book, id),
-            book.page(id).body, state));
+        const links = new PageLinks(book.library.value, book.page(id));
+        const text = renderedFrom(renderText(templates, links, pageValue(book, id), book.page(id).body, state));
         state.texts.add(move(text));
     }
 }

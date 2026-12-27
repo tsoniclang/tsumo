@@ -99,6 +99,53 @@ function putVerb(output: mut<string[]>, value: Value, verb: uint32, digits: uint
     output.add(")");
 }
 
+// The flags and the two decimal fields after % stop just before the verb.
+class Directive {
+    readonly left: boolean;
+    readonly zeros: boolean;
+    readonly plus: boolean;
+    readonly width: uint32;
+    readonly digits: uint32 | null;
+    readonly verb: Position;
+
+    constructor(start: Position, end: Position) {
+        let i = start;
+        let left = false;
+        let zeros = false;
+        let plus = false;
+        while (i < end) {
+            const flag = i.code;
+            if (flag === null || (flag !== "-".code && flag !== "0".code && flag !== "+".code && flag !== "#".code)) break;
+            if (flag === "-".code) left = true;
+            if (flag === "0".code) zeros = true;
+            if (flag === "+".code) plus = true;
+            const nextChar = i.next();
+            if (nextChar === null) break;
+            i = nextChar;
+        }
+        this.left = left;
+        this.zeros = zeros;
+        this.plus = plus;
+        let width: uint32 | null = null;
+        let number: uint32 = 0;
+        while (i < end) {
+            const code = i.code;
+            if (code === null) break;
+            if (isDigit(code)) number = number * 10 + code - "0".code;
+            else if (width === null && code === ".".code) {
+                width = number;
+                number = 0;
+            } else break;
+            const next = i.next();
+            if (next === null) break;
+            i = next;
+        }
+        this.width = width ?? number;
+        this.digits = width === null ? null : number;
+        this.verb = i;
+    }
+}
+
 export function format(input: mut<Arguments>): string {
     const layout = argumentText(input, 0);
     let output: string[] = [];
@@ -120,48 +167,8 @@ export function format(input: mut<Arguments>): string {
             i = nextChar;
             continue;
         }
-        let left = false;
-        let zeros = false;
-        let plus = false;
-        while (i < layout.end) {
-            const flag = i.code;
-            if (flag === null || (flag !== "-".code && flag !== "0".code && flag !== "+".code && flag !== "#".code)) break;
-            if (flag === "-".code) left = true;
-            if (flag === "0".code) zeros = true;
-            if (flag === "+".code) plus = true;
-            const nextChar = i.next();
-            if (nextChar === null) break;
-            i = nextChar;
-        }
-        let width: uint32 = 0;
-        while (i < layout.end) {
-            const code = i.code;
-            if (code === null || !isDigit(code)) break;
-            width = width * 10 + code - "0".code;
-            const nextChar = i.next();
-            if (nextChar === null) break;
-            i = nextChar;
-        }
-        let digits: uint32 | null = null;
-        if (i < layout.end) {
-            const dotCode = i.code;
-            if (dotCode !== null && dotCode === ".".code) {
-                const afterDot = i.next();
-                if (afterDot !== null) {
-                    i = afterDot;
-                    let size: uint32 = 0;
-                    while (i < layout.end) {
-                        const code = i.code;
-                        if (code === null || !isDigit(code)) break;
-                        size = size * 10 + code - "0".code;
-                        const nextChar = i.next();
-                        if (nextChar === null) break;
-                        i = nextChar;
-                    }
-                    digits = size;
-                }
-            }
-        }
+        const field = new Directive(i, layout.end);
+        i = field.verb;
         if (i === layout.end) {
             output.add("%!(NOVERB)");
             break;
@@ -179,13 +186,13 @@ export function format(input: mut<Arguments>): string {
         const value = input.at(next);
         next += 1;
         let part: string[] = [];
-        if (plus && is<int64 | float64>(value)) {
+        if (field.plus && is<int64 | float64>(value)) {
             const shown = show(value);
             const firstCode = shown.start.code;
             if (firstCode === null || firstCode !== "-".code) part.add("+");
         }
-        putVerb(part, value, verbCode, digits, verb);
-        putPadded(output, part.join(""), width, left, zeros);
+        putVerb(part, value, verbCode, field.digits, verb);
+        putPadded(output, part.join(""), field.width, field.left, field.zeros);
     }
     if (next < input.size()) {
         output.add("%!(EXTRA ");

@@ -5,10 +5,9 @@ import { firstParagraphs, trimmed, withoutLinks } from "../text/plain";
 import type { Source } from "../text/source";
 import type { State } from "../values/state";
 import type { Templates } from "../template/templates";
-import type { Library } from "./pages/library";
 import { Rendered } from "../values/rendered";
 import { PageHooks } from "./hooks";
-import { PageLinks } from "./pages/links";
+import type { PageLinks } from "./pages/links";
 import { expandShortcodes } from "./shortcodes";
 import type { Value } from "../values/value";
 
@@ -84,15 +83,14 @@ export function renderedFrom(document: Document): Rendered {
 }
 
 // Renders a text that belongs to a page.
-export function renderText(templates: Templates, library: Library, id: uint32, page: Value, source: Source,
+export function renderText(templates: Templates, links: PageLinks, page: Value, source: Source,
     state: mut<State>): Document {
-    const links = new PageLinks(library, library.page(id));
-    if (library.documents) {
-        let hooks = new PageHooks(templates, links, library.documents, page, state);
+    if (links.documents()) {
+        let hooks = new PageHooks(templates, links, page, state);
         return renderDocument<PageHooks>(source.text, templates.style, hooks);
     }
     const expanded = expandShortcodes(templates, page, source, state);
-    let hooks = new PageHooks(templates, links, library.documents, page, state);
+    let hooks = new PageHooks(templates, links, page, state);
     const document = renderDocument<PageHooks>(expanded.text, templates.style, hooks);
     let headings: Heading[] = [];
     for (let i: uint32 = 0; i < document.headings.count; i += 1) {

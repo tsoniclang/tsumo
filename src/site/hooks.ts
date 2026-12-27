@@ -10,14 +10,12 @@ import type { PageLinks } from "./pages/links";
 export class PageHooks implements Hooks {
     private readonly templates: borrow<Templates, templates>;
     private readonly links: borrow<PageLinks, links>;
-    private readonly documents: boolean;
     private readonly page: Value;
     private state: mut<State, state>;
 
-    constructor(templates: Templates, links: PageLinks, documents: boolean, page: Value, state: mut<State>) {
+    constructor(templates: Templates, links: PageLinks, page: Value, state: mut<State>) {
         this.templates = templates;
         this.links = links;
-        this.documents = documents;
         this.page = copy(page);
         this.state = state;
     }
@@ -40,7 +38,7 @@ export class PageHooks implements Hooks {
 
     // In a site of mounted documents, links have been checked and lead to pages.
     private target(address: string): string {
-        return this.documents ? this.links.resolve(address) : address;
+        return this.links.documents() ? this.links.resolve(address) : address;
     }
 
     private address(this: mut<PageHooks>, name: string, part: LinkPart): string | null {

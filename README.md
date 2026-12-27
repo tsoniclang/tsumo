@@ -5,15 +5,19 @@ Tsumo makes websites from Markdown files and templates. It is a port of
 listed below. It can also make a documentation site from the Markdown folders
 of other repositories.
 
-Tsumo is written in Tsonic and compiled to JavaScript. Files and processes come
-from the library `node:`. One small file, `src/command/web.mjs`, is JavaScript:
-it serves the preview and follows changes.
+Tsumo is written in Tsonic. JavaScript and Mojo use the same command,
+including the preview server, file streams and recursive watches.
+The `node:` and `js:` libraries supply the platform operations.
 
 ## Use
 
-Tsumo is a private test project for the compiler and libraries. Use Node 26
-starting with 26.13.1. [Build the project](#build-and-test) in this checkout,
-then run the generated command from the repository root.
+Tsumo is a private test project for the compiler and libraries. For JavaScript, use
+Node 26 starting with 26.13.1. For the native executable use
+Mojo 1.3.0 on Linux x64 with glibc 2.38 or later, or macOS on Apple
+silicon. [Build the project](#build-and-test) in this checkout,
+then run the generated command from the repository root. The example
+below uses JavaScript. On Mojo, set `tsumo="$PWD/out/mojo/tsumo"`
+and run `"$tsumo"` directly in place of `node "$tsumo"`.
 
 ```sh
 tsumo="$PWD/out/js/start.mjs"
@@ -115,21 +119,37 @@ show `{{ }}` as text.
 
 ## Build and test
 
-The [release check](https://github.com/tsoniclang/tsonic-js/blob/main/docs/release.md#3-archives)
-builds Tsumo with the candidate compiler and libraries. To run all the tests
-with those packages, put their archives in `../archives` and run these commands
-in this checkout.
+Install the libraries and launcher with npm. Each test run uses one
+backend. Install the backend for the run you want, or install both for
+the release check. The commands below use version 0.3.0. Before release,
+install the matching local npm archives, including the platform binary
+for the selected backend.
+
+### JavaScript
 
 ```sh
-npm install --no-save --no-package-lock --ignore-scripts ../archives/tsonic-node-js-0.1.0.tgz ../archives/tsonic-globals-js-0.1.0.tgz ../archives/tsonic-javascript-0.3.0.tgz
+npm install --no-save @tsonic/javascript@0.3.0
 npm test
 ```
 
-When the exact versions in `package.json` are on npm, `npm install` also
-installs the compiler and libraries.
+`npm run build` writes the program to `out/js`. The tests also build
+the functions of `src/library.ts` in `.temp/engine`.
 
-`npm run build` writes the program to `out/js`. The tests also build the functions
-of `src/library.ts` in `.temp/engine`.
+### Mojo
+
+Use [Pixi](https://pixi.sh/) on either supported host. The project declares Mojo
+1.3.0 and the native dependencies in `pixi.toml`.
+
+```sh
+npm install --no-save @tsonic/mojo@0.3.0
+pixi install
+npm run test:mojo
+```
+
+`npm run build:mojo` writes `out/mojo/tsumo`. Keep the executable in
+that directory so it finds the built-in layouts. The Mojo run uses
+the compiled executable for command, site and recorded output tests.
+It can run before the JavaScript tests.
 
 `test/sites` has whole sites and the files that Hugo 0.172.4 makes from them.
 The tests compare every file. The Markdown tests are the examples of the

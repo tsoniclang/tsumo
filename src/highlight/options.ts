@@ -10,7 +10,7 @@ const names: string =
     "lineanchors tabwidth style noclasses wrapperclass ";
 
 // The names that are for the highlighter. The others are for templates.
-export function isOption(name: string): boolean {
+function isOption(name: string): boolean {
     return names.contains(" " + name + " ");
 }
 

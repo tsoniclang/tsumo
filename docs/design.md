@@ -6,7 +6,7 @@ Tsumo makes web sites with the templates and content rules of Hugo. It is writte
 
 Node 26 is supported from 26.13.1. Each later LTS line, starting with Node 28, is added after it passes the tests. The minimum in `package.json` is `>=26.13.1`, matching the JavaScript compiler.
 
-- All source is Tsonic. Only `src/command/web.mjs` has code of a platform. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
+- All source is Tsonic. JavaScript and Mojo compile the same command and preview server. Text, lists, maps and patterns belong to the language. Files, processes and digests come from `node:`, mathematics and the current time from `js:globals`.
 - **A place in a text is a `Position`**, not a number. A function that reads takes a `Position` and gives a `Position`, or `null` if there is nothing. `p.code` is the character at a place, `null` at the end. No `uint32` stands for a place in a text. A count, a line number or a level stays a `uint32`.
 - A class that reads a text keeps its place in a field of type `Position`, and reads through it.
 - Write each printable character as `"x".code` where its code is needed. Write a single character of text as a text literal. Control codes, numerical limits, counts and arithmetic offsets remain numbers.
@@ -48,7 +48,9 @@ Each module can import the listed modules, and only their public files. The grap
 
 Folders have at most 20 units directly in them, preferably no more than 15. Each file and its companions of the same name form a unit. Three files with the same first word before a hyphen become a folder of that name. The five names `render-blockquote.html`, `render-codeblock.html`, `render-heading.html`, `render-image.html` and `render-link.html` are fixed by Hugo at `test/sites/features/site/layouts/_markup`. This one folder must contain exactly those five files. Source and test code have a limit of 600 lines per file.
 
-A folder has one subject. The names `internal`, `misc`, `common` and `helpers` cannot identify it. Only test tools use `support`. No file lies directly in `test`. The structure test reads this map and checks the paths in both directions, the limits and each import between modules, including types and paths quoted with single or double quotes. The paths of site modules are checked like all other source paths. The root file `tsonic.json` names the target and main module. The standard layouts are in `layouts` and the two demonstration sites in `examples`.
+A folder has one subject. The names `internal`, `misc`, `common` and `helpers` cannot identify it. Only test tools use `support`. No file lies directly in `test`. The structure test reads this map and checks the paths in both directions, the file and folder limits and each import between modules, including types and paths quoted with single or double quotes. The paths of site modules are checked like all other source paths. The root file `tsonic.json` names the target and main module. The standard layouts are in `layouts` and the two demonstration sites in `examples`.
+
+A function has at most 60 lines, including its declaration, and at most five explicit inputs, excluding the receiver. Data constructors may take the fields they initialize directly. Independent inputs may also stay separate where a group would have no meaning outside the argument list. For example, a shortcode view takes the opening, inner text, ordinal, parent, store and source position. Its parent and store have different lifetimes, and its ordinal and source position describe different orders.
 
 | File | Responsibility |
 | --- | --- |
@@ -60,9 +62,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/command/build.ts` | the site build beside the old output, the request and the paths |
 | `src/command/create.ts` | writes new sites and pages for the command |
 | `src/command/serve.ts` | the preview: which file an address means, and when a change starts a build |
-| `src/command/web.mjs` | the same for JavaScript, with `node:http` and `fs.watch` |
-| `src/command/web.rules.json` | how `web.mjs` calls the functions that it gets |
-| `src/command/web.ts` | declares what the preview needs from the platform |
+| `src/command/web.ts` | ordinary HTTP responses, live reload connections, recursive watches and the timer for coalescing changes |
 | `src/data/cursor.ts` | reads a text by position, with the escapes of its format, and parses numbers |
 | `src/data/flow.ts` | YAML in brackets and in quotes, and the values of plain texts |
 | `src/data/json.ts` | reads JSON values into template values |
@@ -80,7 +80,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/functions/address.ts` | Registration of the template operations on addresses |
 | `src/functions/data.ts` | data functions for templates: reading text or a resource as a value |
 | `src/functions/expressions.ts` | regular expressions of templates: the form of Go, searching and replacing |
-| `src/functions/format.ts` | values as text by the rules of printf in Go |
+| `src/functions/format.ts` | reads flags, width and precision of each printf directive, then writes its value by the rules of Go |
 | `src/functions/markup.ts` | template functions for Markdown, highlighting, digests and encoding |
 | `src/functions/math.ts` | the math functions that templates can call |
 | `src/functions/members/collections.ts` | the collection functions that templates can call |
@@ -91,7 +91,7 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/functions/program.ts` | the function `hugo` and what it knows about the program and the current build |
 | `src/functions/resources.ts` | template functions that find, combine and publish resources |
 | `src/functions/standard.ts` | the functions of the language of templates, and those for partials, references and translations |
-| `src/functions/text.ts` | the text functions that templates can call |
+| `src/functions/text.ts` | registers text transformations, searches, counts and formatting for templates |
 | `src/highlight/code.ts` | paints code of word-based languages, HTML and XML |
 | `src/highlight/highlight.ts` | writes highlighted code as HTML styled by the site's style sheet |
 | `src/highlight/languages.ts` | which languages are known, and how each one is highlighted |
@@ -132,12 +132,12 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 | `src/site/pages/config.ts` | the settings of a site, from the command line and its files |
 | `src/site/pages/finding.ts` | finds what a template names by a path: a setting or a page |
 | `src/site/pages/library.ts` | pages, menus, mounts and the links between them |
-| `src/site/pages/links.ts` | the addresses of site pages and files and the resolution of links |
+| `src/site/pages/links.ts` | the addresses of site pages and files, the page and library for each link, and the resolution of links in mounted documents |
 | `src/site/pages/page.ts` | reading page settings and the pages of a site |
-| `src/site/shortcodes.ts` | shortcodes in content: reading them, running them and filling their results |
+| `src/site/shortcodes.ts` | pairs shortcode marks and expands each range using the positions of its enclosing marks |
 | `src/site/texts.ts` | renders page texts, their summaries and tables of contents |
 | `src/site/translations.ts` | reads a language's translations as templates |
-| `src/site/views.ts` | the views that templates see for pages, menus and the site |
+| `src/site/views.ts` | the views for pages, menus and the site, including page navigation and access to page metadata |
 | `src/template/literals.ts` | numbers and single characters of a template, in the forms of Go |
 | `src/template/parse.ts` | reads a template text into definitions and statements |
 | `src/template/run.ts` | Frames, expressions, statements and control transfers of templates |
@@ -161,7 +161,11 @@ A folder has one subject. The names `internal`, `misc`, `common` and `helpers` c
 
 ### Tests and their inputs
 
-`test/support/build.mjs` builds the library in its own folder. `test/support/engine.mjs` loads the operations, fixes the time and provides temporary sites. `test/support/structure.test.mjs` enforces the module rules. The data, Markdown and template tests use the recorded answers beside them. The site tests run the command, test the page model and compare every file with the recorded Hugo result. The names below the four site inputs and their expected output are part of those examples.
+`test/support/build.mjs` builds the JavaScript library in its own folder.
+`test/support/engine.mjs` loads the operations for JavaScript, fixes the
+time and provides temporary sites. For tests of the Mojo executable it
+builds the same sites by calling the command, with no JavaScript build
+or manifest. Both targets compare the same files to the recorded sites. `test/support/structure.test.mjs` enforces the module rules. The data, Markdown and template tests use the recorded answers beside them. The site tests run the command, test the page model and compare every file with the recorded Hugo result. The names below the four site inputs and their expected output are part of those examples.
 
 | Folder | Test files |
 | --- | --- |
@@ -303,22 +307,36 @@ The template engine, its functions, data readers and Markdown writer share the t
 
 ## 6. The command
 
-The command makes a `Request` with typed inputs, without JSON between it and the site builder. `tsonic-js build` writes the program to `out/js`, and `test/support/build.mjs` builds the functions of `src/library.ts` as a library of its own in `.temp/engine`.
+The command builds a typed `Request` directly. The package lists both
+pairs of libraries as npm dependencies and the two compilers as optional
+peers. Each test command needs only its own compiler. The project's
+`pixi.toml` names the native libraries required by the two Mojo providers
+on Linux x64 and macOS on Apple silicon. Both hosts run the same site
+and recorded output checks.
 
-**The preview.** `src/command/web.ts` declares six operations. `src/command/web.mjs` implements them on JavaScript. The preview keeps the open responses for page changes, streams files, watches the site and its mounts recursively, and resets a timer when changes arrive together.
+- `npm test` uses `tsonic build js` for the program in `out/js`.
+  `test/support/build.mjs` builds the functions of `src/library.ts` as
+  a JavaScript library in `.temp/engine` for the rendering tests.
+- `npm run test:mojo` uses `tsonic build mojo` in the Pixi environment,
+  then `mojo build -I out/mojo out/mojo/start.mojo -o out/mojo/tsumo`.
+  Run the command, site and recorded Hugo tests with `TSUMO_EXECUTABLE`
+  set to the absolute path of this executable. Pass source and destination
+  paths, the fixed build time and any draft or future selection to each build.
 
-The installed libraries offer `node:http` servers and responses, `node:fs` streams and recursive `watch`, `node:stream` pipelines and `node:timers` timeouts. The response has `onClose` and `writableEnded()` but no synchronous `destroyed` property. The bridge checks both `destroyed` and `writableEnded` before it sends a change. A preview using the libraries must remove closed readers and handle a write that fails while a reader disconnects. The lifetime of a response spans requests and rebuilds.
+Both programs find the built-in layouts two levels above their directory.
+The release check runs the two test commands separately.
 
-| Function | |
-| --- | --- |
-| `listen(host: string, port: uint32, ready: owned<() => void>, failed: owned<(message: string) => void>, asked: owned<(request: uint32, method: string, address: string) => void>): void` | serves. `asked` is called for every request except the one for changes, which `web.mjs` answers itself. |
-| `sendText(request: uint32, status: uint32, kind: string, text: string): void` | answers a request with a text. `kind` is the content type. |
-| `sendFile(request: uint32, status: uint32, kind: string, path: string): void` | answers a request with the bytes of a file |
-| `announce(): void` | tells every open page that there is a new site |
-| `follow(folder: string, changed: owned<(path: string) => void>): void` | calls `changed` with a path below the folder, with `/` between its parts |
-| `later(milliseconds: uint32, action: owned<() => void>): void` | runs the action once. A later call replaces one that has not run. |
+### Preview lifetime
 
-`serve.ts` chooses the file and its type, accepts `GET` and `HEAD` for site files, and inserts the reload script. That script opens `/__tsumo/changes`. The bridge handles this address before dispatch to `serve.ts`, keeps the event stream open until the client closes it, and sends the new-site event on `announce()`. For ordinary replies it omits the body on `HEAD` and sets `Allow: GET, HEAD` on a 405 response.
+`main` waits for the command. `serve` creates one `node:http` server, awaits its listener, starts the initial build and watches, and awaits `server.closed()`. A failed listen reaches the command error handler. Keep the shared preview and all its `node:fs` watchers for this interval. Close each watcher and the pending timer when serving ends. All state belongs to this preview. There is no table of unanswered request numbers.
+
+`src/command/serve.ts` selects a file, media type and status and inserts the reload script in watched HTML. The script connects to `/__tsumo/changes`. `src/command/web.ts` sets `Cache-Control: no-store` on responses. Ordinary requests accept GET and HEAD. Send no body for HEAD. Otherwise send text or await the `node:stream` pipeline from `createReadStream` to the response. A 405 response supplies `Allow: GET, HEAD`.
+
+A change request keeps its own response alive in its handler. Write the opening newline of a `text/event-stream` and await each `data: new` record, separated by an empty line. The preview publishes a notification through `node:events` only after a successful build. Each reader waits on one stream of notifications and its own close event. Unsubscribe on close or failed write. A disconnected reader cannot end another reader's stream or cause the next rebuild to fail.
+
+Register recursive `node:fs` watches for the site and each external document mount. Normalize the separator before applying the output and temporary directory exclusions. A watch failure is reported to standard error and does not stop the server. All watches use the same 60 ms `node:timers` timeout. Refresh a pending timeout on another change and keep only a weak reference back to the preview in its callback.
+
+The command tests exercise the same server against both targets by selecting the compiled command with `TSUMO_EXECUTABLE`. They check file bytes, headers, HEAD, the live change stream, reader disconnects, a failed build and a later successful one.
 
 - A build is written into a new folder beside the destination and takes its place at the end. If it fails, the last good site stays, and the new folder is removed.
 - The destination cannot contain the source or be one of its folders. Paths are compared as real paths.

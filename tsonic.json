@@ -1,1 +1,1 @@
-{ "name": "tsumo", "main": "src/main.ts", "targets": ["js"] }
+{ "name": "tsumo", "main": "src/main.ts", "targets": ["js", "mojo"] }

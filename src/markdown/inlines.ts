@@ -12,7 +12,7 @@ import {
 import { encodeUrl } from "../text/encoding";
 import { bareLink } from "./addresses";
 import {
-    Text, Character, SoftBreak, HardBreak, CodeSpan, Element, Emphasis, Strong, Strike, Link, Image, NoteMark, InlineContent, Inline, textOf, Inlines
+    Text, Character, SoftBreak, HardBreak, CodeSpan, Element, Emphasis, Strong, Strike, Link, Image, NoteMark, InlineContent, textOf, Inlines
 } from "./inline";
 import { Notes } from "./notes";
 import { References } from "./references";

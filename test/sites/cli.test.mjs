@@ -6,14 +6,15 @@ import { join } from "node:path";
 import test from "node:test";
 import { filesIn, folder, root, writeFiles } from "../support/engine.mjs";
 
-const program = join(root, "out/js/start.mjs");
+const [program, ...prefix] = process.env.TSUMO_EXECUTABLE
+    ? [process.env.TSUMO_EXECUTABLE] : [process.execPath, join(root, "out/js/start.mjs")];
 const site = {
     "hugo.toml": 'baseURL = "https://example.org/"\ntitle = "Site"\ndisableKinds = ["taxonomy", "term", "rss", "sitemap", "404"]\n',
     "layouts/all.html": "<body>{{ .Title }}|{{ .RelPermalink }}|{{ .Content }}</body>", "content/a.md": "text\n",
 };
 
 function run(cwd, args, env = {}) {
-    return spawnSync(process.execPath, [program, ...args], { cwd, encoding: "utf8", env: { ...process.env, SOURCE_DATE_EPOCH: "1780000000", ...env } });
+    return spawnSync(program, [...prefix, ...args], { cwd, encoding: "utf8", env: { ...process.env, SOURCE_DATE_EPOCH: "1780000000", ...env } });
 }
 
 function newSite(context, files = site) {
@@ -121,15 +122,29 @@ test("a wrong command line fails and shows what is possible", context => {
 const read = (port, path, method = "GET") => new Promise((done, fail) => {
     get({ host: "127.0.0.1", port, path, method, agent: false }, answer => {
         const parts = [];
-        answer.on("data", part => parts.push(part)).on("end", () => done({ status: answer.statusCode, type: answer.headers["content-type"], body: Buffer.concat(parts) }));
+        answer.on("data", part => parts.push(part)).on("end", () => done({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(parts) }));
     }).on("error", fail);
 });
+
+function subscribe(port) {
+    return new Promise((ready, fail) => {
+        get({ host: "127.0.0.1", port, path: "/__tsumo/changes", agent: false }, response => {
+            let body = "";
+            response.setEncoding("utf8");
+            response.on("data", part => {
+                body += part;
+                ready({ response, text: () => body });
+            });
+            response.on("error", fail);
+        }).on("error", fail);
+    });
+}
 
 test("the server shows the site, follows changes and keeps to its folder", { timeout: 20000 }, async context => {
     const bytes = Buffer.from([0, 255, 13, 10, 128]);
     const path = newSite(context, { ...site, "static/b.png": bytes, "secret.txt": "secret" });
     const port = 20000 + process.pid % 20000;
-    const server = spawn(process.execPath, [program, "server", "-p", String(port)], { cwd: path });
+    const server = spawn(program, [...prefix, "server", "-p", String(port)], { cwd: path });
     context.after(() => server.kill());
     let said = "";
     server.stderr.on("data", part => { said += part; });
@@ -140,19 +155,46 @@ test("the server shows the site, follows changes and keeps to its folder", { tim
     assert.match(said, new RegExp(`Serving http://127\\.0\\.0\\.1:${port}/ from `));
     const page = await read(port, "/a/");
     assert.equal(page.status, 200);
-    assert.equal(page.type, "text/html; charset=utf-8");
+    assert.equal(page.headers["content-type"], "text/html; charset=utf-8");
     assert.match(page.body.toString(), /<p>text<\/p>[^]*<script>new EventSource\("\/__tsumo\/changes"\)[^]*<\/body>$/);
     const image = await read(port, "/b.png");
-    assert.equal(image.type, "image/png");
+    assert.equal(image.headers["content-type"], "image/png");
     assert.deepEqual(image.body, bytes);
     assert.equal((await read(port, "/none")).status, 404);
     assert.equal((await read(port, "/../secret.txt")).status, 404);
     assert.equal((await read(port, "/%2e%2e/secret.txt")).status, 404);
-    assert.equal((await read(port, "/a/", "POST")).status, 405);
+    const denied = await read(port, "/a/", "POST");
+    assert.equal(denied.status, 405);
+    assert.equal(denied.headers.allow, "GET, HEAD");
+    for (const url of ["/a/", "/b.png", "/none"]) {
+        const result = await read(port, url, "HEAD");
+        assert.equal(result.status, url === "/none" ? 404 : 200);
+        assert.equal(result.body.length, 0);
+        assert.equal(result.headers["cache-control"], "no-store");
+    }
+    for (const reply of [page, image, denied]) assert.equal(reply.headers["cache-control"], "no-store");
+    const left = await subscribe(port);
+    context.after(() => left.response.destroy());
+    const live = await subscribe(port);
+    context.after(() => live.response.destroy());
+    for (const { response, text } of [left, live]) {
+        assert.equal(response.statusCode, 200);
+        assert.equal(response.headers["content-type"], "text/event-stream");
+        assert.equal(response.headers["cache-control"], "no-store");
+        assert.equal(text(), "\n");
+    }
+    left.response.destroy();
+    writeFileSync(join(path, "content/a.md"), "first edit");
 
     writeFileSync(join(path, "content/a.md"), "changed\n");
     while (!(await read(port, "/a/")).body.includes("changed")) await new Promise(done => setTimeout(done, 40));
     writeFileSync(join(path, "content/a.md"), "{{< none >}}");
+    while (live.text().length === 1) await new Promise(done => setTimeout(done, 20));
     while (!said.includes("There is no shortcode named none")) await new Promise(done => setTimeout(done, 40));
     assert.match((await read(port, "/a/")).body.toString(), /changed/);
+    assert.equal(live.text(), "\ndata: new\n\n");
+    writeFileSync(join(path, "content/a.md"), "restored");
+    while (live.text() === "\ndata: new\n\n") await new Promise(done => setTimeout(done, 20));
+    assert.equal(live.text(), "\ndata: new\n\ndata: new\n\n");
+    assert.match((await read(port, "/a/")).body.toString(), /restored/);
 });

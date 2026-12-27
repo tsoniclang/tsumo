@@ -1,5 +1,5 @@
 // The settings of a site, from the command line and its files.
-import { flagIn, folded, formatOf, readData, tableIn, textIn, textsIn } from "../../data/read";
+import { folded, formatOf, readData, tableIn, textIn, textsIn } from "../../data/read";
 import { filesBelow, isFile } from "../../files/files";
 import { endsWith, joinPath, split, withoutEnding } from "../../files/paths";
 import { show } from "../../format/show";

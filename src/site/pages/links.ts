@@ -38,6 +38,8 @@ export class PageLinks {
         this.page = page;
     }
 
+    documents(): boolean { return this.library.documents; }
+
     private fail(address: string, message: string): never {
         const position = this.page.body.text.find(address) ?? this.page.body.text.start;
         this.page.body.fail(position, message + ": " + address);
